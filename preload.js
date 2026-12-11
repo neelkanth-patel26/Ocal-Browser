@@ -162,7 +162,51 @@ if (_stealthWebFrame && !_isInternalEarly) {
             }
         } catch (e) {}
 
-        // 5. Clean function toString formatting
+        // 5. Normalize navigator.userAgentData to strip Electron brand if present
+        try {
+            if (navigator.userAgentData && Array.isArray(navigator.userAgentData.brands)) {
+                const hasElectron = navigator.userAgentData.brands.some(b => /electron|ocal/i.test(b.brand));
+                if (hasElectron) {
+                    const uaMatch = (navigator.userAgent || '').match(/Chrome\/([\d.]+)/);
+                    const fullVer = uaMatch ? uaMatch[1] : '146.0.0.0';
+                    const majorVer = fullVer.split('.')[0];
+                    const cleanBrands = [
+                        { brand: 'Chromium', version: majorVer },
+                        { brand: 'Google Chrome', version: majorVer },
+                        { brand: 'Not?A_Brand', version: '99' }
+                    ];
+                    const cleanFullList = [
+                        { brand: 'Chromium', version: fullVer },
+                        { brand: 'Google Chrome', version: fullVer },
+                        { brand: 'Not?A_Brand', version: '99.0.0.0' }
+                    ];
+                    const origUAD = navigator.userAgentData;
+                    const origGetHighEntropy = origUAD.getHighEntropyValues ? origUAD.getHighEntropyValues.bind(origUAD) : null;
+                    const spoofedUAD = {
+                        get brands() { return cleanBrands; },
+                        get mobile() { return false; },
+                        get platform() { return 'Windows'; },
+                        toJSON() { return { brands: cleanBrands, mobile: false, platform: 'Windows' }; },
+                        getHighEntropyValues(hints) {
+                            if (!origGetHighEntropy) return Promise.resolve({ brands: cleanBrands, mobile: false, platform: 'Windows', fullVersionList: cleanFullList });
+                            return origGetHighEntropy(hints).then(vals => ({
+                                ...vals,
+                                brands: cleanBrands,
+                                fullVersionList: cleanFullList,
+                                uaFullVersion: fullVer
+                            }));
+                        }
+                    };
+                    Object.defineProperty(Navigator.prototype, 'userAgentData', {
+                        get: () => spoofedUAD,
+                        enumerable: true,
+                        configurable: true
+                    });
+                }
+            }
+        } catch (e) {}
+
+        // 6. Clean function toString formatting
         const formatNative = (fn, name) => {
             try {
                 Object.defineProperty(fn, 'toString', {
@@ -181,7 +225,8 @@ if (_stealthWebFrame && !_isInternalEarly) {
 }
 
 // ── Device Anti-Fingerprinting Shield (Active by default for privacy) ──
-if (_stealthWebFrame && !_isInternalEarly) {
+const _isTrustedAuthEarly = /^https:\/\/(accounts\.google\.com|myaccount\.google\.com|gds\.google\.com|ogs\.google\.com|accounts\.youtube\.com|challenges\.cloudflare\.com|login\.microsoftonline\.com|appleid\.apple\.com)/i.test(_earlyUrl);
+if (_stealthWebFrame && !_isInternalEarly && !_isTrustedAuthEarly) {
     try {
         let isAntiFingerprint = true;
         try {

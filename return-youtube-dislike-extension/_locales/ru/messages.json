@@ -204,7 +204,7 @@
     "message": "Использовать кастомный показ процентов при наведении."
   },
   "version30installed": {
-    "message": "Версия 4.1.5 установлена"
+    "message": "Версия 4.1.7 установлена"
   },
   "whatsnew": {
     "message": "Что нового"
@@ -419,14 +419,8 @@
   "premiumTeaser_statusError": {
     "message": "Не удалось загрузить данные по дизлайкам. Попробуйте обновить страницу."
   },
-  "premiumTierNotice_title": {
-    "message": "Премиальная аналитика заблокирована"
-  },
   "premiumTierNotice_message": {
     "message": "В вашей подписке на Patreon нет уровня Premium. Повышайте поддержку, чтобы получить доступ к расширенной видеоаналитике."
-  },
-  "premiumTierNotice_cta": {
-    "message": "Обновить на Patreon"
   },
   "changelog_cta_primary": {
     "message": "Повысить уровень на Patreon"

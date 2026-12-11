@@ -204,7 +204,7 @@
     "message": "Usa una visualizzazione personalizzata della percentuale al passaggio del mouse."
   },
   "version30installed": {
-    "message": "Versione 4.1.5 installata"
+    "message": "Versione 4.1.7 installata"
   },
   "whatsnew": {
     "message": "Novità"
@@ -419,14 +419,8 @@
   "premiumTeaser_statusError": {
     "message": "Non è stato possibile caricare i dati dei Non mi piace. Prova a ricaricare la pagina."
   },
-  "premiumTierNotice_title": {
-    "message": "Analitiche Premium bloccate"
-  },
   "premiumTierNotice_message": {
     "message": "Il tuo abbonamento Patreon non include il livello Premium. Effettua un upgrade per sbloccare le analitiche video avanzate."
-  },
-  "premiumTierNotice_cta": {
-    "message": "Esegui l’upgrade su Patreon"
   },
   "changelog_cta_primary": {
     "message": "Esegui l’upgrade su Patreon"

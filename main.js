@@ -1054,11 +1054,14 @@ function isAdOrTrackerUrl(rawUrl) {
         const hostname = parsed.hostname.toLowerCase();
         const pathname = parsed.pathname;
 
-        // Never block core first-party services on their primary domain
-        if (hostname.endsWith('.google.com') || hostname === 'google.com') {
-            if (hostname.includes('mail.') || hostname.includes('drive.') || hostname.includes('docs.') || hostname.includes('maps.') || hostname.includes('play.') || hostname.includes('accounts.')) {
+        // Never block core first-party services or auth/identity endpoints on Google
+        if (hostname.endsWith('.google.com') || hostname === 'google.com' || hostname.endsWith('.gstatic.com') || hostname.endsWith('.googleapis.com') || hostname.endsWith('.googleusercontent.com')) {
+            if (hostname.includes('mail.') || hostname.includes('drive.') || hostname.includes('docs.') || hostname.includes('maps.') || hostname.includes('play.') || hostname.includes('accounts.') || hostname.includes('myaccount.') || hostname.includes('apis.') || hostname.includes('ogs.') || hostname.includes('clients') || hostname.endsWith('.gstatic.com') || hostname.endsWith('.googleapis.com') || hostname.endsWith('.googleusercontent.com')) {
                 return null;
             }
+        }
+        if (hostname === 'accounts.youtube.com') {
+            return null;
         }
         if (hostname.endsWith('github.com') || hostname.endsWith('microsoft.com') || hostname.endsWith('apple.com') || hostname.endsWith('cloudflare.com') || hostname.endsWith('cdnjs.cloudflare.com') || hostname.endsWith('jsdelivr.net') || hostname.endsWith('unpkg.com')) {
             return null;
@@ -1387,8 +1390,10 @@ function applyShieldSettings() {
         const isLightMode = userSettings && userSettings.themeMode === 'light';
         headers['Sec-CH-Prefers-Color-Scheme'] = isLightMode ? '"light"' : '"dark"';
 
-        // Ensure Search Engines (Google, DuckDuckGo, Bing, Brave) respect user theme mode
-        if (url.includes('google.') && (url.includes('/search') || url.includes('google.com') || url.includes('google.co'))) {
+        // Ensure Search Engines (Google Search, DuckDuckGo, Bing, Brave) respect user theme mode
+        // Never touch cookies on Google Auth / Identity / API endpoints (accounts.google.com, etc.)
+        const isGoogleSearchUrl = /^https?:\/\/(www\.)?google\.[^/]+(\/search|\/webhp|\/?$|\?)/i.test(url);
+        if (isGoogleSearchUrl) {
             const googlePref = isLightMode ? 'f6=9' : 'f6=8';
             if (headers['Cookie']) {
                 if (/f6=\d+/.test(headers['Cookie'])) {
@@ -1438,12 +1443,12 @@ function applyShieldSettings() {
             }
         }
 
-        // Enforce strict YouTube and Google SafeSearch headers
+        // Enforce strict YouTube and Google SafeSearch headers (only on Search/YouTube, never on Auth)
         if (userSettings.contentProtectionEnabled === true && userSettings.safeSearchEnabled === true) {
-            if (url.includes('youtube.com')) {
+            if (url.includes('youtube.com') && !url.includes('accounts.youtube.com')) {
                 headers['YouTube-Restrict'] = 'Strict';
             }
-            if (url.includes('google.') && headers['Cookie']) {
+            if (isGoogleSearchUrl && headers['Cookie']) {
                 if (!headers['Cookie'].includes('f2=8000000')) {
                     headers['Cookie'] += '; PREF=f2=8000000';
                 }
@@ -1873,9 +1878,18 @@ ipcMain.on('print-document', (event) => {
     wc.executeJavaScript('window.print()').catch(e => console.warn('[Print] Failed:', e));
 });
 
+function isTrustedAuthUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return false;
+    return /^https:\/\/(accounts\.google\.com|myaccount\.google\.com|gds\.google\.com|ogs\.google\.com|accounts\.youtube\.com|challenges\.cloudflare\.com|login\.microsoftonline\.com|appleid\.apple\.com)/i.test(rawUrl);
+}
+
 function applyCyberStealth(webContents) {
     if (userSettings.fingerprintProtection === false && !userSettings.cyberStealthEnabled) return;
     if (!webContents || webContents.isDestroyed()) return;
+    try {
+        const currentUrl = webContents.getURL();
+        if (isTrustedAuthUrl(currentUrl)) return;
+    } catch (e) { }
 
     try {
         const { ANTI_FINGERPRINT_SCRIPT } = require('./anti-fingerprint.js');
@@ -2109,8 +2123,7 @@ function createMainWindow() {
         // Always open a tab on startup: onboarding only on fresh setup, otherwise home tab
         if (views.length === 0) {
             const startupUrl = getArgumentURL(process.argv);
-            // TEMP: force onboarding on startup for testing
-            const isFreshSetup = true;
+            const isFreshSetup = !fs.existsSync(settingsPath) || (userSettings && userSettings.setupComplete === false && !userSettings.hasCompletedOnboarding);
             if (startupUrl) {
                 createNewTab(startupUrl);
             } else if (isFreshSetup) {
@@ -3719,7 +3732,7 @@ function setupViewEvents(tabId, view, side = 'left') {
         }
     });
 
-    webContents.setWindowOpenHandler(({ url }) => {
+    webContents.setWindowOpenHandler(({ url, features, disposition }) => {
         let hostname;
         try { hostname = new URL(url).hostname; } catch (e) { hostname = ''; }
 
@@ -3753,8 +3766,39 @@ function setupViewEvents(tabId, view, side = 'left') {
             }
             return { action: 'deny' };
         }
+
+        // Allow native OAuth / Sign-in / sized popup windows so window.opener & postMessage work
+        const isAuthPopup = /accounts\.google\.com|accounts\.youtube\.com|oauth2|gsi\/|signin|login\.microsoftonline\.com|appleid\.apple\.com|github\.com\/login|discord\.com\/oauth2/i.test(url);
+        const hasPopupFeatures = !!(features && (features.includes('width') || features.includes('height') || features.includes('popup')));
+        if (isAuthPopup || hasPopupFeatures || disposition === 'new-window') {
+            return {
+                action: 'allow',
+                overrideBrowserWindowOptions: {
+                    width: 520,
+                    height: 680,
+                    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+                    autoHideMenuBar: true,
+                    webPreferences: {
+                        preload: path.join(__dirname, 'preload.js'),
+                        partition: getProfilePartition(),
+                        contextIsolation: true,
+                        nodeIntegration: false,
+                        sandbox: false
+                    }
+                }
+            };
+        }
+
         createNewTab(url);
         return { action: 'deny' };
+    });
+
+    webContents.on('did-create-window', (childWindow) => {
+        try {
+            if (childWindow && childWindow.webContents && !childWindow.webContents.isDestroyed()) {
+                childWindow.webContents.setUserAgent(OCAL_USER_AGENT);
+            }
+        } catch (e) { }
     });
 
     // Split screen side focus & shortcut handling
