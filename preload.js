@@ -1,4 +1,102 @@
+// Align Chromium identity on Google Auth pages (strip Electron brand from userAgentData,
+// ensure standard window.chrome & webdriver=false) without modifying page DOM/events.
+if (/^https:\/\/(accounts\.google\.com|myaccount\.google\.com|gds\.google\.com|accounts\.youtube\.com)$/i.test(location.origin)) {
+    const { ipcRenderer, webFrame: _authWebFrame } = require('electron');
+    const _chromeVer = (process.versions && process.versions.chrome) || '146.0.0.0';
+    const _chromeMajor = _chromeVer.split('.')[0] || '146';
+    if (_authWebFrame) {
+        try {
+            _authWebFrame.executeJavaScript(`
+                (function() {
+                    try {
+                        const major = '${_chromeMajor}';
+                        const full = '${_chromeVer}';
+                        const brands = [
+                            { brand: 'Chromium', version: major },
+                            { brand: 'Google Chrome', version: major },
+                            { brand: 'Not-A.Brand', version: '99' }
+                        ];
+                        const fullList = [
+                            { brand: 'Chromium', version: full },
+                            { brand: 'Google Chrome', version: full },
+                            { brand: 'Not-A.Brand', version: '99.0.0.0' }
+                        ];
+                        const uad = {
+                            get brands() { return brands; },
+                            get mobile() { return false; },
+                            get platform() { return 'Windows'; },
+                            toJSON() { return { brands, mobile: false, platform: 'Windows' }; },
+                            getHighEntropyValues() {
+                                return Promise.resolve({
+                                    brands,
+                                    mobile: false,
+                                    platform: 'Windows',
+                                    platformVersion: '15.0.0',
+                                    architecture: 'x86',
+                                    bitness: '64',
+                                    model: '',
+                                    uaFullVersion: full,
+                                    fullVersionList: fullList,
+                                    wow64: false
+                                });
+                            }
+                        };
+                        Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => uad, enumerable: true, configurable: true });
+                        Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, enumerable: true, configurable: true });
+                        if (!window.chrome) window.chrome = {};
+                        if (!window.chrome.app) {
+                            window.chrome.app = {
+                                isInstalled: false,
+                                InstallState: { DISABLED: 'disabled', INSTALLED: 'installed', NOT_INSTALLED: 'not_installed' },
+                                RunningState: { CANNOT_RUN: 'cannot_run', READY_TO_RUN: 'ready_to_run', RUNNING: 'running' },
+                                getDetails: function() { return null; },
+                                getIsInstalled: function() { return false; },
+                                installState: function() {}
+                            };
+                        }
+                        if (!window.chrome.csi) {
+                            window.chrome.csi = function() {
+                                return { onloadT: Date.now(), pageT: 100, startE: Date.now(), tran: 15 };
+                            };
+                        }
+                        if (!window.chrome.loadTimes) {
+                            window.chrome.loadTimes = function() {
+                                const now = Date.now() / 1000;
+                                return {
+                                    requestTime: now, startLoadTime: now, commitLoadTime: now,
+                                    finishDocumentLoadTime: now, finishLoadTime: now, firstPaintTime: now,
+                                    firstPaintAfterLoadTime: 0, navigationType: 'Other',
+                                    wasFetchedViaSpdy: true, wasNpnNegotiated: true,
+                                    npnNegotiatedProtocol: 'h2', wasAlternateProtocolAvailable: false,
+                                    connectionInfo: 'h2'
+                                };
+                            };
+                        }
+                    } catch (e) {}
+                })();
+            `).catch(() => {});
+        } catch (e) {}
+    }
+    if (window.top === window && location.origin === 'https://accounts.google.com') {
+        document.addEventListener('DOMContentLoaded', () => {
+            const observer = new MutationObserver(checkRejection);
+            function checkRejection() {
+                const rejected = /\/(deniedsigninrejected|v3\/signin\/rejected)\/?$/i.test(location.pathname);
+                const message = document.querySelector('main, [role="main"]')?.textContent || '';
+                if (!rejected && !/this browser or app may not be secure/i.test(message)) return;
+                observer.disconnect();
+                ipcRenderer.send('google-signin-rejected');
+            }
+            observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+            checkRejection();
+        }, { once: true });
+    }
+    // Keep autofill, theme scripts and other page modifications off Google Accounts.
+    return;
+}
+
 const _earlyUrl = (typeof window !== 'undefined' && window.location && window.location.href) || '';
+const _isTrustedAuthEarly = /^https:\/\/(accounts\.google\.com|myaccount\.google\.com|gds\.google\.com|ogs\.google\.com|accounts\.youtube\.com|challenges\.cloudflare\.com|login\.microsoftonline\.com|appleid\.apple\.com)(?=[:/?#]|$)/i.test(_earlyUrl);
 const _isInternalEarly = _earlyUrl.startsWith('ocal://') || 
                          _earlyUrl.startsWith('file://') || 
                          _earlyUrl.includes('home.html') ||
@@ -14,7 +112,7 @@ if (_isInternalEarly || (typeof window !== 'undefined' && window.location && win
 
 // ── Anti-Bot Stealth Engine (Shield against bot detection / verification loops) ──
 const { webFrame: _stealthWebFrame } = require('electron');
-if (_stealthWebFrame && !_isInternalEarly) {
+if (_stealthWebFrame && !_isInternalEarly && !_isTrustedAuthEarly) {
     try {
         _stealthWebFrame.executeJavaScript(`
 (function() {
@@ -167,7 +265,7 @@ if (_stealthWebFrame && !_isInternalEarly) {
             if (navigator.userAgentData && Array.isArray(navigator.userAgentData.brands)) {
                 const hasElectron = navigator.userAgentData.brands.some(b => /electron|ocal/i.test(b.brand));
                 if (hasElectron) {
-                    const uaMatch = (navigator.userAgent || '').match(/Chrome\/([\d.]+)/);
+                    const uaMatch = (navigator.userAgent || '').match(/Chrome\\/([\\d.]+)/);
                     const fullVer = uaMatch ? uaMatch[1] : '146.0.0.0';
                     const majorVer = fullVer.split('.')[0];
                     const cleanBrands = [
@@ -220,12 +318,11 @@ if (_stealthWebFrame && !_isInternalEarly) {
         if (window.chrome && window.chrome.csi) formatNative(window.chrome.csi, 'csi');
     } catch (e) {}
 })();
-        `);
+        `).catch(() => {});
     } catch (e) {}
 }
 
 // ── Device Anti-Fingerprinting Shield (Active by default for privacy) ──
-const _isTrustedAuthEarly = /^https:\/\/(accounts\.google\.com|myaccount\.google\.com|gds\.google\.com|ogs\.google\.com|accounts\.youtube\.com|challenges\.cloudflare\.com|login\.microsoftonline\.com|appleid\.apple\.com)/i.test(_earlyUrl);
 if (_stealthWebFrame && !_isInternalEarly && !_isTrustedAuthEarly) {
     try {
         let isAntiFingerprint = true;
@@ -240,18 +337,18 @@ if (_stealthWebFrame && !_isInternalEarly && !_isTrustedAuthEarly) {
         if (isAntiFingerprint) {
             const { ANTI_FINGERPRINT_SCRIPT } = require('./anti-fingerprint.js');
             if (ANTI_FINGERPRINT_SCRIPT) {
-                _stealthWebFrame.executeJavaScript(ANTI_FINGERPRINT_SCRIPT);
+                _stealthWebFrame.executeJavaScript(ANTI_FINGERPRINT_SCRIPT).catch(() => {});
             }
         }
 
         // ── Browser Promo Shield (Search Engine Download Promo Killer) ──
         try {
-            const { BROWSER_PROMO_CSS, BROWSER_PROMO_CLEANER_SCRIPT } = require('./browser-promo-shield.js');
-            if (_stealthWebFrame && BROWSER_PROMO_CSS) {
+            const { isPromoSearchPage, BROWSER_PROMO_CSS, BROWSER_PROMO_CLEANER_SCRIPT } = require('./browser-promo-shield.js');
+            if (isPromoSearchPage(_earlyUrl) && _stealthWebFrame && BROWSER_PROMO_CSS) {
                 _stealthWebFrame.insertCSS(BROWSER_PROMO_CSS);
             }
-            if (_stealthWebFrame && BROWSER_PROMO_CLEANER_SCRIPT) {
-                _stealthWebFrame.executeJavaScript(BROWSER_PROMO_CLEANER_SCRIPT);
+            if (isPromoSearchPage(_earlyUrl) && _stealthWebFrame && BROWSER_PROMO_CLEANER_SCRIPT) {
+                _stealthWebFrame.executeJavaScript(BROWSER_PROMO_CLEANER_SCRIPT).catch(() => {});
             }
         } catch (e) {}
     } catch (e) {}
@@ -267,8 +364,8 @@ if (_stealthWebFrame && !_isInternalEarly && !_isTrustedAuthEarly) {
                            url.startsWith('chrome-extension://');
         if (isInternal) return;
 
-        const { BROWSER_PROMO_CSS } = require('./browser-promo-shield.js');
-        if (BROWSER_PROMO_CSS) {
+        const { isPromoSearchPage, BROWSER_PROMO_CSS } = require('./browser-promo-shield.js');
+        if (isPromoSearchPage(url) && BROWSER_PROMO_CSS) {
             const applyPromoStyle = () => {
                 if (document.getElementById('ocal-browser-promo-shield-style')) return;
                 const style = document.createElement('style');
@@ -1892,7 +1989,7 @@ window.addEventListener('DOMContentLoaded', () => {
             ipcRenderer.invoke('get-settings').then(applyGlobalTheme).catch(() => {});
             ipcRenderer.on('settings-changed', (e, s) => applyGlobalTheme(s));
         }
-    } else if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+    } else if (!_isTrustedAuthEarly && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
         let currentThemeMode = 'dark';
         const mediaListeners = new Set();
 

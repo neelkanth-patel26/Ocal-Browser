@@ -17,7 +17,7 @@
             var t = localStorage.getItem('ocal-settings-theme') || 'dark';
             document.documentElement.setAttribute('data-theme', t);
             if (t === 'dark') {
-                document.documentElement.style.background = '#101115';
+                document.documentElement.style.background = '#18181B';
                 document.documentElement.style.colorScheme = 'dark';
             } else {
                 document.documentElement.style.background = '#E9ECEF';
@@ -125,7 +125,7 @@
                 <div class="sidebar-app-meta" onclick="document.querySelector('[data-section=\'about\']')?.click()" title="View System Diagnostics &amp; About Ocal">
                     <div class="meta-primary-row">
                         <span class="meta-app-name">Ocal</span>
-                        <span class="meta-app-version" id="sidebar-version-tag">v10.1.28</span>
+                        <span class="meta-app-version" id="sidebar-version-tag">v10.1.30</span>
                     </div>
                     <div class="meta-status-row" id="sidebar-version-label">
                         <span class="meta-status-text">Up to date</span>
@@ -2254,19 +2254,21 @@
                 </div>
 
                 <!-- Integrated Desktop Search Strip & Category Filter Toolbar -->
-                <div class="desktop-search-strip">
-                    <i class="fas fa-magnifying-glass desktop-search-icon"></i>
-                    <input type="text" class="desktop-search-input" id="shortcut-search" placeholder="Search shortcuts... (e.g. Ctrl + T, AI, Back)" spellcheck="false" oninput="filterShortcuts()">
-                    <button class="desktop-search-clear" type="button" onclick="const input = document.getElementById('shortcut-search'); if(input){ input.value=''; filterShortcuts(); input.focus(); }" title="Clear search">
-                        <i class="fas fa-xmark"></i>
-                    </button>
-                </div>
+                <div class="shortcuts-toolbar-row">
+                    <div class="desktop-search-strip">
+                        <i class="fas fa-magnifying-glass desktop-search-icon"></i>
+                        <input type="text" class="desktop-search-input" id="shortcut-search" placeholder="Search shortcuts... (e.g. Ctrl + T, AI, Back)" spellcheck="false" oninput="filterShortcuts()">
+                        <button class="desktop-search-clear" type="button" onclick="const input = document.getElementById('shortcut-search'); if(input){ input.value=''; filterShortcuts(); input.focus(); }" title="Clear search">
+                            <i class="fas fa-xmark"></i>
+                        </button>
+                    </div>
 
-                <div class="category-pills">
-                    <button type="button" class="pill active" data-cat="all"><i class="fas fa-layer-group"></i> All Shortcuts</button>
-                    <button type="button" class="pill" data-cat="navigation"><i class="fas fa-compass"></i> Navigation</button>
-                    <button type="button" class="pill" data-cat="system"><i class="fas fa-sliders"></i> System</button>
-                    <button type="button" class="pill" data-cat="ai"><i class="fas fa-wand-magic-sparkles"></i> AI Copilot</button>
+                    <div class="category-pills">
+                        <button type="button" class="pill active" data-cat="all"><i class="fas fa-layer-group"></i> All Shortcuts</button>
+                        <button type="button" class="pill" data-cat="navigation"><i class="fas fa-compass"></i> Navigation</button>
+                        <button type="button" class="pill" data-cat="system"><i class="fas fa-sliders"></i> System</button>
+                        <button type="button" class="pill" data-cat="ai"><i class="fas fa-wand-magic-sparkles"></i> AI Copilot</button>
+                    </div>
                 </div>
 
                 <div class="page-body" id="shortcut-list">
@@ -2502,7 +2504,7 @@
                             <div class="settings-engine-row shortcut-row-item" data-keywords="downloads hub files transfer j ctrl" data-shortcut="ctrl+j">
                                 <div class="ser-left">
                                     <div class="ser-icon str-icon-green">
-                                        <i class="fas fa-arrow-down-to-bracket"></i>
+                                        <i class="fas fa-download"></i>
                                     </div>
                                     <div class="ser-info">
                                         <span class="ser-name">Downloads Hub</span>
@@ -2617,6 +2619,26 @@
 
                     <div class="settings-group-card desktop-inset-card">
                         <div class="settings-list-group" id="ai-engine-grid">
+
+                            <!-- Built-in Ocal AI (Local + Web) -->
+                            <div class="settings-engine-row ai-provider-row ai-provider-card" data-ai-engine="ocal" data-value="ocal" onclick="selectAIEngine('ocal')">
+                                <div class="ser-left">
+                                    <div class="ser-icon" style="background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);">
+                                        <i class="fas fa-globe"></i>
+                                    </div>
+                                    <div class="ser-info">
+                                        <span class="ser-name">Local Ocal AI (Web Search)</span>
+                                        <span class="ser-sub">Built-in Ocal assistant &middot; Searches the internet &amp; answers with zero API key</span>
+                                    </div>
+                                </div>
+                                <div class="ser-right">
+                                    <span class="spc-status" style="display:none;"></span>
+                                    <button class="spc-action-btn" type="button" style="display:none;"></button>
+                                    <div class="desktop-radio-indicator">
+                                        <div class="desktop-radio-pip"></div>
+                                    </div>
+                                </div>
+                            </div>
 
                             <!-- Local Ollama -->
                             <div class="settings-engine-row ai-provider-row ai-provider-card active" data-ai-engine="local" data-value="local" onclick="selectAIEngine('local')">
@@ -3244,7 +3266,7 @@
                         <div class="dgc-right" style="display: flex; align-items: center; gap: 8px;">
                             <span class="engine-active-indicator" id="about-status-indicator">
                                 <span class="status-dot" style="display:none;"></span>
-                                <span id="current-version-display">v10.1.28 Stable</span>
+                                <span id="current-version-display">v10.1.30 Stable</span>
                             </span>
                         </div>
                     </div>
@@ -3448,7 +3470,7 @@
                     <div class="desktop-group-caption">
                         <span>Latest Release Notes</span>
                         <div class="dgc-right">
-                            <span class="desktop-code-badge" id="catalog-ver-tag" style="font-size: 11px;">v10.1.28</span>
+                            <span class="desktop-code-badge" id="catalog-ver-tag" style="font-size: 11px;">v10.1.30</span>
                         </div>
                     </div>
 

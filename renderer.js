@@ -3506,6 +3506,7 @@ if (window.electronAPI && window.electronAPI.onDownloadUpdated) {
             }
         };
     }
+    const dlBtn = document.getElementById('download-icon-btn');
     if (dlBtn) {
         const origDlClick = dlBtn.onclick;
         dlBtn.onclick = (e) => {

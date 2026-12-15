@@ -176,9 +176,9 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 // Disable the default Electron menu bar on Windows/Linux to prevent UI shifting
 Menu.setApplicationMenu(null);
 
-const chromeVersion = (process.versions && process.versions.chrome) || '156.0.8078.48';
-const chromeMajor = chromeVersion.split('.')[0] || '156';
-const OCAL_USER_AGENT = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`;
+const chromeVersion = (process.versions && process.versions.chrome) || '146.0.0.0';
+const chromeMajor = chromeVersion.split('.')[0] || '146';
+const OCAL_USER_AGENT = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeMajor}.0.0.0 Safari/537.36`;
 app.userAgentFallback = OCAL_USER_AGENT;
 
 // Single Instance Lock
@@ -1460,15 +1460,17 @@ function applyShieldSettings() {
         delete headers['X-Electron-Id'];
         delete headers['X-Electron-Version'];
 
-        // Synchronize authentic Chromium Client Hints & User-Agent on all external web requests
+        // Synchronize User-Agent & Client Hints on external web requests (consistent Chrome identity)
         if (!url.startsWith('ocal://') && !url.startsWith('file://')) {
             headers['User-Agent'] = OCAL_USER_AGENT;
-            headers['Sec-CH-UA'] = `"Chromium";v="${chromeMajor}", "Google Chrome";v="${chromeMajor}", "Not?A_Brand";v="99"`;
+            headers['Sec-CH-UA'] = `"Chromium";v="${chromeMajor}", "Google Chrome";v="${chromeMajor}", "Not-A.Brand";v="99"`;
             headers['Sec-CH-UA-Mobile'] = '?0';
             headers['Sec-CH-UA-Platform'] = '"Windows"';
             headers['Sec-CH-UA-Platform-Version'] = '"15.0.0"';
-            headers['Sec-CH-UA-Full-Version-List'] = `"Chromium";v="${chromeVersion}", "Google Chrome";v="${chromeVersion}", "Not?A_Brand";v="99.0.0.0"`;
-            headers['Upgrade-Insecure-Requests'] = '1';
+            headers['Sec-CH-UA-Full-Version-List'] = `"Chromium";v="${chromeVersion}", "Google Chrome";v="${chromeVersion}", "Not-A.Brand";v="99.0.0.0"`;
+            if (!isTrustedAuthUrl(url)) {
+                headers['Upgrade-Insecure-Requests'] = '1';
+            }
         }
 
         callback({ requestHeaders: headers });
@@ -2134,7 +2136,9 @@ function createMainWindow() {
         }
 
         // Proactive background update check
-        setTimeout(checkForUpdatesSilently, 3000);
+        if (typeof checkForUpdatesSilently === 'function') {
+            setTimeout(checkForUpdatesSilently, 3000);
+        }
     });
 
     mainWindow.on('maximize', () => {
@@ -3457,7 +3461,12 @@ function setupViewEvents(tabId, view, side = 'left') {
     }
 
     // Apply corner rounding immediately on navigation and loading start (so it curves during load)
-    webContents.on('did-start-navigation', (e, url, isInPlace) => {
+    webContents.on('did-start-navigation', (e, url, isInPlace, isMainFrame) => {
+        if (isMainFrame && !isInPlace && url && !url.startsWith('ocal://') && !url.startsWith('file://')) {
+            if (webContents.getUserAgent() !== OCAL_USER_AGENT) {
+                webContents.setUserAgent(OCAL_USER_AGENT);
+            }
+        }
         const isLightNav = userSettings.themeMode === 'light';
         webContents.insertCSS(`:root { color-scheme: ${isLightNav ? 'light' : 'dark'} !important; }`).catch(() => { });
         applyCornerRoundingToWebContents(webContents);
@@ -3495,6 +3504,17 @@ function setupViewEvents(tabId, view, side = 'left') {
         const rad = isNoCurve ? '0px' : '12px';
 
         if (isInternal) {
+            webContents.insertCSS(`
+                html[data-theme="dark"] *,
+                html[data-theme="dark"] *::before,
+                html[data-theme="dark"] *::after,
+                body[data-theme="dark"] *,
+                body[data-theme="dark"] *::before,
+                body[data-theme="dark"] *::after {
+                    box-shadow: none !important;
+                    text-shadow: none !important;
+                }
+            `).catch(() => { });
             // Pages that need scrolling get a different treatment
             const needsScroll = url.includes('whats-new.html') || url.includes('settings.html') || url.includes('site-settings.html') || url.includes('games.html') || url.includes('extension-store.html') || url.includes('onboarding.html') || url.includes('welcome.html') || url.includes('weather.html');
             if (needsScroll) {
@@ -6309,6 +6329,8 @@ Supported Commands:
             }
         } else if (activeEngine === 'custom') {
             rawAnswer = await tryCustomProvider(finalPrompt, customStyle, fileObj);
+        } else if (activeEngine === 'ocal') {
+            rawAnswer = await queryOnlineFreeLLM(finalPrompt, customStyle, fileObj, historyList);
         } else {
             rawAnswer = await queryLocalLLM(finalPrompt, customStyle, fileObj, personaKey, userTitle);
         }
@@ -7605,7 +7627,7 @@ INSTRUCTIONS:
 
         // Check if query is an internet search, comparison, factual inquiry, or live information request
         const isExplicitWebSearch = /\b(?:search the web|search web|browse the web|online search|look up on google|google search|duckduckgo)\b/i.test(q);
-        const isSearchIntent = !fileObj && (activeEngine !== 'local' || isExplicitWebSearch) && (
+        const isSearchIntent = !fileObj && (isExplicitWebSearch ||
             /\b(?:search|latest|news|weather|score|stock|price|who is|who was|what is|what are|when was|where is|vs|versus|compare|difference between|google|find web|release date|election|president|prime minister|ceo|founder|cost|salary|worth|net worth)\b/i.test(q)
             || q.includes(' vs ')
             || q.includes(' versus ')
@@ -7638,41 +7660,43 @@ User Question: ${prompt}
                     searchAnswer = await queryOnlineFreeLLM(searchPrompt, style);
                 }
 
-                if (searchAnswer && searchAnswer.trim().length > 0) {
-                    // Deduplicate sources by domain / URL
-                    const seenDomains = new Set();
-                    const uniqueSnippets = snippets.filter(s => {
-                        let domain = (s.title || '').toLowerCase();
-                        try {
-                            if (s.url) domain = new URL(s.url).hostname.replace(/^www\./, '').toLowerCase();
-                        } catch (e) { }
-                        if (!domain || seenDomains.has(domain)) return false;
-                        seenDomains.add(domain);
-                        return true;
-                    });
+                // Deduplicate sources by domain / URL
+                const seenDomains = new Set();
+                const uniqueSnippets = snippets.filter(s => {
+                    let domain = (s.title || '').toLowerCase();
+                    try {
+                        if (s.url) domain = new URL(s.url).hostname.replace(/^www\./, '').toLowerCase();
+                    } catch (e) { }
+                    if (!domain || seenDomains.has(domain)) return false;
+                    seenDomains.add(domain);
+                    return true;
+                });
 
-                    // Construct reference pills HTML (Sleek pill style with favicons)
-                    let referencePillsHtml = `\n\n<div class="ref-pills-container">`;
-                    uniqueSnippets.forEach(s => {
-                        let domain = s.title || 'Source';
-                        try {
-                            if (s.url) domain = new URL(s.url).hostname.replace(/^www\./, '');
-                        } catch (e) { }
-                        let faviconUrl = `https://www.google.com/s2/favicons?sz=32&domain=${domain}`;
-                        if (s.url) {
-                            referencePillsHtml += `<a href="${s.url}" class="msg-ref-pill" target="_blank" rel="noopener"><img src="${faviconUrl}" alt="" /> <span>${domain}</span></a>`;
-                        } else {
-                            referencePillsHtml += `<span class="msg-ref-pill"><img src="${faviconUrl}" alt="" /> <span>${domain}</span></span>`;
-                        }
-                    });
-                    referencePillsHtml += `</div>\n`;
+                // Construct reference pills HTML (Sleek pill style with favicons)
+                let referencePillsHtml = `\n\n<div class="ref-pills-container">`;
+                uniqueSnippets.forEach(s => {
+                    let domain = s.title || 'Source';
+                    try {
+                        if (s.url) domain = new URL(s.url).hostname.replace(/^www\./, '');
+                    } catch (e) { }
+                    let faviconUrl = `https://www.google.com/s2/favicons?sz=32&domain=${domain}`;
+                    if (s.url) {
+                        referencePillsHtml += `<a href="${s.url}" class="msg-ref-pill" target="_blank" rel="noopener"><img src="${faviconUrl}" alt="" /> <span>${domain}</span></a>`;
+                    } else {
+                        referencePillsHtml += `<span class="msg-ref-pill"><img src="${faviconUrl}" alt="" /> <span>${domain}</span></span>`;
+                    }
+                });
+                referencePillsHtml += `</div>\n`;
 
-                    const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(prompt)}`;
-                    return {
-                        text: `${searchAnswer.trim()}${referencePillsHtml}`,
-                        actions: [{ text: "Open Search Results", icon: "fa-external-link-alt", url: searchUrl }]
-                    };
+                if (!searchAnswer || !searchAnswer.trim()) {
+                    searchAnswer = synthesizeWebSummary(prompt, snippets);
                 }
+
+                const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(prompt)}`;
+                return {
+                    text: `${searchAnswer.trim()}${referencePillsHtml}`,
+                    actions: [{ text: "Open Search Results", icon: "fa-external-link-alt", url: searchUrl }]
+                };
             }
         }
 
@@ -8042,19 +8066,7 @@ ${prompt}
             return { text: greetingText, actions };
         }
 
-        // If active engine is local, provide immediate comprehensive offline local response with no internet needed
-        if (activeEngine === 'local') {
-            const offlineAns = generateOfflineLocalResponse(prompt, personaKey, style, userTitle);
-            return {
-                text: offlineAns,
-                actions: actions.length > 0 ? actions : [
-                    { text: "About Ocal", icon: "fa-circle-info", command: "open-settings", section: "general" },
-                    { text: "AI Settings", icon: "fa-sliders", command: "open-settings", section: "ai" }
-                ]
-            };
-        }
-
-        // Live Web Intelligence Fallback: Search the internet for answers and sources (Cloud/Online only)
+        // Live Web Intelligence Fallback: Search the internet for answers and sources (including Ocal Local Mode)
         notifyAction("Researching live web data...", 'fa-earth-americas');
         const snippets = await researchWeb(prompt);
 
@@ -8118,6 +8130,13 @@ Instructions:
                     actions: [{ text: "Open Search Results", icon: "fa-external-link-alt", url: searchUrl }]
                 };
             }
+
+            // Direct cohesive web summary when no LLM synthesized the results
+            const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(prompt)}`;
+            return {
+                text: `${synthesizeWebSummary(prompt, snippets)}${referencePillsHtml}`,
+                actions: [{ text: "Open Search Results", icon: "fa-external-link-alt", url: searchUrl }]
+            };
         }
 
         // Final Offline Fallback: Answer using local intelligence rather than failing
@@ -8246,7 +8265,7 @@ ${stylePrompt}`;
 
         messages.push({ role: 'user', content: prompt });
 
-        const candidateModels = ['openai', 'qwen', 'mistral'];
+        const candidateModels = ['openai-fast', 'qwen', 'mistral'];
         for (const model of candidateModels) {
             try {
                 const res = await fetch('https://text.pollinations.ai/', {
@@ -8274,7 +8293,7 @@ ${stylePrompt}`;
         // Secondary GET fallback
         try {
             const encoded = encodeURIComponent(prompt.slice(0, 1000));
-            const getRes = await fetch(`https://text.pollinations.ai/${encoded}?model=openai`, {
+            const getRes = await fetch(`https://text.pollinations.ai/${encoded}?model=openai-fast`, {
                 signal: AbortSignal.timeout(10000)
             });
             if (getRes.ok) {
@@ -8435,7 +8454,9 @@ async function tryCustomProvider(prompt, style = 'detailed', fileObj = null) {
  */
 function generateOfflineLocalResponse(promptText, personaKey = 'professional', style = 'detailed', userTitle = 'Gaming') {
     if (!promptText || typeof promptText !== 'string') return "I'm here to assist you! How can I help you today?";
-    const cleanPrompt = promptText.replace(/\[System Instructions:[\s\S]*?\]/g, '').replace(/\[Environment Context[\s\S]*?\]/g, '').replace(/Query:\s*/gi, '').replace(/User Query:\s*/gi, '').trim();
+    const userPartMatch = promptText.match(/User (?:Query|Question):\s*([\s\S]*)$/i);
+    const extracted = userPartMatch ? userPartMatch[1] : promptText;
+    const cleanPrompt = extracted.replace(/\[System Instructions:[\s\S]*?\]/g, '').replace(/\[Environment Context[\s\S]*?\]/g, '').replace(/Query:\s*/gi, '').replace(/User Query:\s*/gi, '').trim();
     const q = cleanPrompt.toLowerCase();
 
     // 1. Developer / Creator questions (support variations and typos like 'whpo is the delover')
@@ -8696,8 +8717,8 @@ ${stylePrompt}`;
         }
     }
 
-    // When local Ollama/LMStudio daemon is not running, provide immediate offline response with zero internet requirement
-    return generateOfflineLocalResponse(prompt, personaKey, style, userTitle);
+    // When local Ollama/LMStudio daemon is not running, return null so web search / online synthesis can handle it
+    return null;
 }
 
 /**
@@ -8815,6 +8836,52 @@ function cleanWebSnippetText(text) {
     return clean.trim();
 }
 
+function synthesizeWebSummary(query, snippets) {
+    if (!Array.isArray(snippets) || snippets.length === 0) return '';
+    const stopWords = new Set(['who', 'what', 'when', 'where', 'why', 'which', 'how', 'is', 'are', 'was', 'were', 'the', 'a', 'an', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'by', 'with', 'about', 'tell', 'me', 'please', 'search', 'find']);
+    const keywords = String(query || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !stopWords.has(w));
+
+    const candidates = [];
+    snippets.forEach((s, sIdx) => {
+        let text = String(s.snippet || '').replace(/\s+/g, ' ').trim();
+        // Strip common site breadcrumb prefixes before the actual sentence
+        text = text.replace(/^(?:Former Prime Ministers\s+PM'?s Profile|Pm India Website|Wikipedia|Home\s*[›>|/-]\s*[^.!?]{0,40})\s*/i, '').trim();
+        const parts = text.split(/(?<=[.!?])\s+/);
+        parts.forEach((rawSent, pIdx) => {
+            const sent = rawSent.trim();
+            if (sent.length < 30 || /\.\.\.$|…$/.test(sent)) return;
+            const words = sent.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+            const wordSet = new Set(words);
+            const kwHits = keywords.reduce((acc, kw) => acc + (wordSet.has(kw) ? 1 : 0), 0);
+            const score = kwHits * 3 + (pIdx === 0 ? 2 : 0) + (sIdx === 0 ? 1 : 0) + Math.min(sent.length / 80, 1.5);
+            candidates.push({ sent, wordSet, score });
+        });
+    });
+
+    // Deduplicate near-identical sentences using Jaccard word overlap
+    const selected = [];
+    candidates.sort((a, b) => b.score - a.score);
+    for (const c of candidates) {
+        const isDup = selected.some(sel => {
+            let overlap = 0;
+            c.wordSet.forEach(w => { if (sel.wordSet.has(w)) overlap++; });
+            const union = new Set([...c.wordSet, ...sel.wordSet]).size;
+            return union > 0 && (overlap / union) > 0.55;
+        });
+        if (!isDup) selected.push(c);
+        if (selected.length >= 5) break;
+    }
+
+    if (selected.length === 0) {
+        const fallbackLead = String(snippets[0].snippet || '').replace(/\s+/g, ' ').trim();
+        return fallbackLead;
+    }
+
+    const lead = selected.slice(0, 2).map(x => x.sent).join(' ');
+    const details = selected.slice(2, 5).map(x => `- ${x.sent}`).join('\n');
+    return details ? `${lead}\n\n**Key Highlights:**\n${details}` : lead;
+}
+
 /**
  * Helper: Perform a background web research for Local AI.
  * Uses a simulated "Headless Search" pattern to extract snippets.
@@ -8903,17 +8970,192 @@ async function researchWeb(query) {
             }
         }
 
-        return snippets.length > 0 ? snippets : null;
+        if (snippets.length > 0) return snippets;
     } catch (err) {
-        console.error('[Research Web Error]', err);
-        return null;
+        console.warn('[Research Web] Google Search fallback failed:', err.message);
     }
+
+    // 3. Fallback to DuckDuckGo Instant Answer API + Wikipedia REST summary
+    try {
+        const ddgApiUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+        const ddgRes = await fetch(ddgApiUrl, { signal: AbortSignal.timeout(5000) });
+        if (ddgRes.ok) {
+            const data = await ddgRes.json();
+            const out = [];
+            if (data.AbstractText && data.AbstractText.length > 20) {
+                out.push({
+                    snippet: cleanWebSnippetText(data.AbstractText),
+                    url: data.AbstractURL || `https://duckduckgo.com/?q=${encodeURIComponent(query)}`,
+                    title: data.AbstractSource || 'DuckDuckGo'
+                });
+            }
+            if (Array.isArray(data.RelatedTopics)) {
+                for (const t of data.RelatedTopics) {
+                    if (out.length >= 4) break;
+                    if (t && t.Text && t.Text.length > 20) {
+                        out.push({
+                            snippet: cleanWebSnippetText(t.Text),
+                            url: t.FirstURL || `https://duckduckgo.com/?q=${encodeURIComponent(query)}`,
+                            title: 'DuckDuckGo'
+                        });
+                    }
+                }
+            }
+            if (out.length > 0) return out;
+        }
+    } catch (e) { }
+
+    try {
+        const wikiTopic = query.replace(/^(who is|who was|what is|what are|define|explain)\s+/i, '').trim();
+        if (wikiTopic) {
+            const wikiRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wikiTopic)}`, { signal: AbortSignal.timeout(5000) });
+            if (wikiRes.ok) {
+                const w = await wikiRes.json();
+                if (w.extract && w.extract.length > 20) {
+                    return [{
+                        snippet: cleanWebSnippetText(w.extract),
+                        url: w.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(wikiTopic)}`,
+                        title: 'Wikipedia'
+                    }];
+                }
+            }
+        }
+    } catch (e) { }
+
+    return null;
 }
 
 // Retro-compatibility for existing AI calls
 ipcMain.handle('ai-summarize-page', async (e) => (await ipcMain.emit('ai-agent-execute', e, 'summarize')).text);
 ipcMain.handle('ai-search-web', async (e, q) => (await ipcMain.emit('ai-agent-execute', e, `search for ${q}`)).text);
 ipcMain.handle('ai-chat-query', async (e, q) => (await ipcMain.emit('ai-agent-execute', e, q)).text);
+
+ipcMain.handle('studio-generate', async (event, req = {}) => {
+    const provider = String(req.provider || 'gemini').toLowerCase();
+    const prompt = String(req.prompt || '').trim();
+    const ratio = String(req.ratio || '1:1');
+    const quality = String(req.quality || 'standard');
+    const seed = Number.isFinite(Number(req.seed)) ? Number(req.seed) : Math.floor(Math.random() * 2147483647);
+    const reference = typeof req.reference === 'string' ? req.reference : '';
+
+    if (!prompt && !reference) {
+        return { error: 'Describe an image or attach a reference photo first.' };
+    }
+
+    try {
+        if (provider === 'flux') {
+            const dims = { '1:1': [1024, 1024], '16:9': [1344, 768], '9:16': [768, 1344], '4:3': [1152, 896], '3:4': [896, 1152] }[ratio] || [1024, 1024];
+            const fluxUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${dims[0]}&height=${dims[1]}&seed=${seed}&model=flux&nologo=true`;
+            const headers = {};
+            if (req.fluxKey && String(req.fluxKey).trim()) {
+                headers['Authorization'] = `Bearer ${String(req.fluxKey).trim()}`;
+            }
+            const res = await fetch(fluxUrl, { headers });
+            if (!res.ok) {
+                return { error: `FLUX generation failed (${res.status}).` };
+            }
+            const ct = res.headers.get('content-type') || 'image/jpeg';
+            const buf = Buffer.from(await res.arrayBuffer());
+            return { url: `data:${ct};base64,${buf.toString('base64')}` };
+        }
+
+        if (provider === 'openai') {
+            const openaiKey = (userSettings.openaiApiKey || process.env.OPENAI_API_KEY || '').trim();
+            if (!openaiKey) {
+                return { error: 'Add your OpenAI API key in ocal://settings/ai first.' };
+            }
+            const size = { '1:1': '1024x1024', '16:9': '1536x1024', '4:3': '1536x1024', '9:16': '1024x1536', '3:4': '1024x1536' }[ratio] || '1024x1024';
+            const res = await fetch('https://api.openai.com/v1/images/generations', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${openaiKey}`
+                },
+                body: JSON.stringify({
+                    model: 'gpt-image-1',
+                    prompt,
+                    n: 1,
+                    size,
+                    quality: quality === 'high' ? 'high' : 'medium'
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                return { error: data?.error?.message || `OpenAI image generation failed (${res.status}).` };
+            }
+            const item = data?.data?.[0];
+            if (item?.b64_json) return { url: `data:image/png;base64,${item.b64_json}` };
+            if (item?.url) return { url: item.url };
+            return { error: 'OpenAI returned no image.' };
+        }
+
+        // Default: Gemini
+        const geminiKey = (userSettings.aiApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+        if (!geminiKey) {
+            return { error: 'Add your Google Gemini API key in ocal://settings/ai first.' };
+        }
+
+        const parts = [{ text: prompt }];
+        if (reference && reference.startsWith('data:')) {
+            const match = reference.match(/^data:([^;]+);base64,(.+)$/);
+            if (match) {
+                parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+            }
+        }
+
+        const models = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+        let lastErr = '';
+        for (const model of models) {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts }],
+                    generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                const respParts = data?.candidates?.[0]?.content?.parts || [];
+                const imgPart = respParts.find(p => p.inlineData && p.inlineData.data);
+                if (imgPart) {
+                    const mime = imgPart.inlineData.mimeType || 'image/png';
+                    return { url: `data:${mime};base64,${imgPart.inlineData.data}` };
+                }
+                lastErr = respParts.find(p => p.text)?.text || 'Gemini returned no image.';
+            } else {
+                lastErr = data?.error?.message || `Gemini error (${res.status})`;
+                if (res.status !== 404) break;
+            }
+        }
+
+        if (!reference && !/limit:\s*0|quota exceeded/i.test(lastErr)) {
+            const imgRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(geminiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    instances: [{ prompt }],
+                    parameters: { sampleCount: 1, aspectRatio: ratio }
+                })
+            });
+            const imgData = await imgRes.json();
+            const b64 = imgData?.predictions?.[0]?.bytesBase64Encoded;
+            if (imgRes.ok && b64) {
+                const mime = imgData.predictions[0].mimeType || 'image/png';
+                return { url: `data:${mime};base64,${b64}` };
+            }
+            if (!lastErr) lastErr = imgData?.error?.message || `Imagen error (${imgRes.status})`;
+        }
+
+        if (/limit:\s*0|quota exceeded/i.test(lastErr)) {
+            return { error: 'Gemini image generation is not included on the Google AI Free Tier (quota limit: 0). Enable billing in Google AI Studio, or switch Model to FLUX.' };
+        }
+
+        return { error: lastErr || 'Could not generate an image.' };
+    } catch (err) {
+        return { error: err?.message || 'Image generation failed.' };
+    }
+});
 
 // Local model scanning & management IPC
 ipcMain.handle('get-local-models', async () => {
@@ -10328,11 +10570,13 @@ function loadPasswordVaultRaw() {
     try {
         if (fs.existsSync(PASSWORDS_FILE)) {
             const raw = fs.readFileSync(PASSWORDS_FILE, 'utf8');
-            return JSON.parse(raw);
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
         }
     } catch (e) {
         console.warn('[PasswordVault] Failed to load vault file:', e);
     }
+    return [];
 }
 
 function encryptSecret(plainText) {
@@ -15598,13 +15842,14 @@ function getPrivateSession() {
                     } catch (e) { }
                 }
 
-                // Standard Chromium User-Agent & Client Hints
+                // Standard Chrome User-Agent & Client Hints
                 if (!url.startsWith('ocal://') && !url.startsWith('file://')) {
                     headers['User-Agent'] = OCAL_USER_AGENT;
-                    headers['Sec-CH-UA'] = `"Chromium";v="${chromeMajor}", "Google Chrome";v="${chromeMajor}", "Not?A_Brand";v="99"`;
+                    headers['Sec-CH-UA'] = `"Chromium";v="${chromeMajor}", "Google Chrome";v="${chromeMajor}", "Not-A.Brand";v="99"`;
                     headers['Sec-CH-UA-Mobile'] = '?0';
                     headers['Sec-CH-UA-Platform'] = '"Windows"';
                     headers['Sec-CH-UA-Platform-Version'] = '"15.0.0"';
+                    headers['Sec-CH-UA-Full-Version-List'] = `"Chromium";v="${chromeVersion}", "Google Chrome";v="${chromeVersion}", "Not-A.Brand";v="99.0.0.0"`;
                     headers['Upgrade-Insecure-Requests'] = '1';
                 }
 

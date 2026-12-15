@@ -78,7 +78,7 @@ const PERSONA_CONFIGS = {
         name: 'Professional Assistant',
         badge: 'Pro',
         heroTitle: (name) => `${getTimeGreeting()}, <span class="sp-user-name-highlight">${name}</span>`,
-        heroSub: 'The secret of getting ahead is simply getting started.',
+        heroSub: 'What would you like to do?',
         systemInstruction: 'You are Ocal AI operating in Professional Executive Mode. Be concise, highly structured, articulate, accurate, and professional. Focus on productivity, business clarity, and direct actionable insights.'
     },
     funny: {
@@ -173,13 +173,16 @@ function applyPersonaUI(personaKey) {
     const config = PERSONA_CONFIGS[personaKey] || PERSONA_CONFIGS.professional;
     const name = getUsername();
 
-    // Update active persona indicator
     const indicator = document.getElementById('active-persona-indicator');
-    if (indicator) indicator.textContent = config.badge;
-
-    // Update persona chips active state
+    const symbol = document.getElementById('persona-symbol');
     document.querySelectorAll('.persona-chip').forEach(chip => {
-        chip.classList.toggle('active', chip.getAttribute('data-persona') === personaKey);
+        const selected = chip.dataset.persona === personaKey;
+        chip.classList.toggle('active', selected);
+        chip.setAttribute('aria-pressed', String(selected));
+        if (selected) {
+            indicator.textContent = chip.querySelector('span').textContent;
+            symbol.className = chip.querySelector('i').className;
+        }
     });
 
     // Update persona select in settings if present
@@ -290,6 +293,9 @@ document.addEventListener('DOMContentLoaded', () => {
         chip.addEventListener('click', () => {
             const p = chip.getAttribute('data-persona');
             if (p) setPersona(p);
+            const picker = chip.closest('details');
+            picker.open = false;
+            picker.querySelector('summary').focus();
         });
     });
 
@@ -391,6 +397,10 @@ function saveChatSessions() {
 
 // Create a new session
 function createNewChatSession(isInitial = false) {
+    window.LibrariesDevFX?.VoiceGlow?.cancel();
+    attachedTabs = [];
+    renderAttachedTabsTray();
+    updateActiveTabBarUI();
     attachedFile = null;
     if (fileInput) fileInput.value = '';
     if (filePreview) filePreview.style.display = 'none';
@@ -415,6 +425,10 @@ function createNewChatSession(isInitial = false) {
 
 // Select a session
 function selectChatSession(id) {
+    window.LibrariesDevFX?.VoiceGlow?.cancel();
+    attachedTabs = [];
+    renderAttachedTabsTray();
+    updateActiveTabBarUI();
     const session = chatSessions.find(s => s.id === id);
     if (!session) return;
     attachedFile = null;
@@ -435,8 +449,7 @@ function deleteChatSession(id, event) {
     
     if (currentSessionId === id) {
         if (chatSessions.length > 0) {
-            currentSessionId = chatSessions[0].id;
-            currentSession = chatSessions[0];
+            selectChatSession(chatSessions[0].id);
         } else {
             createNewChatSession();
         }
@@ -444,63 +457,152 @@ function deleteChatSession(id, event) {
     saveChatSessions();
 }
 
-// Rename a session
-function renameChatSession(id, event) {
-    if (event) event.stopPropagation();
-    const session = chatSessions.find(s => s.id === id);
-    if (!session) return;
-    
-    const newTitle = prompt("Enter new title for this chat:", session.title);
-    if (newTitle && newTitle.trim()) {
-        session.title = newTitle.trim();
+// Inline editing keeps keyboard focus inside the sidebar.
+function renameChatSession(session, item) {
+    const input = document.createElement('input');
+    input.className = 'history-rename';
+    input.setAttribute('aria-label', 'Rename chat');
+    input.value = session.title;
+    input.maxLength = 120;
+    item.replaceChildren(input);
+    function finish(save) {
+        input.onblur = null;
+        if (save && input.value.trim()) session.title = input.value.trim();
         saveChatSessions();
+    }
+    input.onkeydown = event => {
+        if (event.isComposing) return;
+        if (event.key === 'Enter' || event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            finish(event.key === 'Enter');
+        }
+    };
+    input.onblur = () => finish(true);
+    input.focus();
+    input.select();
+}
+
+const historySearch = document.getElementById('history-search');
+historySearch.addEventListener('input', renderHistorySidebar);
+
+function renderHistorySidebar() {
+    const list = document.getElementById('history-list');
+    const query = historySearch.value.trim().toLowerCase();
+    const chats = chatSessions.filter(session => {
+        if (!session.messages.length && session.title === 'New Chat') return false;
+        return !query || session.title.toLowerCase().includes(query) ||
+            session.messages.some(message => message.content?.toLowerCase().includes(query));
+    });
+    document.getElementById('history-count').textContent = chats.length || '';
+    list.replaceChildren();
+    if (!chats.length) {
+        const empty = document.createElement('p');
+        empty.className = 'history-empty';
+        empty.textContent = query ? 'No matching chats' : 'Your conversations will appear here.';
+        list.append(empty);
+    }
+    for (const session of chats) {
+        const item = document.createElement('div');
+        const active = session.id === currentSessionId;
+        item.className = 'history-item' + (active ? ' active' : '');
+        const open = document.createElement('button');
+        open.className = 'history-open';
+        open.title = session.title;
+        if (active) open.setAttribute('aria-current', 'true');
+        open.innerHTML = '<i class="far fa-message"></i><span class="history-item-title"></span>';
+        open.lastElementChild.textContent = session.title;
+        open.onclick = () => {
+            switchToChat();
+            selectChatSession(session.id);
+            queryEl.focus();
+        };
+        const actions = document.createElement('div');
+        actions.className = 'history-item-actions';
+        const edit = document.createElement('button');
+        edit.className = 'history-action-btn';
+        edit.title = 'Rename chat';
+        edit.innerHTML = '<i class="fas fa-pen"></i>';
+        edit.onclick = () => renameChatSession(session, item);
+        const remove = document.createElement('button');
+        remove.className = 'history-action-btn delete-btn';
+        remove.title = 'Delete chat';
+        remove.innerHTML = '<i class="fas fa-trash-can"></i>';
+        remove.onclick = event => deleteChatSession(session.id, event);
+        actions.append(edit, remove);
+        item.append(open, actions);
+        list.append(item);
     }
 }
 
-// Render history list items in the sidebar
-function renderHistorySidebar() {
-    const listEl = document.getElementById('history-list');
-    if (!listEl) return;
-    
-    listEl.innerHTML = '';
-    
-    chatSessions.forEach(session => {
-        const item = document.createElement('div');
-        item.className = `history-item ${session.id === currentSessionId ? 'active' : ''}`;
-        item.onclick = () => selectChatSession(session.id);
-        
-        const titleSpan = document.createElement('span');
-        titleSpan.className = 'history-item-title';
-        titleSpan.style.overflow = 'hidden';
-        titleSpan.style.textOverflow = 'ellipsis';
-        titleSpan.style.whiteSpace = 'nowrap';
-        titleSpan.style.flex = '1';
-        titleSpan.textContent = session.title;
-        item.appendChild(titleSpan);
-        
-        const actions = document.createElement('div');
-        actions.className = 'history-item-actions';
-        
-        const editBtn = document.createElement('button');
-        editBtn.className = 'history-action-btn edit-btn';
-        editBtn.title = 'Rename Chat';
-        editBtn.innerHTML = '<i class="fas fa-edit"></i>';
-        editBtn.onclick = (e) => renameChatSession(session.id, e);
-        actions.appendChild(editBtn);
-        
-        const delBtn = document.createElement('button');
-        delBtn.className = 'history-action-btn delete-btn';
-        delBtn.title = 'Delete Chat';
-        delBtn.innerHTML = '<i class="fas fa-trash-can"></i>';
-        delBtn.onclick = (e) => deleteChatSession(session.id, e);
-        actions.appendChild(delBtn);
-        
-        item.appendChild(actions);
-        listEl.appendChild(item);
-    });
+// Re-render past message nodes instantly without typing
+// Keep page-derived answers inert, including when restoring a saved chat.
+function renderPageAnswer(container, text) {
+    if (!window.marked) {
+        container.textContent = text;
+        return;
+    }
+    const safe = new marked.Renderer();
+    safe.table = renderReplyTable;
+    safe.html = () => '';
+    safe.image = () => '';
+    safe.link = (_href, _title, label) => label;
+    container.innerHTML = marked.parse(text, { renderer: safe });
 }
 
-// Re-render past message nodes instantly without typing
+// Keep exact source URLs in memory only. Never persist query strings in chat.
+const sourceURLs = new WeakMap();
+function findSource(action) {
+    return currentOpenTabs.find(t => t.id === action.sourceId && t.hostname === action.host &&
+        (!sourceURLs.has(action) || sourceURLs.get(action) === t.url));
+}
+
+function renderAgentActions(bubble, actions) {
+    if (!actions?.length) return;
+    const row = document.createElement('div');
+    row.className = 'agent-actions-row';
+    for (const action of actions) {
+        const button = document.createElement('button');
+        button.className = 'agent-action clickable';
+        const icon = document.createElement('i');
+        icon.className = 'fas ' + (action.icon || 'fa-bolt');
+        button.append(icon, document.createTextNode(action.text));
+        if (action.sourceId != null) {
+            button.title = 'Switch to source tab';
+            button.onclick = () => {
+                const tab = findSource(action);
+                if (tab) window.electronAPI.switchTab(tab.id);
+                else button.textContent = 'Source no longer open';
+            };
+        } else if (action.url) {
+            button.onclick = () => window.electronAPI.send('open-external', action.url);
+        } else if (action.command) {
+            button.onclick = () => window.electronAPI.send('execute-agent-command', action);
+        } else {
+            button.onclick = () => handleSend(action.prompt || action.text);
+        }
+        row.appendChild(button);
+    }
+    const sources = actions.filter(a => a.sourceId != null);
+    if (sources.length) {
+        const reuse = document.createElement('button');
+        reuse.className = 'agent-action clickable';
+        reuse.textContent = 'Reuse sources';
+        reuse.title = 'Attach these tabs for a follow-up question';
+        reuse.onclick = () => {
+            const tabs = sources.map(findSource);
+            if (tabs.some(t => !t)) {
+                reuse.textContent = 'Source no longer open';
+                return;
+            }
+            tabs.forEach(attachTab);
+            queryEl.focus();
+        };
+        row.appendChild(reuse);
+    }
+    bubble.appendChild(row);
+}
+
 function renderSessionMessages(session) {
     if (typeof updateActiveDocUI === 'function') {
         updateActiveDocUI();
@@ -539,33 +641,17 @@ function renderSessionMessages(session) {
         const contentDiv = document.createElement('div');
         contentDiv.className = 'msg-content';
         
-        contentDiv.innerHTML = renderMarkdown(msg.content.trim(), true).trim();
+        if (msg.actions?.some(a => a.sourceId != null)) renderPageAnswer(contentDiv, msg.content);
+        else contentDiv.innerHTML = renderMarkdown(msg.content.trim(), true).trim();
         if (!msg.isUser) {
             contentDiv.querySelectorAll('pre code').forEach((block) => {
-                hljs.highlightElement(block);
+                window.hljs?.highlightElement(block);
             });
             enhanceCodeBlocks(contentDiv);
         }
         bubble.appendChild(contentDiv);
 
-        if (msg.actions && msg.actions.length > 0) {
-            const actionsRow = document.createElement('div');
-            actionsRow.className = 'agent-actions-row';
-            msg.actions.forEach(action => {
-                const actionEl = document.createElement('div');
-                actionEl.className = `agent-action ${action.url || action.command || action.prompt || action.text ? 'clickable' : ''}`;
-                actionEl.innerHTML = `<i class="fas ${action.icon || 'fa-bolt'}"></i> <span>${action.text}</span>`;
-                if (action.url) {
-                    actionEl.onclick = () => window.electronAPI.send('open-external', action.url);
-                } else if (action.command) {
-                    actionEl.onclick = () => window.electronAPI.send('execute-agent-command', action);
-                } else if (action.prompt || action.text) {
-                    actionEl.onclick = () => handleSend(action.prompt || action.text);
-                }
-                actionsRow.appendChild(actionEl);
-            });
-            bubble.appendChild(actionsRow);
-        }
+        renderAgentActions(bubble, msg.actions);
 
         group.appendChild(bubble);
 
@@ -807,10 +893,31 @@ const toolSummarize = document.getElementById('tool-summarize');
 const toolEmail = document.getElementById('tool-email');
 
 // Configure Highlight.js
-hljs.configure({ ignoreUnescapedHTML: true });
+window.hljs?.configure({ ignoreUnescapedHTML: true });
 
 // Configure Marked (Standard V9+ Parsing)
-const renderer = new marked.Renderer();
+const renderer = window.marked ? new marked.Renderer() : {};
+
+// Keep column names available when a narrow reply stacks cells vertically.
+function renderReplyTable(header, body) {
+    const template = document.createElement('template');
+    template.innerHTML = marked.Renderer.prototype.table.call(this, header, body);
+    const table = template.content.querySelector('table');
+    const labels = Array.from(table.tHead.rows[0].cells, cell => cell.textContent.trim());
+    if (labels.join('|') === 'Feature|Shortcut / Command|Description') {
+        table.classList.add('shortcut-table');
+    }
+    for (const row of table.tBodies[0]?.rows || []) {
+        for (const cell of row.cells) {
+            cell.dataset.label = labels[cell.cellIndex] || '';
+            const value = document.createElement('div');
+            value.append(...cell.childNodes);
+            cell.append(value);
+        }
+    }
+    return template.innerHTML;
+}
+renderer.table = renderReplyTable;
 
 // Global Helper: 1-Click Code Block Copy
 window.copyCodeFromBlock = function(btn) {
@@ -918,10 +1025,14 @@ const OcalChatImageCache = {
         this._mem.set(key, dataUrl);
         try {
             const db = await this._getDB();
-            if (!db) return;
+            if (!db) return false;
             const tx = db.transaction('images', 'readwrite');
             const store = tx.objectStore('images');
             store.put(dataUrl, key);
+            return await new Promise(resolve => {
+                tx.oncomplete = () => resolve(true);
+                tx.onabort = () => resolve(false);
+            });
         } catch (err) {
             console.warn('Failed to persist image to IndexedDB:', err);
         }
@@ -1188,11 +1299,6 @@ renderer.image = function(href, title, text) {
                 });
             }
 
-            // Attach Border Beam Aura
-            if (container && window.LibrariesDevFX?.BorderBeam) {
-                window.LibrariesDevFX.BorderBeam.attach(container, { preset: 'accent', duration: '4.5s' });
-            }
-
             // Multi-phase Neural Progression Simulation
             let progress = 10;
             let isComplete = false;
@@ -1366,7 +1472,7 @@ renderer.image = function(href, title, text) {
     return `<img src="${href}" alt="${text || ''}" title="${title || ''}">`;
 };
 
-marked.setOptions({
+window.marked?.setOptions({
     renderer: renderer,
     gfm: true,
     breaks: true
@@ -1393,13 +1499,16 @@ const scrollToBottom = (force = false) => {
     }
 };
 
+// Recognize alignment rows with or without outer pipes.
+const hasMarkdownTable = text => /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*\r?$/m.test(text);
+
 const normalizeMarkdownSpacing = (raw) => {
     if (!raw || typeof raw !== 'string') return '';
     let str = raw;
 
-    // 1. Separate divider lines (--- or *** or ___) with newlines before and after
-    str = str.replace(/([^\n])\s*(---|\*\*\*|___)\s*([^\n])/g, '$1\n\n$2\n\n$3');
-    str = str.replace(/([^\n])\s*(---|\*\*\*|___)$/gm, '$1\n\n$2');
+    // Let the Markdown parser handle dividers. In a table, dashes define
+    // column alignment and must stay on the line directly below the header.
+    if (hasMarkdownTable(raw)) return raw;
 
     // 2. Separate markdown headers (###, ##, #, ####) with newlines before them
     str = str.replace(/([^\n])\s*(#{1,6}\s+[^\n]+)/g, '$1\n\n$2\n\n');
@@ -1425,6 +1534,8 @@ const renderMarkdown = (text, isFinal = true) => {
 
     // Normalize spacing around headers, dividers, lists, alerts
     let processedText = normalizeMarkdownSpacing(text);
+    // Older saved shortcut replies use a literal HTML-like placeholder.
+    processedText = processedText.replace(/split view with <url>/gi, 'split view with &lt;url&gt;');
 
     // Replace file preview tag with custom HTML block chip
     processedText = processedText.replace(/\[File:\s*\*\*(.*?)\*\*\]/gi, (match, filename) => {
@@ -1565,7 +1676,8 @@ const tokenizeTextForTyping = (text) => {
 const typeMessage = async (container, text, speed = 12) => {
     ocalHeaderOrb?.setState('speaking');
     let currentText = '';
-    const tokens = tokenizeTextForTyping(text);
+    // Render tables atomically so partial rows never flash as raw pipes.
+    const tokens = hasMarkdownTable(text) ? [] : tokenizeTextForTyping(text);
     const persona = getPersona();
     const allowTypos = persona !== 'tech'; // Human typos active for non-tech personas
 
@@ -1651,7 +1763,7 @@ const typeMessage = async (container, text, speed = 12) => {
     container.innerHTML = renderMarkdown(text, true);
 
     container.querySelectorAll('pre code').forEach((block) => {
-        hljs.highlightElement(block);
+        window.hljs?.highlightElement(block);
     });
     enhanceCodeBlocks(container);
     scrollToBottom();
@@ -1690,7 +1802,9 @@ const enhanceCodeBlocks = (container) => {
 const getModelDisplayTag = (settings) => {
     const s = settings || globalSettings || {};
     const engine = s.aiEngine || 'local';
-    if (engine === 'gemini') {
+    if (engine === 'ocal') {
+        return 'Local Ocal AI (Web)';
+    } else if (engine === 'gemini') {
         return (s.aiApiKey && s.aiApiKey.trim().length > 14) ? 'Gemini 1.5 Flash' : 'Cloud AI (Gemini)';
     } else if (engine === 'openai') {
         return (s.openaiApiKey && s.openaiApiKey.trim().length > 14) ? 'ChatGPT' : 'Cloud AI (OpenAI)';
@@ -1698,7 +1812,7 @@ const getModelDisplayTag = (settings) => {
         return s.customModel || 'Custom API';
     } else {
         const m = s.localModel || 'auto';
-        if (m === 'auto' || !m) return 'Local AI (Offline)';
+        if (m === 'auto' || !m) return 'Ocal Local AI (Web)';
         if (m.includes('deepseek')) return 'Local: DeepSeek R1';
         if (m.includes('llama3.3') || m.includes('llama-3.3')) return 'Local: Llama 3.3';
         if (m.includes('llama3.2') || m.includes('llama-3.2')) return 'Local: Llama 3.2';
@@ -1715,7 +1829,7 @@ const getModelDisplayTag = (settings) => {
 // Helper: Add Message
 const addMessage = async (content, isUser = false, actions = []) => {
     // Unbox raw LLM JSON responses (e.g. Gemma/Ollama structured role/reasoning envelopes)
-    if (!isUser && typeof content === 'string') {
+    if (!isUser && !actions.some(a => a.sourceId != null) && typeof content === 'string') {
         let trimmed = content.trim();
         if (trimmed.startsWith('```json') && trimmed.endsWith('```')) {
             trimmed = trimmed.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
@@ -1786,25 +1900,7 @@ const addMessage = async (content, isUser = false, actions = []) => {
     bubble.appendChild(contentDiv);
 
     // Actions (embedded cleanly in message card)
-    if (actions && actions.length > 0) {
-        const actionsRow = document.createElement('div');
-        actionsRow.className = 'agent-actions-row';
-        actions.forEach(action => {
-            const actionEl = document.createElement('div');
-            actionEl.className = `agent-action ${action.url || action.command || action.prompt || action.text ? 'clickable' : ''}`;
-            actionEl.innerHTML = `<i class="fas ${action.icon || 'fa-bolt'}"></i> <span>${action.text}</span>`;
-            
-            if (action.url) {
-                actionEl.onclick = () => window.electronAPI.send('open-external', action.url);
-            } else if (action.command) {
-                actionEl.onclick = () => window.electronAPI.send('execute-agent-command', action);
-            } else if (action.prompt || action.text) {
-                actionEl.onclick = () => handleSend(action.prompt || action.text);
-            }
-            actionsRow.appendChild(actionEl);
-        });
-        bubble.appendChild(actionsRow);
-    }
+    renderAgentActions(bubble, actions);
 
     group.appendChild(bubble);
     messagesEl.appendChild(group);
@@ -1813,7 +1909,8 @@ const addMessage = async (content, isUser = false, actions = []) => {
     if (isUser) {
         contentDiv.innerHTML = renderMarkdown(content.trim()).trim();
     } else {
-        await typeMessage(contentDiv, content);
+        if (actions.some(a => a.sourceId != null)) renderPageAnswer(contentDiv, content);
+        else await typeMessage(contentDiv, content);
         
         // Add Footer Bar for AI responses
         const footerBar = document.createElement('div');
@@ -1944,15 +2041,7 @@ const toolCompareTabs = document.getElementById('tool-compare-tabs');
 
 function isWebTab(tab) {
     if (!tab || !tab.url) return false;
-    const u = tab.url.toLowerCase();
-    const title = (tab.title || '').toLowerCase();
-    if (u === 'about:blank' || u.startsWith('about:') || u.startsWith('ocal://') || u.startsWith('chrome://') || u.startsWith('file://')) {
-        return false;
-    }
-    if (title === 'ocal home' || title === 'new tab' || title === 'home') {
-        return false;
-    }
-    return u.startsWith('http://') || u.startsWith('https://');
+    return /^https?:\/\//i.test(tab.url);
 }
 
 function getCleanHostname(rawUrl) {
@@ -1963,6 +2052,15 @@ function getCleanHostname(rawUrl) {
     } catch(e) {
         return '';
     }
+}
+
+function escapeTabText(text) {
+    return String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+function comparisonTabs() {
+    const candidates = [...attachedTabs, activeBrowserTab, ...currentOpenTabs].filter(Boolean);
+    return candidates.filter((t, i) => candidates.findIndex(c => c.id === t.id) === i).slice(0, Math.max(2, attachedTabs.length));
 }
 
 function handleTabsChanged(data) {
@@ -1984,9 +2082,7 @@ function handleTabsChanged(data) {
         activeTabDismissedId = null;
     }
 
-    // Filter out closed tabs
-    const openIds = new Set(currentOpenTabs.map(t => t.id));
-    attachedTabs = attachedTabs.filter(t => openIds.has(t.id));
+    // Keep stale selections visible so a draft never silently loses its sources.
     renderAttachedTabsTray();
 
     updateActiveTabBarUI();
@@ -2017,15 +2113,10 @@ function updateActiveTabBarUI() {
 
     const isAlreadyAttached = attachedTabs.some(t => t.id === activeBrowserTab.id);
     if (btnAttachActiveTab) {
-        if (isAlreadyAttached) {
-            btnAttachActiveTab.innerHTML = '<i class="fas fa-check"></i> <span>Attached</span>';
-            btnAttachActiveTab.style.background = 'color-mix(in srgb, #10B981 18%, var(--card-bg))';
-            btnAttachActiveTab.style.color = '#10B981';
-        } else {
-            btnAttachActiveTab.innerHTML = '<i class="fas fa-plus"></i> <span>Add to Chat</span>';
-            btnAttachActiveTab.style.background = 'var(--accent)';
-            btnAttachActiveTab.style.color = '#FFFFFF';
-        }
+        btnAttachActiveTab.setAttribute('aria-pressed', String(isAlreadyAttached));
+        btnAttachActiveTab.innerHTML = isAlreadyAttached
+            ? '<i class="fas fa-check"></i> <span>Attached</span>'
+            : '<i class="fas fa-plus"></i> <span>Add to Chat</span>';
     }
 }
 
@@ -2044,7 +2135,7 @@ function attachTab(tab) {
 }
 
 function detachTab(tabId) {
-    attachedTabs = attachedTabs.filter(t => t.id !== tabId);
+    attachedTabs = attachedTabs.filter(t => String(t.id) !== String(tabId));
     renderAttachedTabsTray();
     updateActiveTabBarUI();
 }
@@ -2067,14 +2158,15 @@ function renderAttachedTabsTray() {
     }
 
     attachedTabs.forEach(t => {
+        const stale = !currentOpenTabs.some(tab => tab.id === t.id && tab.url === t.url);
         const iconMarkup = t.favicon 
-            ? `<img src="${t.favicon}" style="width:12px;height:12px;border-radius:2px;object-fit:contain;" alt="">`
+            ? `<img src="${escapeTabText(t.favicon)}" style="width:12px;height:12px;border-radius:2px;object-fit:contain;" alt="">`
             : `<i class="fas fa-globe" style="color:var(--accent);font-size:11px;"></i>`;
         
         html += `
-            <div class="attached-tab-chip" data-id="${t.id}" title="${t.title} (${t.url})">
+            <div class="attached-tab-chip" data-id="${t.id}" title="${escapeTabText(t.title)} (${escapeTabText(t.url)})">
                 ${iconMarkup}
-                <span class="tab-chip-title">${t.title}</span>
+                <span class="tab-chip-title">${stale ? "Reattach · " : ""}${escapeTabText(t.title)}</span>
                 <button class="tab-chip-remove" data-id="${t.id}" title="Remove tab context">
                     <i class="fas fa-times"></i>
                 </button>
@@ -2098,7 +2190,7 @@ let currentMentionFilter = '';
 function openMentionMenu(filter = '') {
     currentMentionFilter = (filter || '').toLowerCase().trim();
     isMentionMenuOpen = true;
-    mentionMenuSelectedIndex = 0;
+    mentionMenuSelectedIndex = currentMentionFilter === 'compare' && currentOpenTabs.length >= 2 ? 1 : 0;
     renderMentionMenuList();
     if (tabMentionMenu) tabMentionMenu.style.display = 'flex';
 }
@@ -2129,7 +2221,7 @@ function renderMentionMenuList() {
             <div class="tab-mention-item-left">
                 <i class="fas fa-arrow-pointer" style="color:var(--accent);font-size:12px;width:14px;text-align:center;"></i>
                 <span class="tab-mention-item-title">Current Active Tab (@tab)</span>
-                <span class="tab-mention-item-host">${activeBrowserTab ? activeBrowserTab.title : 'Current'}</span>
+                <span class="tab-mention-item-host">${activeBrowserTab ? escapeTabText(activeBrowserTab.title) : 'Current'}</span>
             </div>
             <span class="tab-mention-active-badge">Active</span>
         </div>
@@ -2143,7 +2235,7 @@ function renderMentionMenuList() {
                 <div class="tab-mention-item-left">
                     <i class="fas fa-code-compare" style="color:var(--accent);font-size:12px;width:14px;text-align:center;"></i>
                     <span class="tab-mention-item-title">Compare Tabs (@compare)</span>
-                    <span class="tab-mention-item-host">Attach active & previous tabs</span>
+                    <span class="tab-mention-item-host">Review two tabs before sending</span>
                 </div>
                 <span class="tab-mention-active-badge" style="background:var(--accent);color:#FFF;">2+ Tabs</span>
             </div>
@@ -2159,7 +2251,7 @@ function renderMentionMenuList() {
             const itemIdx = baseOffset + i;
             const isSelected = mentionMenuSelectedIndex === itemIdx;
             const iconHtml = tab.favicon
-                ? `<img src="${tab.favicon}" style="width:14px;height:14px;border-radius:2px;object-fit:contain;" alt="">`
+                ? `<img src="${escapeTabText(tab.favicon)}" style="width:14px;height:14px;border-radius:2px;object-fit:contain;" alt="">`
                 : `<i class="fas fa-globe" style="color:var(--text-muted);font-size:12px;width:14px;text-align:center;"></i>`;
             
             const isActive = activeBrowserTab && activeBrowserTab.id === tab.id;
@@ -2168,7 +2260,7 @@ function renderMentionMenuList() {
                 <div class="tab-mention-item ${isSelected ? 'selected' : ''}" data-type="tab" data-id="${tab.id}" data-index="${itemIdx}">
                     <div class="tab-mention-item-left">
                         ${iconHtml}
-                        <span class="tab-mention-item-title">${tab.title}</span>
+                        <span class="tab-mention-item-title">${escapeTabText(tab.title)}</span>
                         <span class="tab-mention-item-host">${tab.hostname || ''}</span>
                     </div>
                     ${isActive ? '<span class="tab-mention-active-badge">Active</span>' : ''}
@@ -2191,7 +2283,7 @@ function selectMentionItemByIndex(index) {
     if (index === 0) {
         if (activeBrowserTab) attachTab(activeBrowserTab);
     } else if (hasCompareOption && index === 1) {
-        currentOpenTabs.slice(0, 2).forEach(t => attachTab(t));
+        comparisonTabs().forEach(t => attachTab(t));
     } else {
         const tabOffset = hasCompareOption ? 2 : 1;
         const tab = filteredMentionTabs[index - tabOffset];
@@ -2250,17 +2342,27 @@ toolAttachTab?.addEventListener('click', () => {
     }
 });
 
-toolCompareTabs?.addEventListener('click', () => {
-    if (currentOpenTabs.length >= 2) {
-        currentOpenTabs.slice(0, 2).forEach(t => attachTab(t));
-        if (queryEl && !queryEl.value.trim()) {
-            queryEl.value = "Compare these pages: analyze the key differences, unique features, pros/cons, and structured breakdown.";
-        }
-        queryEl?.focus();
-    } else if (activeBrowserTab) {
-        attachTab(activeBrowserTab);
+function preparePageTask(prompt, compare = false) {
+    if (compare) comparisonTabs().forEach(attachTab);
+    else if (!attachedTabs.length && activeBrowserTab) attachTab(activeBrowserTab);
+    if (!attachedTabs.length || (compare && attachedTabs.length < 2)) {
         openMentionMenu();
+        queryEl.focus();
+        return;
     }
+    if (!queryEl.value.trim()) queryEl.value = prompt;
+    queryEl.dispatchEvent(new Event('input'));
+    queryEl.focus();
+}
+
+toolCompareTabs?.addEventListener('click', e => {
+    e.stopPropagation();
+    preparePageTask('Compare these pages in a table. Highlight trade-offs, missing details and which option fits each use case.', true);
+});
+
+document.getElementById('tool-next-steps')?.addEventListener('click', e => {
+    e.stopPropagation();
+    preparePageTask('Turn the selected pages into a prioritized checklist. Include deadlines, prerequisites and what I should verify first.');
 });
 
 document.addEventListener('click', (e) => {
@@ -2269,52 +2371,29 @@ document.addEventListener('click', (e) => {
     }
 });
 
-try {
-    const { ipcRenderer } = require('electron');
-    ipcRenderer.on('tabs-changed', (e, d) => handleTabsChanged(d));
-    ipcRenderer.invoke('get-open-tabs').then(d => handleTabsChanged(d)).catch(() => {});
-} catch(e) {
-    if (window.electronAPI?.onTabsChanged) {
-        window.electronAPI.onTabsChanged(d => handleTabsChanged(d));
-        window.electronAPI.invoke?.('get-open-tabs').then(d => handleTabsChanged(d)).catch(() => {});
-    }
-}
-
+window.electronAPI?.onTabsChanged?.(handleTabsChanged);
+window.electronAPI?.invoke?.('get-open-tabs').then(handleTabsChanged).catch(() => {});
 
 const handleSend = async (customQuery = null) => {
+    if (currentThinkingEl) return;
     let q = (customQuery || queryEl.value).trim();
-    if (!q && !attachedFile && !currentSession?.activeDocument && attachedTabs.length === 0) return;
+    if (!q && !attachedFile && !currentSession?.activeDocument && !attachedTabs.length) return;
 
-    // Auto-resolve @tab or @current or @compare in query string if no tabs explicitly attached
-    let effectiveTabs = [...attachedTabs];
-    if (effectiveTabs.length === 0 && activeBrowserTab) {
-        if (/\b@tabs?\b/i.test(q) || /\b@current\b/i.test(q)) {
-            effectiveTabs.push({ ...activeBrowserTab });
-        } else if (/\b@compare\b/i.test(q) && currentOpenTabs.length >= 2) {
-            effectiveTabs = currentOpenTabs.slice(0, 2);
-        }
+    const compare = /(^|\s)@compare\b/i.test(q);
+    const current = /(^|\s)@(?:tab|current)\b/i.test(q)
+        || (!attachedTabs.length && !attachedFile && !currentSession?.activeDocument &&
+            /^(?:please\s+)?(?:summari[sz]e|explain|analy[sz]e|give me (?:a )?summary of) (?:this|the current) (?:page|tab|article)\b/i.test(q));
+    const effectiveTabs = compare ? comparisonTabs() : [...attachedTabs];
+    if (current && activeBrowserTab && !effectiveTabs.some(t => t.id === activeBrowserTab.id)) {
+        effectiveTabs.push(activeBrowserTab);
     }
-
-    // Clean up @tab markers from query text for natural conversation
-    q = q.replace(/@tab(?::\S+)?/gi, '').replace(/@current/gi, '').replace(/@compare/gi, '').trim();
-
-    // Fetch rich tab content for each attached tab in parallel
-    let enrichedTabs = [];
-    if (effectiveTabs.length > 0) {
-        try {
-            const { ipcRenderer } = require('electron');
-            const tabPromises = effectiveTabs.map(async (t) => {
-                try {
-                    const content = await ipcRenderer.invoke('get-tab-content', t.id);
-                    return content || t;
-                } catch(e) {
-                    return t;
-                }
-            });
-            enrichedTabs = await Promise.all(tabPromises);
-        } catch(e) {}
+    if ((compare && effectiveTabs.length < 2) || (current && !activeBrowserTab)) {
+        await addMessage(compare ? 'Open two web pages to compare them.' : 'Switch to a web page or attach a tab first.', false);
+        return;
     }
+    q = q.replace(/(^|\s)@(?:tab|current|compare)\b/gi, ' ').trim();
 
+    closeMentionMenu();
     if (!customQuery) {
         queryEl.value = '';
         queryEl.style.height = 'auto';
@@ -2340,10 +2419,9 @@ const handleSend = async (customQuery = null) => {
 
     let userBubbleText = q;
     if (effectiveTabs.length > 0) {
-        const tabPills = effectiveTabs.map(t =>
-            `<div class="attached-tab-bubble-pill" title="${t.url || ''}"><i class="fas fa-globe"></i> <b>${t.title}</b> ${t.hostname ? `<span class="tab-host">${t.hostname}</span>` : ''}</div>`
-        ).join('');
-        userBubbleText = `${tabPills}\n\n${q || 'Analyze and compare the attached tabs.'}`;
+        const sources = effectiveTabs.map((t, i) => (i + 1) + ' · ' + t.hostname).join('   ');
+        if (!q) q = effectiveTabs.length > 1 ? 'Compare the selected pages.' : 'Summarize this page.';
+        userBubbleText = `**${sources}**\n\n${q}`;
     }
     if (isNewFileAttached && effectiveDoc) {
         let fileMarkup = '';
@@ -2365,6 +2443,11 @@ const handleSend = async (customQuery = null) => {
         userBubbleText = `Analyze active document: ${effectiveDoc.name}`;
     }
 
+    const requestSession = currentSession;
+    window.LibrariesDevFX?.VoiceGlow?.cancel();
+    const previous = requestSession?.messages.at(-1);
+    const sameSources = effectiveTabs.length && previous?.actions?.length === effectiveTabs.length &&
+        previous.actions.every((a, i) => a.sourceId === effectiveTabs[i].id && sourceURLs.get(a) === effectiveTabs[i].url);
     await addMessage(userBubbleText, true);
     showThinking();
 
@@ -2383,13 +2466,14 @@ const handleSend = async (customQuery = null) => {
 
     const payload = {
         query: q || 'Please compare and analyze the attached browser tabs.',
+        previousPageAnswer: sameSources ? previous.content.slice(0, 2000) : '',
         persona: personaKey,
         memory: memoryFacts,
         customConfig: customConfig,
         username: getUsername(),
         history: historyList,
         file: effectiveDoc,
-        attachedTabs: enrichedTabs
+        attachedTabs: effectiveTabs.map(({ id, url }) => ({ id, url }))
     };
 
     // Reset attached tabs tray after sending
@@ -2402,32 +2486,37 @@ const handleSend = async (customQuery = null) => {
     if (fileInput) fileInput.value = '';
     if (filePreview) filePreview.style.display = 'none';
 
+    let response;
     try {
-        let response;
-        if (window.electronAPI && window.electronAPI.invoke) {
-            response = await window.electronAPI.invoke('ai-agent-execute', payload);
-        } else {
-            response = "Standalone Mode: Ocal AI Assistant is active.";
-        }
-        hideThinking();
-        
-        if (response.error) {
-            await addMessage(`**Error:** ${response.error}`, false);
-        } else {
-            const text = typeof response === 'string' ? response : (response.text || "Action complete.");
-            const actions = typeof response === 'object' ? (response.actions || []) : [];
-            await addMessage(text, false, actions);
-        }
+        response = window.electronAPI?.invoke
+            ? await window.electronAPI.invoke('ai-agent-execute', payload)
+            : 'Standalone Mode: Ocal AI Assistant is active.';
     } catch (err) {
+        response = { error: err.message };
+    } finally {
         hideThinking();
-        await addMessage(`**System Error:** ${err.message}`, false);
     }
+
+    const content = response?.error ? `**Error:** ${response.error}`
+        : typeof response === 'string' ? response : response?.text || 'Action complete.';
+    const actions = response?.actions || [];
+    for (const action of actions) {
+        const source = effectiveTabs.find(t => t.id === action.sourceId);
+        if (source) sourceURLs.set(action, source.url);
+    }
+    if (currentSession !== requestSession) {
+        requestSession?.messages.push({ content, isUser: false, actions });
+        saveChatSessions();
+        return;
+    }
+    await addMessage(content, false, actions);
 };
 
 // Event Listeners
 sendBtn?.addEventListener('click', () => handleSend());
 
 queryEl?.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
     if (isMentionMenuOpen) {
         const totalItems = (currentOpenTabs.length >= 2 ? 2 : 1) + filteredMentionTabs.length;
         if (e.key === 'ArrowDown') {
@@ -2474,9 +2563,13 @@ queryEl?.addEventListener('input', () => {
     }
 });
 
-clearBtn?.addEventListener('click', () => {
+function startSidebarChat() {
+    switchToChat();
+    historySearch.value = '';
     createNewChatSession();
-});
+    queryEl.focus();
+}
+clearBtn?.addEventListener('click', startSidebarChat);
 
 closeBtn?.addEventListener('click', () => {
     window.electronAPI?.send('toggle-ai-sidebar', false);
@@ -2486,19 +2579,40 @@ closeBtn?.addEventListener('click', () => {
 const historySidebar = document.getElementById('history-sidebar');
 document.getElementById('toggle-history')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    historySidebar?.classList.toggle('open');
+    if (document.body.classList.contains('fullscreen-mode')) {
+        document.body.classList.remove('history-collapsed');
+    } else {
+        historySidebar.classList.toggle('open');
+    }
+});
+
+document.getElementById('collapse-history').addEventListener('click', () => {
+    document.body.classList.add('history-collapsed');
+    document.getElementById('toggle-history').focus();
+});
+historySidebar?.addEventListener('click', event => {
+    if (event.target.closest('.history-open, #new-chat-btn, .gemini-mode-btn')) {
+        historySidebar.classList.remove('open');
+    }
+});
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const picker = document.getElementById('persona-picker');
+    if (picker.open) picker.open = false;
+    else if (historySearch.value) {
+        historySearch.value = '';
+        renderHistorySidebar();
+    } else historySidebar.classList.remove('open');
 });
 
 // Click outside history sidebar closes it in narrow layout
 document.addEventListener('click', (e) => {
-    if (historySidebar && !historySidebar.contains(e.target) && e.target.id !== 'toggle-history') {
+    if (historySidebar && !historySidebar.contains(e.target) && !e.target.closest('#toggle-history')) {
         historySidebar.classList.remove('open');
     }
 });
 
-document.getElementById('new-chat-btn')?.addEventListener('click', () => {
-    createNewChatSession();
-});
+document.getElementById('new-chat-btn').addEventListener('click', startSidebarChat);
 
 // Starter Hero Prompt Card Clicks
 document.querySelectorAll('.hero-prompt-card').forEach(card => {
@@ -2506,7 +2620,7 @@ document.querySelectorAll('.hero-prompt-card').forEach(card => {
         const promptText = card.getAttribute('data-prompt');
         if (promptText) {
             const cardTitle = card.querySelector('.hero-prompt-text strong')?.textContent || '';
-            if (cardTitle.includes('Generate Artwork') || promptText.includes('Image Studio')) {
+            if (cardTitle.includes('Create an image') || promptText.includes('Image Studio')) {
                 const studioBtn = document.getElementById('mode-btn-studio');
                 if (studioBtn) {
                     studioBtn.click();
@@ -2526,11 +2640,6 @@ document.querySelectorAll('.hero-prompt-card').forEach(card => {
     });
 });
 
-document.getElementById('nav-images-btn')?.addEventListener('click', () => {
-    const studioBtn = document.getElementById('mode-btn-studio');
-    if (studioBtn) studioBtn.click();
-});
-
 document.getElementById('fullscreen-toggle')?.addEventListener('click', () => {
     if (window.electronAPI && window.electronAPI.newTab) {
         let url = window.location.href;
@@ -2544,31 +2653,7 @@ document.getElementById('fullscreen-toggle')?.addEventListener('click', () => {
     }
 });
 
-// Mode Switcher Controls (Gemini Web Style)
-const modeBtnChat = document.getElementById('mode-btn-chat');
-const modeBtnStudio = document.getElementById('mode-btn-studio');
-const studioViewEl = document.getElementById('ai-image-studio-view');
-const chatViewEl = document.getElementById('ai-chat-view');
 const settingsViewEl = document.getElementById('ai-settings-view');
-
-modeBtnChat?.addEventListener('click', () => {
-    modeBtnChat.classList.add('active');
-    modeBtnStudio?.classList.remove('active');
-    if (chatViewEl) chatViewEl.style.setProperty('display', 'flex', 'important');
-    if (studioViewEl) studioViewEl.style.setProperty('display', 'none', 'important');
-    if (settingsViewEl) settingsViewEl.style.setProperty('display', 'none', 'important');
-});
-
-modeBtnStudio?.addEventListener('click', () => {
-    modeBtnStudio.classList.add('active');
-    modeBtnChat?.classList.remove('active');
-    if (studioViewEl) studioViewEl.style.setProperty('display', 'flex', 'important');
-    if (chatViewEl) chatViewEl.style.setProperty('display', 'none', 'important');
-    if (settingsViewEl) settingsViewEl.style.setProperty('display', 'none', 'important');
-    if (typeof window.handleStudioPromptInput === 'function') {
-        window.handleStudioPromptInput();
-    }
-});
 
 // Settings View Toggle & Configuration Logic
 const sidebarSettingsBtn = document.getElementById('sidebar-settings-btn');
@@ -2586,8 +2671,7 @@ function openSettingsView() {
 
 function closeSettingsView() {
     if (settingsViewEl) settingsViewEl.style.setProperty('display', 'none', 'important');
-    if (chatViewEl) chatViewEl.style.setProperty('display', 'flex', 'important');
-    modeBtnChat?.classList.add('active');
+    switchToChat();
 }
 
 sidebarSettingsBtn?.addEventListener('click', openSettingsView);
@@ -2633,20 +2717,6 @@ saveSettingsBtn?.addEventListener('click', () => {
     closeSettingsView();
 });
 
-document.getElementById('search-chats-btn')?.addEventListener('click', () => {
-    const q = prompt("Search chat history:");
-    if (q && q.trim()) {
-        const query = q.trim().toLowerCase();
-        const items = document.querySelectorAll('.history-item');
-        items.forEach(item => {
-            const text = item.textContent.toLowerCase();
-            item.style.display = text.includes(query) ? 'flex' : 'none';
-        });
-    } else {
-        renderHistorySidebar();
-    }
-});
-
 document.getElementById('nav-videos-btn')?.addEventListener('click', () => {
     handleSend("Help me generate a video concept storyboard.");
 });
@@ -2657,8 +2727,7 @@ document.getElementById('nav-library-btn')?.addEventListener('click', () => {
 
 // Dynamic Fullscreen Mode Auto-Detector
 function checkFullscreenMode() {
-    const isFullscreenParam = new URLSearchParams(window.location.search).get('fullscreen') === 'true';
-    if (isFullscreenParam || window.innerWidth > 600) {
+    if (window.innerWidth >= 800) {
         document.body.classList.add('fullscreen-mode');
     } else {
         document.body.classList.remove('fullscreen-mode');
@@ -2684,6 +2753,7 @@ toolSummarize?.addEventListener('click', () => {
     if (text) {
         handleSend(`Please summarize this URL or page content: ${text}`);
     } else {
+        if (!attachedTabs.length && activeBrowserTab) attachTab(activeBrowserTab);
         handleSend("Please summarize the contents of this page.");
     }
 });
@@ -2699,17 +2769,10 @@ toolSettings?.addEventListener('click', () => openSettingsView());
 toolBookmarks?.addEventListener('click', () => handleSend("List my bookmarks"));
 toolHelp?.addEventListener('click', () => handleSend("What can you do?"));
 
-// Smooth mouse wheel horizontal scrolling for quick-tools
-const quickToolsContainer = document.querySelector('.quick-tools');
-if (quickToolsContainer) {
-    quickToolsContainer.addEventListener('wheel', (e) => {
-        if (e.deltaY !== 0) {
-            e.preventDefault();
-            quickToolsContainer.scrollLeft += e.deltaY;
-        }
-    }, { passive: false });
-}
-
+// Dismiss the menu after selecting a tool.
+document.getElementById('chat-tools-menu')?.addEventListener('click', event => {
+    if (event.target.closest('button')) event.currentTarget.hidePopover();
+});
 
 // Accent Color Synchronization
 function hexToRgba(hex, alpha) {
@@ -2741,27 +2804,17 @@ function applyAccent(color) {
     if (!color) return;
     const contrastColor = getContrastColor(color);
 
-    let grad = `linear-gradient(135deg, ${color} 0%, ${color} 100%)`;
-    if (window.OcalColorHarmonizer && typeof window.OcalColorHarmonizer.getHarmonizedGradients === 'function') {
-        const grads = window.OcalColorHarmonizer.getHarmonizedGradients(color);
-        if (grads && grads.primary) grad = grads.primary;
-    } else {
-        grad = `linear-gradient(135deg, ${color} 0%, color-mix(in srgb, ${color} 75%, #FFFFFF) 100%)`;
-    }
-
     const glow = hexToRgba(color, 0.35);
     const dim = hexToRgba(color, 0.12);
     const border = hexToRgba(color, 0.25);
 
     document.documentElement.style.setProperty('--accent', color);
-    document.documentElement.style.setProperty('--accent-gradient', grad);
     document.documentElement.style.setProperty('--accent-glow', glow);
     document.documentElement.style.setProperty('--accent-dim', dim);
     document.documentElement.style.setProperty('--accent-border', border);
     document.documentElement.style.setProperty('--accent-text', contrastColor);
 
     document.body.style.setProperty('--accent', color);
-    document.body.style.setProperty('--accent-gradient', grad);
     document.body.style.setProperty('--accent-glow', glow);
     document.body.style.setProperty('--accent-dim', dim);
     document.body.style.setProperty('--accent-border', border);
@@ -2775,7 +2828,9 @@ async function updateActiveModelBadge(s) {
     const engine = s.aiEngine || 'local';
     let label = '';
     
-    if (engine === 'gemini') {
+    if (engine === 'ocal') {
+        return 'Local Ocal AI (Web)';
+    } else if (engine === 'gemini') {
         label = 'Gemini Pro';
     } else if (engine === 'openai') {
         label = 'ChatGPT';
@@ -2903,6 +2958,7 @@ if (window.electronAPI) {
         scrollToBottom();
     });
 
+    window.electronAPI.on?.('sidebar-hidden', () => window.LibrariesDevFX?.VoiceGlow?.cancel());
     window.electronAPI.on?.('start-sidebar-exit', () => {
         document.body.classList.add('closing');
         const panel = document.querySelector('.ai-panel');
@@ -2961,15 +3017,10 @@ const navTabImage = document.getElementById('nav-tab-image');
 const chatView = document.getElementById('ai-chat-view');
 const imageStudioView = document.getElementById('ai-image-studio-view');
 
-navTabChat?.addEventListener('click', () => {
-    navTabChat.classList.add('active');
-    navTabImage.classList.remove('active');
-    chatView.style.display = 'flex';
-    imageStudioView.style.display = 'none';
-});
-
 // --- Navigation Tab Switcher & Multi-Entry Points ---
 function switchToStudio() {
+    settingsViewEl?.style.setProperty('display', 'none');
+    window.LibrariesDevFX?.VoiceGlow?.cancel();
     navTabImage?.classList.add('active');
     navTabChat?.classList.remove('active');
     const modeBtnStudio = document.getElementById('mode-btn-studio');
@@ -2978,6 +3029,7 @@ function switchToStudio() {
     modeBtnChat?.classList.remove('active');
     
     if (imageStudioView) imageStudioView.style.display = 'flex';
+    window.chooseStudioProvider?.();
     if (chatView) chatView.style.display = 'none';
     if (typeof window.handleStudioPromptInput === 'function') {
         window.handleStudioPromptInput();
@@ -2985,6 +3037,8 @@ function switchToStudio() {
 }
 
 function switchToChat() {
+    settingsViewEl?.style.setProperty('display', 'none');
+    window.LibrariesDevFX?.VoiceGlow?.cancel();
     navTabChat?.classList.add('active');
     navTabImage?.classList.remove('active');
     const modeBtnStudio = document.getElementById('mode-btn-studio');
@@ -3000,7 +3054,7 @@ navTabChat?.addEventListener('click', switchToChat);
 navTabImage?.addEventListener('click', switchToStudio);
 document.getElementById('mode-btn-chat')?.addEventListener('click', switchToChat);
 document.getElementById('mode-btn-studio')?.addEventListener('click', switchToStudio);
-document.getElementById('nav-images-btn')?.addEventListener('click', switchToStudio);
+
 
 // ── Modern AI Image Studio Engine ─────────────────────────────
 (function initAIImageStudio() {
@@ -3025,52 +3079,25 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
         "A majestic snow leopard with piercing sapphire eyes standing on an icy Himalayan ridge at sunrise, blowing spindrift, National Geographic 8k"
     ];
 
-    // Model options list for quick-cycle chip
-    const STUDIO_MODELS = [
-        { id: 'flux', label: 'FLUX.1', icon: 'fa-bolt-lightning' },
-        { id: 'flux-realism', label: 'Photoreal', icon: 'fa-camera' },
-        { id: 'flux-anime', label: 'Anime', icon: 'fa-paint-brush' },
-        { id: 'flux-3d', label: '3D Render', icon: 'fa-cube' },
-        { id: 'turbo', label: 'Turbo', icon: 'fa-gauge-high' },
-        { id: 'cloud', label: 'Cloud APIs', icon: 'fa-cloud' }
-    ];
-
-    // Aspect ratio options list for quick-cycle chip
-    const STUDIO_RATIOS = [
-        { ratio: '1:1', label: '1:1 Square' },
-        { ratio: '16:9', label: '16:9 Wide' },
-        { ratio: '9:16', label: '9:16 Story' },
-        { ratio: '4:3', label: '4:3 Standard' }
-    ];
-
     // Style presets list
     const STUDIO_STYLES = [
-        { label: 'Style: All', value: '' },
+        { label: 'Natural', value: '' },
         { label: 'Realistic', value: 'Photorealistic, 8k resolution, professional photography, natural lighting, Hasselblad 50mm f/1.2' },
-        { label: 'Anime', value: 'Makoto Shinkai anime style, vibrant atmospheric skies, detailed lineart, trending on Pixiv' },
+        { label: 'Anime', value: 'Hand-drawn animation, vibrant atmospheric skies, detailed lineart, trending on Pixiv' },
         { label: 'Cyberpunk', value: 'Cyberpunk aesthetic, glowing neon lights, dark moody atmosphere, volumetric fog, Unreal Engine 5' },
-        { label: '3D Pixar', value: 'Octane 3D render, Pixar style, subsurface scattering, smooth clay textures, studio lighting' },
+        { label: '3D Render', value: 'Studio 3D render, subsurface scattering, smooth clay textures, studio lighting' },
         { label: 'Cinematic', value: 'Cinematic movie still, 35mm anamorphic lens, shallow depth of field, dramatic shadows, blockbuster color grading' },
         { label: 'Oil Painting', value: 'Classical fine art oil painting, textured canvas, heavy impasto, dramatic chiaroscuro lighting' },
-        { label: 'Dark Fantasy', value: 'Dark fantasy concept art, mystical fog, ancient runes, epic scale, Greg Rutkowski art' },
+        { label: 'Dark Fantasy', value: 'Dark fantasy concept art, mystical fog, ancient runes, epic scale, layered silhouettes' },
         { label: 'Watercolor', value: 'Delicate watercolor and ink illustration, soft pastel washes, gold leaf details, artistic paper texture' }
     ];
 
-    // State Variables
-    let selectedModel = 'flux';
-    let selectedCloudProvider = 'openai';
-    let selectedRatio = '1:1';
-    let selectedQuality = 'standard';
-    let selectedWidth = 1024;
-    let selectedHeight = 1024;
-    let activeStyleText = '';
     let currentGeneratedUrl = '';
     let currentGeneratedPrompt = '';
     let isGenerating = false;
 
     // Img2Img Reference Image State
     let currentRefImageUrl = null;
-    let currentRefStrength = 0.65;
     let currentRawImageObj = null;
 
     // Darkroom Live Tuning State
@@ -3084,87 +3111,6 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
         supersampled: false
     };
 
-    // Helper: Zero-Watermark Engine (Binary Blob -> Local Data URL -> Clean Canvas Crop)
-    async function produceZeroWatermarkArtwork(url, targetWidth, targetHeight) {
-        try {
-            // If already a data: URL, proceed directly to cropping
-            let dataUrl = url;
-            if (!url.startsWith('data:')) {
-                const response = await fetch(url);
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const blob = await response.blob();
-                dataUrl = await new Promise((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onloadend = () => resolve(reader.result);
-                    reader.onerror = reject;
-                    reader.readAsDataURL(blob);
-                });
-            }
-
-            // Load local Data URL into an image - Guaranteed 0% CORS taint!
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.onload = () => {
-                    try {
-                        const nw = img.naturalWidth || targetWidth;
-                        const nh = img.naturalHeight || (targetHeight + 56);
-
-                        // If Pollinations provided extra height (+56px), crop precisely to targetHeight.
-                        // Otherwise, crop off the bottom ~5.5% (approx 45-60px) where the watermark is placed.
-                        let cropH = targetHeight;
-                        if (nh > targetHeight + 30) {
-                            cropH = targetHeight;
-                        } else {
-                            cropH = Math.max(100, nh - Math.max(48, Math.round(nh * 0.055)));
-                        }
-
-                        const canvas = document.createElement('canvas');
-                        canvas.width = nw;
-                        canvas.height = cropH;
-                        const ctx = canvas.getContext('2d');
-                        ctx.imageSmoothingEnabled = true;
-                        ctx.imageSmoothingQuality = 'high';
-                        // Extract artwork region completely excluding the bottom watermark
-                        ctx.drawImage(img, 0, 0, nw, cropH, 0, 0, nw, cropH);
-                        resolve(canvas.toDataURL('image/png'));
-                    } catch (e) {
-                        console.warn('Canvas crop error, fallback to dataUrl:', e);
-                        resolve(dataUrl);
-                    }
-                };
-                img.onerror = () => resolve(dataUrl);
-                img.src = dataUrl;
-            });
-        } catch (err) {
-            console.warn('produceZeroWatermarkArtwork fetch error, fallback:', err);
-            return url;
-        }
-    }
-
-    // Helper: Compute target resolutions based on ratio and quality mode
-    function updateDimensions() {
-        const isUltra = selectedQuality === 'ultra';
-        switch (selectedRatio) {
-            case '16:9':
-                selectedWidth = isUltra ? 1920 : 1344;
-                selectedHeight = isUltra ? 1080 : 768;
-                break;
-            case '9:16':
-                selectedWidth = isUltra ? 1080 : 768;
-                selectedHeight = isUltra ? 1920 : 1344;
-                break;
-            case '4:3':
-                selectedWidth = isUltra ? 1600 : 1152;
-                selectedHeight = isUltra ? 1200 : 864;
-                break;
-            case '1:1':
-            default:
-                selectedWidth = isUltra ? 1536 : 1024;
-                selectedHeight = isUltra ? 1536 : 1024;
-                break;
-        }
-    }
-
     // DOM Elements - Inputs & Docks
     const promptInput = document.getElementById('studio-prompt-input');
     const generateBtn = document.getElementById('studio-generate-btn');
@@ -3172,22 +3118,18 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
     const surpriseBtn = document.getElementById('ais-surprise-btn');
     const enhanceBtn = document.getElementById('ais-enhance-btn');
     const advToggle = document.getElementById('ais-adv-toggle');
-    const advArrow = document.getElementById('ais-adv-arrow');
     const advDrawer = document.getElementById('studio-adv-drawer');
     const seedInput = document.getElementById('studio-seed-value');
-    const seedRandBtn = document.getElementById('ais-seed-rand-btn');
     const negInput = document.getElementById('studio-negative-input');
     const voiceMicBtn = document.getElementById('studio-voice-mic-btn');
 
-    // Quick Tool Chips
-    const modelChip = document.getElementById('studio-model-chip');
-    const modelLabel = document.getElementById('studio-model-label');
-    const ratioChip = document.getElementById('studio-ratio-chip');
-    const ratioLabel = document.getElementById('studio-ratio-label');
-    const qualityChip = document.getElementById('studio-quality-chip');
-    const qualityLabel = document.getElementById('studio-quality-label');
-    const styleChip = document.getElementById('studio-style-chip');
-    const styleLabel = document.getElementById('studio-style-label');
+    const provider = document.getElementById('studio-provider');
+    const ratio = document.getElementById('studio-ratio');
+    const quality = document.getElementById('studio-quality');
+    const style = document.getElementById('studio-style');
+    const studioError = document.getElementById('studio-error');
+    const cancelBtn = document.getElementById('studio-cancel');
+    const fluxKey = document.getElementById('studio-flux-key');
 
     // Img2Img Reference Bar
     const refFileInput = document.getElementById('studio-ref-file-input');
@@ -3195,8 +3137,6 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
     const refBar = document.getElementById('studio-ref-img-bar');
     const refThumb = document.getElementById('studio-ref-thumb');
     const refName = document.getElementById('studio-ref-name');
-    const refStrengthInput = document.getElementById('studio-ref-strength');
-    const refStrengthVal = document.getElementById('studio-ref-strength-val');
     const refRemoveBtn = document.getElementById('studio-ref-remove');
 
     // Canvas Stage & Results
@@ -3212,10 +3152,6 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
     const splitToggleBtn = document.getElementById('studio-split-toggle-btn');
 
     const progressHeadline = document.getElementById('ais-progress-headline');
-    const progressSubtext = document.getElementById('ais-progress-subtext');
-    const progressBarFill = document.getElementById('ais-progress-bar-fill');
-    const progressPercent = document.getElementById('ais-progress-percent');
-    const progressModelTag = document.getElementById('ais-progress-model-tag');
     const resultPromptSnippet = document.getElementById('ais-result-prompt-snippet');
     const resultModelBadge = document.getElementById('ais-result-model-badge');
 
@@ -3240,16 +3176,46 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
     const lightboxCaption = document.getElementById('ais-lightbox-caption');
     const lightboxDownload = document.getElementById('ais-lightbox-download');
 
-    // Cloud Providers
-    const cloudRow = document.getElementById('ais-cloud-row');
-    const cloudTabs = document.querySelectorAll('.ais-cloud-tab');
-    const enginePills = document.querySelectorAll('.ais-engine-pill');
-    const aspectBtns = document.querySelectorAll('.ais-aspect-btn');
-    const presetStyleChips = document.querySelectorAll('#ais-chips-styles .ais-preset-chip');
+    function updateProvider() {
+        const flux = provider.value === 'flux';
+        document.getElementById('studio-key-row').hidden = !flux;
+        document.getElementById('studio-seed-row').hidden = !flux;
+        quality.disabled = flux;
+        if (flux) quality.value = 'standard';
+        quality.options[0].text = provider.value === 'gemini' ? '1K' : 'Standard';
+        quality.options[1].text = provider.value === 'gemini' ? '2K' : 'High';
+        studioError.textContent = '';
+    }
+    function chooseProvider() {
+        const saved = localStorage.getItem('studio-provider');
+        const preferred = saved || globalSettings.aiEngine;
+        provider.value = ['gemini', 'openai', 'flux'].includes(preferred)
+            ? preferred : globalSettings.openaiApiKey ? 'openai' : 'gemini';
+        updateProvider();
+    }
+    provider.addEventListener('change', () => {
+        localStorage.setItem('studio-provider', provider.value);
+        updateProvider();
+    });
+    chooseProvider();
+    window.chooseStudioProvider = chooseProvider;
+    for (const preset of STUDIO_STYLES) style.add(new Option(preset.label, preset.value));
+
+    const starters = document.querySelectorAll('.ais-starter-card');
+    function syncStarterSelection() {
+        for (const card of starters) {
+            const matches = promptInput.value.trim() === card.dataset.prompt &&
+                style.selectedOptions[0]?.text === card.dataset.style;
+            card.setAttribute('aria-pressed', String(matches));
+        }
+    }
+    style.addEventListener('change', syncStarterSelection);
+    syncStarterSelection();
 
     // 0. Auto-expand Prompt Input & Clear Button
     function handlePromptInput() {
         if (!promptInput) return;
+        syncStarterSelection();
         if (!promptInput.value.trim()) {
             promptInput.style.height = '36px';
             if (clearPromptBtn) clearPromptBtn.style.display = 'none';
@@ -3272,113 +3238,6 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
         }
     });
 
-    // 1. Quick Tool: Model Selector Pill
-    function setModel(engineId) {
-        selectedModel = engineId;
-        const found = STUDIO_MODELS.find(m => m.id === engineId) || STUDIO_MODELS[0];
-        if (modelLabel) modelLabel.textContent = found.label;
-        if (modelChip) {
-            const icon = modelChip.querySelector('i');
-            if (icon) icon.className = `fas ${found.icon}`;
-        }
-        enginePills.forEach(p => {
-            p.classList.toggle('active', p.getAttribute('data-engine') === engineId);
-        });
-        if (cloudRow) {
-            cloudRow.style.display = (engineId === 'cloud') ? 'flex' : 'none';
-        }
-    }
-
-    modelChip?.addEventListener('click', () => {
-        const curIdx = STUDIO_MODELS.findIndex(m => m.id === selectedModel);
-        const nextIdx = (curIdx + 1) % STUDIO_MODELS.length;
-        setModel(STUDIO_MODELS[nextIdx].id);
-    });
-
-    enginePills.forEach(pill => {
-        pill.addEventListener('click', () => {
-            const engineId = pill.getAttribute('data-engine') || 'flux';
-            setModel(engineId);
-        });
-    });
-
-    cloudTabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            cloudTabs.forEach(t => t.classList.remove('active'));
-            tab.classList.add('active');
-            selectedCloudProvider = tab.getAttribute('data-cloud') || 'openai';
-        });
-    });
-
-    // 2. Quick Tool: Aspect Ratio Pill
-    function setRatio(ratioKey) {
-        selectedRatio = ratioKey;
-        const found = STUDIO_RATIOS.find(r => r.ratio === ratioKey) || STUDIO_RATIOS[0];
-        if (ratioLabel) ratioLabel.textContent = found.label;
-        aspectBtns.forEach(b => {
-            b.classList.toggle('active', b.getAttribute('data-ratio') === ratioKey);
-        });
-        updateDimensions();
-    }
-
-    ratioChip?.addEventListener('click', () => {
-        const curIdx = STUDIO_RATIOS.findIndex(r => r.ratio === selectedRatio);
-        const nextIdx = (curIdx + 1) % STUDIO_RATIOS.length;
-        setRatio(STUDIO_RATIOS[nextIdx].ratio);
-    });
-
-    aspectBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const r = btn.getAttribute('data-ratio') || '1:1';
-            setRatio(r);
-        });
-    });
-
-    // 3. Quick Tool: Quality Pill (1K HD vs 2K Ultra)
-    function setQuality(mode) {
-        selectedQuality = mode;
-        if (qualityLabel) {
-            qualityLabel.textContent = mode === 'ultra' ? '2K Ultra' : '1K HD';
-        }
-        if (qualityChip) {
-            qualityChip.classList.toggle('ais-tool-chip-active', mode === 'ultra');
-        }
-        updateDimensions();
-    }
-
-    qualityChip?.addEventListener('click', () => {
-        setQuality(selectedQuality === 'standard' ? 'ultra' : 'standard');
-    });
-
-    // 4. Quick Tool: Style Preset Pill
-    function setStylePreset(styleObj) {
-        activeStyleText = styleObj.value;
-        if (styleLabel) styleLabel.textContent = styleObj.label;
-        presetStyleChips.forEach(chip => {
-            const dataStyle = chip.getAttribute('data-style') || '';
-            chip.classList.toggle('active', !!(dataStyle && styleObj.value && dataStyle === styleObj.value));
-        });
-    }
-
-    styleChip?.addEventListener('click', () => {
-        const curIdx = STUDIO_STYLES.findIndex(s => s.value === activeStyleText);
-        const nextIdx = (curIdx + 1) % STUDIO_STYLES.length;
-        setStylePreset(STUDIO_STYLES[nextIdx]);
-    });
-
-    presetStyleChips.forEach(chip => {
-        chip.addEventListener('click', () => {
-            const val = chip.getAttribute('data-style') || '';
-            const isActive = chip.classList.contains('active');
-            if (isActive) {
-                setStylePreset(STUDIO_STYLES[0]);
-            } else {
-                const labelText = chip.textContent.trim();
-                setStylePreset({ label: labelText, value: val });
-            }
-        });
-    });
-
     // 5. Surprise Me Prompt
     surpriseBtn?.addEventListener('click', () => {
         const randomIndex = Math.floor(Math.random() * INSPIRATION_PROMPTS.length);
@@ -3398,100 +3257,52 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
             surpriseBtn?.click();
             return;
         }
-        let enhanced = current;
-        if (!/8k|photorealistic|high resolution|masterpiece/i.test(enhanced)) {
-            enhanced += ', 8k resolution, photorealistic masterpiece, ultra-detailed';
+        const suggestions = [];
+        if (!/composition|foreground|framing|close.up|wide shot/i.test(current)) {
+            suggestions.push('Frame the main subject clearly, with a simple background and balanced negative space.');
         }
-        if (!/lighting|cinematic|volumetric|studio light/i.test(enhanced)) {
-            enhanced += ', cinematic volumetric lighting, ray tracing';
+        if (!/light|shadow|sunset|dawn|dusk/i.test(current)) {
+            suggestions.push('Use soft directional light to separate the subject from the background.');
         }
-        if (!/lens|hasselblad|bokeh|depth of field/i.test(enhanced)) {
-            enhanced += ', shot on 50mm f/1.2 lens, beautiful depth of field';
+        if (!/palette|monochrome|color/i.test(current)) {
+            suggestions.push('Use a cohesive color palette with one contrasting accent.');
         }
-        promptInput.value = enhanced;
+        promptInput.value = [current, ...suggestions].join('\n');
         handlePromptInput();
     });
 
-    // 7. Pro Diffusion Drawer Toggle & Seed
-    advToggle?.addEventListener('click', () => {
-        if (!advDrawer) return;
-        const isHidden = advDrawer.style.display === 'none' || !advDrawer.style.display;
-        advDrawer.style.display = isHidden ? 'flex' : 'none';
-        advArrow?.classList.toggle('open', isHidden);
+    advToggle.addEventListener('click', () => {
+        advDrawer.hidden = !advDrawer.hidden;
+        advToggle.setAttribute('aria-expanded', String(!advDrawer.hidden));
     });
 
-    seedRandBtn?.addEventListener('click', () => {
-        if (seedInput) {
-            seedInput.value = Math.floor(Math.random() * 9000000) + 100000;
+    let currentReference = null;
+    function setReference(file) {
+        if (file && (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+            studioError.textContent = 'Choose a PNG, JPEG or WebP image under 10 MB.';
+            return;
         }
+        studioError.textContent = '';
+        if (currentRefImageUrl) URL.revokeObjectURL(currentRefImageUrl);
+        currentReference = file;
+        currentRefImageUrl = file ? URL.createObjectURL(file) : null;
+        refBar.style.display = file ? 'flex' : 'none';
+        refFileInput.value = '';
+        if (file) {
+            refThumb.src = currentRefImageUrl;
+            refName.textContent = file.name;
+            promptInput.focus();
+        } else refThumb.removeAttribute('src');
+    }
+    attachBtn.addEventListener('click', () => refFileInput.click());
+    refFileInput.addEventListener('change', () => {
+        if (refFileInput.files[0]) setReference(refFileInput.files[0]);
     });
-
-    // 8. Img2Img Reference Image Upload & Handling
-    attachBtn?.addEventListener('click', () => {
-        refFileInput?.click();
-    });
-
-    refFileInput?.addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (file && file.type.startsWith('image/')) {
-            const reader = new FileReader();
-            reader.onload = (re) => {
-                currentRefImageUrl = re.target.result;
-                if (refThumb) refThumb.src = currentRefImageUrl;
-                if (refName) refName.textContent = file.name;
-                if (refBar) refBar.style.display = 'flex';
-                // Mount into raw canvas stage preview if empty
-                if (!currentRawImageObj && emptyState && emptyState.style.display !== 'none') {
-                    promptInput?.setAttribute('placeholder', `Enhance "${file.name}" or describe your Img2Img style...`);
-                }
-            };
-            reader.readAsDataURL(file);
-        }
-    });
-
-    refStrengthInput?.addEventListener('input', () => {
-        if (!refStrengthInput || !refStrengthVal) return;
-        const val = parseInt(refStrengthInput.value, 10);
-        currentRefStrength = val / 100;
-        refStrengthVal.textContent = `${val}%`;
-    });
-
-    refRemoveBtn?.addEventListener('click', () => {
-        currentRefImageUrl = null;
-        if (refBar) refBar.style.display = 'none';
-        if (refFileInput) refFileInput.value = '';
-        promptInput?.setAttribute('placeholder', 'Describe your visual concept or attach an image to enhance...');
-    });
-
-    // Drag and Drop Image File onto Studio
-    [scrollContainer, document.getElementById('studio-input-container')].forEach(dropZone => {
-        if (!dropZone) return;
-        dropZone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dropZone.classList.add('drag-over');
-        });
-        dropZone.addEventListener('dragleave', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dropZone.classList.remove('drag-over');
-        });
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dropZone.classList.remove('drag-over');
-            const file = e.dataTransfer?.files?.[0];
-            if (file && file.type.startsWith('image/')) {
-                const reader = new FileReader();
-                reader.onload = (re) => {
-                    currentRefImageUrl = re.target.result;
-                    if (refThumb) refThumb.src = currentRefImageUrl;
-                    if (refName) refName.textContent = file.name;
-                    if (refBar) refBar.style.display = 'flex';
-                };
-                reader.readAsDataURL(file);
-            }
-        });
+    refRemoveBtn.addEventListener('click', () => setReference(null));
+    imageStudioView.addEventListener('dragover', event => event.preventDefault());
+    imageStudioView.addEventListener('drop', event => {
+        event.preventDefault();
+        if (event.dataTransfer.files[0] && !isGenerating) setReference(event.dataTransfer.files[0]);
     });
 
     // 9. Voice Dictation in Studio Input Dock
@@ -3501,19 +3312,14 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
     }
 
     // 10. Starter Cards Click
-    document.querySelectorAll('.ais-starter-card').forEach(card => {
+    starters.forEach(card => {
         card.addEventListener('click', () => {
             const prompt = card.getAttribute('data-prompt');
-            const style = card.getAttribute('data-style');
-            if (promptInput && prompt) {
-                promptInput.value = prompt;
-                handlePromptInput();
-            }
-            if (style) {
-                const found = STUDIO_STYLES.find(s => s.label.toLowerCase().includes(style.toLowerCase()));
-                if (found) setStylePreset(found);
-            }
-            startImageGeneration();
+            promptInput.value = prompt;
+            const preset = STUDIO_STYLES.find(item => item.label === card.dataset.style);
+            style.value = preset?.value || '';
+            handlePromptInput();
+            promptInput.focus();
         });
     });
 
@@ -3529,231 +3335,97 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
         startImageGeneration();
     });
 
-    // 11. Core Image Generation Routine
+    let cancelled = false;
+    cancelBtn.addEventListener('click', () => {
+        cancelled = true;
+        cancelBtn.disabled = true;
+        progressHeadline.textContent = 'Stopping…';
+        window.electronAPI.send('studio-cancel');
+    });
+
     async function startImageGeneration() {
-        const rawPrompt = promptInput?.value?.trim();
-        if ((!rawPrompt && !currentRefImageUrl) || isGenerating) {
-            if (!rawPrompt && promptInput) promptInput.focus();
+        if (isGenerating) return;
+        window.LibrariesDevFX?.VoiceGlow?.cancel();
+        const prompt = promptInput.value.trim();
+        if (!prompt && !currentReference) {
+            studioError.textContent = 'Describe an image or add a reference first.';
+            promptInput.focus();
             return;
         }
-
-        const effectivePrompt = rawPrompt || "High resolution photorealistic masterpiece, enhanced cinematic depth";
+        if (currentReference && provider.value === 'flux') {
+            studioError.textContent = 'Choose Gemini or GPT Image to edit a reference photo.';
+            return;
+        }
+        if (provider.value === 'flux' && !seedInput.checkValidity()) {
+            studioError.textContent = 'Enter a seed between 0 and 2147483647.';
+            return;
+        }
+        const description = prompt || 'Improve the lighting and clarity while preserving the original subject and composition.';
+        const request = {
+            provider: provider.value, ratio: ratio.value, quality: quality.value,
+            prompt: [description, style.value && 'Style: ' + style.value,
+                negInput.value.trim() && 'Avoid: ' + negInput.value.trim()].filter(Boolean).join('\n'),
+            seed: seedInput.value || Math.floor(Math.random() * 2147483647),
+            fluxKey: provider.value === 'flux' ? fluxKey.value.trim() : ''
+        };
+        const modelName = provider.selectedOptions[0].text;
         isGenerating = true;
-        if (generateBtn) generateBtn.disabled = true;
-
-        // Compose full prompt with active style preset
-        let fullPrompt = effectivePrompt;
-        if (activeStyleText && !fullPrompt.includes(activeStyleText)) {
-            fullPrompt = `${fullPrompt}, ${activeStyleText}`;
-        }
-
-        const negPrompt = negInput?.value?.trim() || 'blurry, low quality, deformed, distorted, extra limbs, extra fingers, bad anatomy, pixelated, ugly, watermark, text, signature, logo';
-        let seed = seedInput?.value?.trim() ? parseInt(seedInput.value, 10) : Math.floor(Math.random() * 9000000) + 100000;
-
-        // Transition UI to Progress Scanner State
-        if (emptyState) emptyState.style.display = 'none';
-        if (resultContainer) resultContainer.style.display = 'none';
-        if (progressState) progressState.style.display = 'flex';
-        scrollContainer?.scrollTo({ top: 0, behavior: 'smooth' });
-
-        // Mount 3D Thinking Orb
-        let orbInstance = null;
-        const orbSlot = document.getElementById('ais-studio-orb-slot');
-        if (orbSlot && window.LibrariesDevFX?.ThinkingOrb) {
-            orbSlot.innerHTML = '';
-            orbInstance = window.LibrariesDevFX.ThinkingOrb.createOrb(orbSlot, {
-                size: 90,
-                mode: 'orbits',
-                speed: 2.2,
-                particleCount: 40
-            });
-        }
-        if (progressState && window.LibrariesDevFX?.BorderBeam) {
-            window.LibrariesDevFX.BorderBeam.attach(progressState, { preset: 'accent', duration: '4.5s' });
-        }
-
-        if (progressHeadline) {
-            progressHeadline.textContent = currentRefImageUrl ? 'Analyzing Img2Img Reference...' : 'Generating Artwork...';
-        }
-
-        // Fluid 3D particle transitions during generation
-        const orbModes = ['orbits', 'wave', 'web', 'globe'];
-        let orbModeIdx = 0;
-        const orbInterval = setInterval(() => {
-            orbModeIdx = (orbModeIdx + 1) % orbModes.length;
-            orbInstance?.setMode(orbModes[orbModeIdx]);
-        }, 1200);
-
+        cancelled = false;
+        cancelBtn.disabled = false;
+        studioError.textContent = '';
+        progressHeadline.textContent = 'Creating with ' + modelName + '…';
+        emptyState.style.display = resultContainer.style.display = 'none';
+        progressState.style.display = 'flex';
+        const dock = generateBtn.closest('.studio-input-wrapper');
+        dock.inert = true;
+        generateBtn.disabled = true;
+        scrollContainer.scrollTop = 0;
         try {
-            let finalImageUrl = '';
-
-            if (selectedModel === 'cloud') {
-                if (selectedCloudProvider === 'openai') {
-                    const apiKey = globalSettings?.openaiApiKey;
-                    if (!apiKey) throw new Error('OpenAI API Key is missing. Please set your key in AI Settings.');
-                    let size = '1024x1024';
-                    if (selectedWidth > selectedHeight) size = '1792x1024';
-                    else if (selectedWidth < selectedHeight) size = '1024x1792';
-
-                    const res = await fetch('https://api.openai.com/v1/images/generations', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${apiKey}`
-                        },
-                        body: JSON.stringify({
-                            model: 'dall-e-3',
-                            prompt: fullPrompt,
-                            n: 1,
-                            size: size
-                        })
-                    });
-                    if (!res.ok) {
-                        const err = await res.json().catch(() => ({}));
-                        throw new Error(err.error?.message || `OpenAI DALL-E error (${res.status})`);
-                    }
-                    const data = await res.json();
-                    if (data.data && data.data.length > 0) {
-                        finalImageUrl = data.data[0].url;
-                    } else {
-                        throw new Error('No image returned by DALL-E 3');
-                    }
-                } else {
-                    // Google Imagen 3
-                    const apiKey = globalSettings?.aiApiKey;
-                    if (!apiKey) throw new Error('Gemini API Key is missing. Please set your key in AI Settings.');
-                    let imagenRatio = '1:1';
-                    if (selectedRatio === '16:9') imagenRatio = '16:9';
-                    else if (selectedRatio === '9:16') imagenRatio = '9:16';
-                    else if (selectedRatio === '4:3') imagenRatio = '4:3';
-
-                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            instances: [{ prompt: fullPrompt }],
-                            parameters: {
-                                sampleCount: 1,
-                                aspectRatio: imagenRatio,
-                                outputMimeType: 'image/jpeg'
-                            }
-                        })
-                    });
-                    if (!res.ok) {
-                        const err = await res.json().catch(() => ({}));
-                        throw new Error(err.error?.message || `Google Imagen error (${res.status})`);
-                    }
-                    const data = await res.json();
-                    if (data.predictions && data.predictions.length > 0) {
-                        const prediction = data.predictions[0];
-                        const base64Data = prediction.bytesBase64Encoded || prediction.image?.imageBytes;
-                        const mime = prediction.mimeType || 'image/jpeg';
-                        finalImageUrl = `data:${mime};base64,${base64Data}`;
-                    } else {
-                        throw new Error('No image returned by Google Imagen 3');
-                    }
-                }
-            } else {
-                // High-performance direct Pollinations FLUX engine
-                let modelParam = 'flux';
-                if (selectedModel === 'flux-realism') modelParam = 'flux-realism';
-                else if (selectedModel === 'flux-anime') modelParam = 'flux-anime';
-                else if (selectedModel === 'flux-3d') modelParam = 'flux-3d';
-                else if (selectedModel === 'turbo') modelParam = 'turbo';
-
-                const fetchHeight = selectedHeight + 56;
-                const encodedPrompt = encodeURIComponent(fullPrompt);
-                const encodedNeg = encodeURIComponent(negPrompt);
-                const rawPollinationsUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${selectedWidth}&height=${fetchHeight}&seed=${seed}&model=${modelParam}&nologo=true&enhance=true&negative_prompt=${encodedNeg}`;
-
-                finalImageUrl = await produceZeroWatermarkArtwork(rawPollinationsUrl, selectedWidth, selectedHeight);
-
-                // Blend with Reference Image if Img2Img is active
-                if (currentRefImageUrl) {
-                    finalImageUrl = await blendImageToImage(currentRefImageUrl, finalImageUrl, fullPrompt, currentRefStrength);
-                }
-            }
-
-            // Preload image before revealing
-            await new Promise((resolve, reject) => {
-                const img = new Image();
-                img.onload = () => resolve();
-                img.onerror = () => {
-                    if (selectedModel !== 'cloud') {
-                        const fallbackUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=${selectedWidth}&height=${selectedHeight + 56}&seed=${seed}&model=flux&nologo=true`;
-                        produceZeroWatermarkArtwork(fallbackUrl, selectedWidth, selectedHeight).then(cleanUrl => {
-                            finalImageUrl = cleanUrl;
-                            const retryImg = new Image();
-                            retryImg.onload = () => resolve();
-                            retryImg.onerror = () => reject(new Error('Network error loading artwork. Please check connection.'));
-                            retryImg.src = finalImageUrl;
-                        }).catch(() => reject(new Error('Network error loading artwork.')));
-                    } else {
-                        reject(new Error('Failed to load artwork from cloud endpoint.'));
-                    }
-                };
-                img.src = finalImageUrl;
-            });
-
-            // Generation succeeded!
-            clearInterval(orbInterval);
-
-            currentGeneratedUrl = finalImageUrl;
-            currentGeneratedPrompt = fullPrompt;
-
-            // Load into Raw Image and trigger Darkroom Canvas render
-            currentRawImageObj = new Image();
-            currentRawImageObj.onload = () => {
-                if (rawImgEl) rawImgEl.src = finalImageUrl;
-                if (legacyResultImg) legacyResultImg.src = finalImageUrl;
-                resetDarkroomSettings();
-                renderDarkroomCanvas();
-            };
-            currentRawImageObj.src = finalImageUrl;
-
-            if (resultPromptSnippet) {
-                resultPromptSnippet.textContent = effectivePrompt;
-                resultPromptSnippet.title = fullPrompt;
-            }
-            if (resultModelBadge) {
-                resultModelBadge.textContent = selectedModel === 'cloud'
-                    ? selectedCloudProvider.toUpperCase()
-                    : `FLUX ${selectedModel.toUpperCase()}`;
-            }
-
-            // Save to recent creations gallery
-            saveToStudioHistory(finalImageUrl, effectivePrompt);
-
-            // Switch to result container and paint canvas once visible
-            setTimeout(() => {
-                clearInterval(orbInterval);
-                orbInstance?.destroy();
-                if (progressState) progressState.style.display = 'none';
-                if (resultContainer) resultContainer.style.display = 'flex';
-                isGenerating = false;
-                if (generateBtn) generateBtn.disabled = false;
-                scrollContainer?.scrollTo({ top: 0, behavior: 'smooth' });
-                // Repaint Darkroom canvas to guarantee crisp rendering in visible layout
-                requestAnimationFrame(() => {
-                    renderDarkroomCanvas();
+            if (currentReference) {
+                request.reference = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(new Error('Cannot read this reference image.'));
+                    reader.readAsDataURL(currentReference);
                 });
-            }, 300);
-
-        } catch (err) {
-            clearInterval(orbInterval);
-            console.error('Image Studio generation failed:', err);
-
-            orbInstance?.setMode('ring');
-            if (progressHeadline) progressHeadline.textContent = 'Generation Failed';
-
-            setTimeout(() => {
-                orbInstance?.destroy();
-                if (progressState) progressState.style.display = 'none';
-                if (emptyState) emptyState.style.display = 'flex';
-                isGenerating = false;
-                if (generateBtn) generateBtn.disabled = false;
-                alert(`AI Image Studio: ${err.message || 'Generation failed. Please try again.'}`);
-            }, 1800);
+            }
+            if (cancelled) return;
+            const result = await window.electronAPI.invoke('studio-generate', request);
+            if (cancelled) return;
+            if (result.error) {
+                if (provider.value === 'flux' && !fluxKey.value) {
+                    advDrawer.hidden = false;
+                    advToggle.setAttribute('aria-expanded', 'true');
+                }
+                throw new Error(result.error);
+            }
+            const image = new Image();
+            image.src = result.url;
+            await image.decode();
+            if (cancelled) return;
+            currentRawImageObj = image;
+            currentGeneratedUrl = result.url;
+            currentGeneratedPrompt = request.prompt;
+            rawImgEl.src = result.url;
+            resetDarkroomSettings();
+            renderDarkroomCanvas();
+            resultPromptSnippet.textContent = description;
+            resultPromptSnippet.title = request.prompt;
+            const badge = `${modelName} · ${image.naturalWidth} × ${image.naturalHeight}`;
+            resultModelBadge.textContent = badge;
+            saveToStudioHistory(result.url, description, badge);
+            advDrawer.hidden = true;
+            advToggle.setAttribute('aria-expanded', 'false');
+        } catch (error) {
+            if (!cancelled) studioError.textContent = error.message || 'Could not generate an image. Try again.';
+        } finally {
+            isGenerating = false;
+            dock.inert = false;
+            generateBtn.disabled = false;
+            progressState.style.display = 'none';
+            resultContainer.style.display = currentGeneratedUrl ? 'flex' : 'none';
+            emptyState.style.display = currentGeneratedUrl ? 'none' : 'flex';
+            scrollContainer.scrollTop = 0;
         }
     }
 
@@ -3761,8 +3433,8 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
     function renderDarkroomCanvas() {
         if (!currentRawImageObj || !darkroomCanvas) return;
 
-        const w = currentRawImageObj.naturalWidth || selectedWidth;
-        const h = currentRawImageObj.naturalHeight || selectedHeight;
+        const w = currentRawImageObj.naturalWidth;
+        const h = currentRawImageObj.naturalHeight;
         if (darkroomCanvas.width !== w || darkroomCanvas.height !== h) {
             darkroomCanvas.width = w;
             darkroomCanvas.height = h;
@@ -3925,7 +3597,7 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
         const btn = document.getElementById('darkroom-supersample-btn');
         if (!currentRawImageObj || !darkroomCanvas) return;
         const originalHtml = btn ? btn.innerHTML : '';
-        if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing 4K...';
+        if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sharpening…';
 
         try {
             const currentDataUrl = darkroomCanvas.toDataURL('image/png');
@@ -3946,13 +3618,13 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
                 if (sharpVal) sharpVal.textContent = '60%';
                 renderDarkroomCanvas();
                 if (btn) {
-                    btn.innerHTML = '<i class="fas fa-check"></i> 4K Applied!';
+                    btn.innerHTML = '<i class="fas fa-check"></i> Sharpened';
                     setTimeout(() => { if (btn) btn.innerHTML = originalHtml; }, 2200);
                 }
             };
             sharpenedImg.src = enhancedUrl;
         } catch (e) {
-            console.error('4K Sharpen failed:', e);
+            console.error('Sharpen failed:', e);
             if (btn) btn.innerHTML = originalHtml;
         }
     });
@@ -3999,14 +3671,10 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
 
     splitToggleBtn?.addEventListener('click', () => {
         if (!splitContainer) return;
-        const currentPos = splitContainer.style.getPropertyValue('--split-pos');
-        if (currentPos === '0%' || currentPos === '0') {
-            splitContainer.style.setProperty('--split-pos', '50%');
-            splitToggleBtn.innerHTML = '<i class="fas fa-columns"></i> <span>Split View</span>';
-        } else {
-            splitContainer.style.setProperty('--split-pos', '0%');
-            splitToggleBtn.innerHTML = '<i class="fas fa-eye"></i> <span>Full Darkroom</span>';
-        }
+        const full = splitContainer.classList.toggle('full-view');
+        splitContainer.style.setProperty('--split-pos', '50%');
+        splitToggleBtn.setAttribute('aria-pressed', String(!full));
+        splitToggleBtn.title = full ? 'Compare original and edited image' : 'Show edited image';
     });
 
     // 14. Action Dock Buttons
@@ -4155,19 +3823,30 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
         }
     }
 
-    function saveToStudioHistory(url, prompt) {
+    async function saveToStudioHistory(url, prompt, badge) {
+        const key = 'studio:' + crypto.randomUUID();
         try {
-            let history = loadStudioHistory();
-            history = history.filter(item => item.url !== url);
-            history.unshift({ url, prompt, timestamp: Date.now() });
-            if (history.length > 12) history = history.slice(0, 12);
-            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            if (!await OcalChatImageCache.set(key, url)) throw new Error('Storage unavailable');
+            const history = loadStudioHistory();
+            history.unshift({ key, prompt, badge, timestamp: Date.now() });
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 12)));
+            for (const item of history.slice(12)) {
+                if (item.key) OcalChatImageCache.remove(item.key);
+            }
             renderGallery();
-        } catch (e) {}
+        } catch {
+            OcalChatImageCache.remove(key);
+            studioError.textContent = 'Gallery storage unavailable. Download the image to keep it.';
+        }
     }
 
-    function renderGallery() {
-        const history = loadStudioHistory();
+    let galleryRevision = 0;
+    async function renderGallery() {
+        const revision = ++galleryRevision;
+        const history = await Promise.all(loadStudioHistory().map(async item => ({
+            ...item, url: item.url || await OcalChatImageCache.getAsync(item.key)
+        })));
+        if (revision !== galleryRevision) return;
         if (!gallerySection || !galleryStrip) return;
 
         if (history.length === 0) {
@@ -4179,11 +3858,19 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
         galleryStrip.innerHTML = '';
 
         history.forEach(item => {
-            const thumb = document.createElement('div');
+            if (!item.url) return;
+            const thumb = document.createElement('button');
             thumb.className = 'ais-gallery-thumb';
             thumb.title = item.prompt;
-            thumb.innerHTML = `<img src="${item.url}" alt="Artwork" loading="lazy">`;
+            const preview = new Image();
+            preview.alt = item.prompt;
+            preview.loading = 'lazy';
+            preview.src = item.url;
+            thumb.appendChild(preview);
             thumb.addEventListener('click', () => {
+                if (isGenerating) return;
+                studioError.textContent = '';
+                resultModelBadge.textContent = item.badge || 'Saved image';
                 if (promptInput) {
                     promptInput.value = item.prompt;
                     handlePromptInput();
@@ -4213,6 +3900,9 @@ document.getElementById('nav-images-btn')?.addEventListener('click', switchToStu
 
     galleryClearBtn?.addEventListener('click', () => {
         if (confirm('Clear all recent creations from history?')) {
+            for (const item of loadStudioHistory()) {
+                if (item.key) OcalChatImageCache.remove(item.key);
+            }
             localStorage.removeItem(HISTORY_KEY);
             renderGallery();
         }
@@ -4313,88 +4003,6 @@ function enhanceImageQualityCanvas(imgUrl, options = {}) {
 
 
 // True Canvas Image-to-Image (Img2Img) Feature Preservation & Neural Style Blender
-function blendImageToImage(sourceDataUrl, styleImgUrl, prompt, strength = 0.65) {
-    return new Promise((resolve) => {
-        const sourceImg = new Image();
-        const styleImg = new Image();
-        sourceImg.crossOrigin = "anonymous";
-        styleImg.crossOrigin = "anonymous";
-
-        let loadedCount = 0;
-        const checkBothLoaded = () => {
-            loadedCount++;
-            if (loadedCount < 2) return;
-
-            try {
-                const canvas = document.createElement('canvas');
-                const w = sourceImg.naturalWidth || 1024;
-                const h = sourceImg.naturalHeight || 1024;
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext('2d');
-
-                ctx.imageSmoothingEnabled = true;
-                ctx.imageSmoothingQuality = 'high';
-
-                // 1. Render base user photo (preserving structure / faces / composition)
-                ctx.drawImage(sourceImg, 0, 0, w, h);
-
-                // Calibrate blend opacities based on influence strength (0.1 to 0.9)
-                const s = Math.max(0.1, Math.min(0.95, strength));
-                const alphaSoft = Math.min(0.85, 0.2 + s * 0.5);
-                const alphaOverlay = Math.min(0.75, 0.15 + s * 0.4);
-                const alphaMultiply = Math.min(0.45, 0.05 + s * 0.25);
-
-                // 2. Soft-light blend AI model lighting & style projection onto base photo
-                ctx.save();
-                ctx.globalAlpha = alphaSoft;
-                ctx.globalCompositeOperation = 'soft-light';
-                ctx.drawImage(styleImg, 0, 0, w, h);
-                ctx.restore();
-
-                // 3. Overlay style color grading & prompt atmosphere
-                ctx.save();
-                ctx.globalAlpha = alphaOverlay;
-                ctx.globalCompositeOperation = 'overlay';
-                ctx.drawImage(styleImg, 0, 0, w, h);
-                ctx.restore();
-
-                // 4. Multiply shadow contrast
-                ctx.save();
-                ctx.globalAlpha = alphaMultiply;
-                ctx.globalCompositeOperation = 'multiply';
-                ctx.drawImage(styleImg, 0, 0, w, h);
-                ctx.restore();
-
-                // 5. Enhance sharpness & dynamic range
-                const imgData = ctx.getImageData(0, 0, w, h);
-                const data = imgData.data;
-                const contrastFactor = 1.05 + s * 0.08;
-                for (let i = 0; i < data.length; i += 4) {
-                    data[i]     = Math.min(255, Math.max(0, (data[i] - 128) * contrastFactor + 128));
-                    data[i + 1] = Math.min(255, Math.max(0, (data[i + 1] - 128) * contrastFactor + 128));
-                    data[i + 2] = Math.min(255, Math.max(0, (data[i + 2] - 128) * contrastFactor + 128));
-                }
-                ctx.putImageData(imgData, 0, 0);
-
-                resolve(canvas.toDataURL('image/png'));
-            } catch (e) {
-                console.error("Img2Img canvas blend error:", e);
-                resolve(styleImgUrl);
-            }
-        };
-
-        sourceImg.onload = checkBothLoaded;
-        styleImg.onload = checkBothLoaded;
-
-        sourceImg.onerror = () => resolve(styleImgUrl);
-        styleImg.onerror = () => resolve(sourceDataUrl);
-
-        sourceImg.src = sourceDataUrl;
-        styleImg.src = styleImgUrl;
-    });
-}
-
 // ── Ocal AI Sidebar Real-Time Autocorrect Engine ────────────────────
 (function() {
     const TYPO_MAP = {
@@ -4483,29 +4091,7 @@ function blendImageToImage(sourceDataUrl, styleImgUrl, prompt, strength = 0.65) 
             });
         }
 
-        // 2. Border Beam around AI Input Container
         const inputContainer = document.getElementById('ai-input-container');
-        if (inputContainer) {
-            window.LibrariesDevFX.BorderBeam.attach(inputContainer, {
-                preset: 'accent',
-                duration: '6s',
-                width: '2px',
-                opacity: '0.85'
-            });
-        }
-
-        // 3. Border Beam around Image Studio Card
-        const studioCard = document.querySelector('.studio-card');
-        if (studioCard) {
-            window.LibrariesDevFX.BorderBeam.attach(studioCard, {
-                preset: 'sunset',
-                duration: '8s',
-                width: '2px',
-                opacity: '0.75'
-            });
-        }
-
-        // 4. Clean pill containers (complex gooey hover animations removed)
 
         // 5. Voice Glow & Microphone Integration
         const micBtn = document.getElementById('btnVoiceMic');

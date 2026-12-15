@@ -1593,11 +1593,11 @@ if (updateBtn) {
         }
 
         updateBtn.disabled = true;
-        updateBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> CHECKING...';
+        updateBtn.innerHTML = '<span class="ocal-spinner"></span><span>Checking...</span>';
         if (updateHub) updateHub.classList.add('scanning');
         const iconBox = document.getElementById('update-status-icon-box');
         if (iconBox) iconBox.className = "update-icon-box scanning";
-        if (updateStatusI) updateStatusI.className = "fas fa-arrows-rotate fa-spin";
+        if (updateStatusI) updateStatusI.className = "fas fa-arrows-rotate ocal-spin-smooth";
         if (updateStatusT) updateStatusT.innerText = "Checking for updates...";
         if (updateStatusD) updateStatusD.innerText = "Contacting Ocal update network...";
 
@@ -1710,7 +1710,7 @@ function showUpdateInfo(latest) {
     }
 
     if (updateExpanded) {
-        updateExpanded.style.setProperty('display', 'block', 'important');
+        updateExpanded.style.setProperty('display', 'flex', 'important');
     }
     
     // Build update catalog notes
@@ -1730,7 +1730,7 @@ function showUpdateInfo(latest) {
         downloadBtn.innerHTML = `<i class="fas fa-download"></i> Download &amp; Install v${latest.version}`;
         downloadBtn.onclick = async () => {
             downloadBtn.disabled = true;
-            downloadBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Preparing Download...';
+            downloadBtn.innerHTML = '<span class="ocal-spinner"></span><span class="dl-btn-text">Preparing Download...</span>';
             
             const progWrapper = document.getElementById('update-progress-wrapper');
             const fill = document.getElementById('update-progress-fill');
@@ -1778,7 +1778,12 @@ if (window.electronAPI && window.electronAPI.onUpdateProgress) {
         }
         const dlBtn = document.getElementById('download-update-btn');
         if (dlBtn && dlBtn.disabled) {
-            dlBtn.innerHTML = `<i class="fas fa-circle-notch fa-spin"></i> Downloading Update... ${p}%`;
+            const labelEl = dlBtn.querySelector('.dl-btn-text');
+            if (labelEl) {
+                labelEl.textContent = `Downloading Update... ${p}%`;
+            } else {
+                dlBtn.innerHTML = `<span class="ocal-spinner"></span><span class="dl-btn-text">Downloading Update... ${p}%</span>`;
+            }
         }
     });
 }
@@ -4627,6 +4632,7 @@ window.updateAIStats = function() {
         const headerBadge = document.getElementById('ai-active-engine-badge');
 
         const engineLabels = {
+            ocal: 'Local Ocal AI',
             local: 'Local Ollama',
             gemini: 'Google Gemini Pro',
             openai: 'OpenAI ChatGPT (GPT-4o)',
@@ -4636,7 +4642,8 @@ window.updateAIStats = function() {
         if (headerBadge) headerBadge.innerText = `${engineLabels[engine] || 'Local Neural Core'} · Ready`;
 
         if (statModel) {
-            if (engine === 'local') statModel.innerText = (s.localModel || 'gemma-4').split(':')[0];
+            if (engine === 'ocal') statModel.innerText = 'Ocal Web AI';
+            else if (engine === 'local') statModel.innerText = (s.localModel || 'gemma-4').split(':')[0];
             else if (engine === 'gemini') statModel.innerText = 'Gemini 1.5';
             else if (engine === 'openai') statModel.innerText = 'GPT-4o';
             else if (engine === 'custom') statModel.innerText = (s.customModel || 'Custom').substring(0, 10);

@@ -1,7 +1,7 @@
 {
   "name": "ocal",
   "productName": "Ocal Browser",
-  "version": "10.1.28",
+  "version": "10.1.30",
   "description": "Ocal Browser - Fast, Secure, and Agentic.",
   "main": "main.js",
   "author": "Gaming Network Studio",
@@ -41,6 +41,7 @@
     "img-fx": "^0.5.1",
     "liquid-gooey": "^0.2.2",
     "lucide": "^1.69.0",
+    "marked": "9.1.5",
     "qrcode": "^1.5.4",
     "thinking-orbs": "^0.3.2",
     "three": "^0.187.0",

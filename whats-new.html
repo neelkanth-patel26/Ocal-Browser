@@ -6,7 +6,7 @@
     <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: https: blob:; connect-src 'self' https: http:;">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>What's New in Ocal — v10.1.28</title>
+    <title>What's New in Ocal — v10.1.30</title>
     <script>
         (function () {
             var t = localStorage.getItem('ocal-settings-theme') || 'dark';
@@ -27,28 +27,26 @@
             --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
 
-            --bg: #F5F6F8;
+            --bg: #EDEDF0;
             --card: #FFFFFF;
-            --card-hover: #FAFAFB;
+            --card-hover: #F8FAFC;
+            --tile: #F4F5F7;
             --line: rgba(15, 23, 42, 0.08);
             --line-strong: rgba(15, 23, 42, 0.16);
             --text: #111827;
-            --text-dim: #6B7280;
-            --btn-bg: #111827;
-            --btn-text: #FFFFFF;
+            --text-dim: #64748B;
         }
 
         html[data-theme="dark"],
         body[data-theme="dark"] {
-            --bg: #121418;
-            --card: #191C22;
-            --card-hover: #1E2229;
+            --bg: #18181B;
+            --card: #222226;
+            --card-hover: #27272B;
+            --tile: #1C1C20;
             --line: rgba(255, 255, 255, 0.08);
             --line-strong: rgba(255, 255, 255, 0.16);
-            --text: #F3F4F6;
-            --text-dim: #9CA3AF;
-            --btn-bg: #F3F4F6;
-            --btn-text: #111827;
+            --text: #F4F4F5;
+            --text-dim: #A1A1AA;
         }
 
         *, *::before, *::after {
@@ -70,19 +68,19 @@
         }
 
         .wrap {
-            max-width: 960px;
+            max-width: 1120px;
             margin: 0 auto;
-            padding: 0 28px 72px 28px;
+            padding: 0 32px 64px 32px;
         }
 
-        /* ── Minimal Top Bar ──────────────────────────────────────────────── */
+        /* ── Top Bar ──────────────────────────────────────────────────────── */
         .topbar {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 24px 0;
+            padding: 20px 0;
             border-bottom: 1px solid var(--line);
-            margin-bottom: 48px;
+            margin-bottom: 36px;
         }
 
         .brand {
@@ -108,14 +106,14 @@
         .top-actions {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
         }
 
         .btn-ghost {
             height: 34px;
             padding: 0 14px;
             border-radius: 8px;
-            background: transparent;
+            background: var(--card);
             border: 1px solid var(--line);
             color: var(--text-dim);
             font-family: inherit;
@@ -148,17 +146,32 @@
             opacity: 0.9;
         }
 
-        /* ── Clean Editorial Hero ─────────────────────────────────────────── */
-        .hero {
+        /* ── Split Editorial Hero ─────────────────────────────────────────── */
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 24px;
+            align-items: stretch;
+            margin-bottom: 40px;
+        }
+
+        @media (max-width: 860px) {
+            .hero-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .hero-left {
             display: flex;
             flex-direction: column;
+            justify-content: center;
             gap: 14px;
-            margin-bottom: 44px;
+            padding: 8px 0;
         }
 
         .hero-eyebrow {
             font-family: var(--font-mono);
-            font-size: 11.5px;
+            font-size: 11px;
             font-weight: 600;
             letter-spacing: 0.06em;
             text-transform: uppercase;
@@ -166,7 +179,7 @@
         }
 
         .hero-title {
-            font-size: 40px;
+            font-size: 38px;
             font-weight: 700;
             letter-spacing: -0.035em;
             line-height: 1.12;
@@ -174,10 +187,59 @@
         }
 
         .hero-sub {
-            font-size: 15px;
+            font-size: 14.5px;
             line-height: 1.6;
             color: var(--text-dim);
-            max-width: 600px;
+            max-width: 520px;
+        }
+
+        .hero-summary-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 20px 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+        }
+
+        .hsc-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-dim);
+        }
+
+        .hsc-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .hsc-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 9px;
+            background: var(--tile);
+            border: 1px solid var(--line);
+            font-size: 12.5px;
+        }
+
+        .hsc-row-label {
+            color: var(--text-dim);
+            font-weight: 500;
+        }
+
+        .hsc-row-val {
+            color: var(--text);
+            font-weight: 600;
+            font-family: var(--font-mono);
+            font-size: 11.5px;
         }
 
         /* ── Filter & Search Bar ──────────────────────────────────────────── */
@@ -187,7 +249,7 @@
             justify-content: space-between;
             gap: 14px;
             flex-wrap: wrap;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
         }
 
         .filter-pills {
@@ -199,9 +261,9 @@
 
         .cat-filter-btn {
             height: 32px;
-            padding: 0 13px;
+            padding: 0 14px;
             border-radius: 999px;
-            background: transparent;
+            background: var(--card);
             border: 1px solid var(--line);
             color: var(--text-dim);
             font-family: inherit;
@@ -217,9 +279,9 @@
         }
 
         .cat-filter-btn.active {
-            background: var(--text);
-            color: var(--bg);
-            border-color: var(--text);
+            background: var(--accent);
+            color: #FFFFFF;
+            border-color: var(--accent);
         }
 
         .search-box {
@@ -227,11 +289,11 @@
             align-items: center;
             gap: 8px;
             height: 34px;
-            padding: 0 12px;
+            padding: 0 14px;
             border-radius: 999px;
             background: var(--card);
             border: 1px solid var(--line);
-            width: 240px;
+            width: 250px;
         }
 
         .search-box:focus-within {
@@ -253,15 +315,21 @@
             outline: none;
         }
 
-        /* ── Clean 2-Column Feature Cards ─────────────────────────────────── */
+        /* ── Clean 3-Column Feature Cards ─────────────────────────────────── */
         .features-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-            margin-bottom: 56px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            margin-bottom: 48px;
         }
 
-        @media (max-width: 720px) {
+        @media (max-width: 960px) {
+            .features-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 620px) {
             .features-grid {
                 grid-template-columns: 1fr;
             }
@@ -274,7 +342,7 @@
             background: var(--card);
             border: 1px solid var(--line);
             border-radius: 14px;
-            padding: 22px 24px;
+            padding: 20px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -317,15 +385,16 @@
         }
 
         .fc-title {
-            font-size: 15.5px;
+            font-size: 15px;
             font-weight: 600;
             letter-spacing: -0.015em;
             color: var(--text);
+            margin-top: 14px;
             margin-bottom: 6px;
         }
 
         .fc-desc {
-            font-size: 13px;
+            font-size: 12.5px;
             line-height: 1.55;
             color: var(--text-dim);
         }
@@ -337,6 +406,8 @@
             font-size: 12.5px;
             font-weight: 600;
             color: var(--text);
+            padding-top: 12px;
+            border-top: 1px solid var(--line);
             transition: color 0.15s ease;
         }
 
@@ -344,12 +415,12 @@
             color: var(--accent);
         }
 
-        /* ── Minimal Changelog Section ────────────────────────────────────── */
+        /* ── Clean Changelog Section ──────────────────────────────────────── */
         .section-heading {
-            font-size: 18px;
+            font-size: 17px;
             font-weight: 700;
             letter-spacing: -0.02em;
-            margin-bottom: 18px;
+            margin-bottom: 14px;
             color: var(--text);
         }
 
@@ -362,7 +433,7 @@
 
         .cl-row {
             display: grid;
-            grid-template-columns: 140px 1fr;
+            grid-template-columns: 150px 1fr;
             gap: 20px;
             padding: 20px 24px;
             border-bottom: 1px solid var(--line);
@@ -372,7 +443,7 @@
             border-bottom: none;
         }
 
-        @media (max-width: 600px) {
+        @media (max-width: 620px) {
             .cl-row {
                 grid-template-columns: 1fr;
                 gap: 8px;
@@ -384,12 +455,23 @@
             font-size: 13px;
             font-weight: 700;
             color: var(--text);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cl-ver-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent);
         }
 
         .cl-date {
             font-size: 12px;
             color: var(--text-dim);
-            margin-top: 2px;
+            margin-top: 4px;
+            padding-left: 15px;
         }
 
         .cl-title {
@@ -407,7 +489,7 @@
         }
 
         .cl-bullets li {
-            font-size: 13px;
+            font-size: 12.5px;
             line-height: 1.5;
             color: var(--text-dim);
             padding-left: 14px;
@@ -443,7 +525,7 @@
         <header class="topbar">
             <div class="brand">
                 <span>Ocal</span>
-                <span class="ver-pill">v10.1.28</span>
+                <span class="ver-pill">v10.1.30</span>
             </div>
             <div class="top-actions">
                 <button class="btn-ghost" type="button" onclick="navigate('ocal://settings')">Settings</button>
@@ -451,12 +533,35 @@
             </div>
         </header>
 
-        <section class="hero">
-            <span class="hero-eyebrow">Release Notes</span>
-            <h1 class="hero-title">What’s new in Ocal.</h1>
-            <p class="hero-sub">
-                A cleaner, faster browser experience with a dedicated weather view, refined onboarding, harmonized accent controls, and zero-barrier InPrivate browsing.
-            </p>
+        <section class="hero-grid">
+            <div class="hero-left">
+                <span class="hero-eyebrow">Release Notes &bull; v10.1.30</span>
+                <h1 class="hero-title">What’s new in Ocal.</h1>
+                <p class="hero-sub">
+                    Hotfix for Google Account login &amp; sign-up, Chromium &amp; Electron security updates, a dedicated weather view, and a cleaner shadowless dark interface.
+                </p>
+            </div>
+
+            <div class="hero-summary-card">
+                <div class="hsc-head">
+                    <span>Current Milestone</span>
+                    <span class="ver-pill">Stable</span>
+                </div>
+                <div class="hsc-rows">
+                    <div class="hsc-row">
+                        <span class="hsc-row-label">Engine</span>
+                        <span class="hsc-row-val">Electron 45.6.1</span>
+                    </div>
+                    <div class="hsc-row">
+                        <span class="hsc-row-label">Latest Fix</span>
+                        <span class="hsc-row-val">Google Auth &amp; UI Polish</span>
+                    </div>
+                    <div class="hsc-row">
+                        <span class="hsc-row-label">Extensions</span>
+                        <span class="hsc-row-val">uBlock 1.77.4 &bull; RYD 4.1.7</span>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <div class="controls-bar">
@@ -514,7 +619,7 @@
                 tag: 'Workspace',
                 icon: 'fa-palette',
                 title: 'Unified Accent Harmonization',
-                desc: 'Consistent accent colors across tabs, onboarding previews, and Specials & Ambient Studio controls in both light and dark themes.',
+                desc: 'Consistent accent colors and flat dark-mode surfaces across tabs, onboarding previews, and Settings in both light and dark themes.',
                 action: 'Appearance Settings',
                 url: 'ocal://settings#appearance'
             },
@@ -549,6 +654,26 @@
 
         const changelogs = [
             {
+                ver: 'v10.1.30',
+                date: 'Dec 2026',
+                title: 'Ocal AI Update, UI Improvements & Google Sign-Up Fix',
+                bullets: [
+                    'Introduced Local Ocal AI (Web Search) in ocal://settings/ai and ocal://ai with live internet search, cohesive sentence-level web summaries, and Image Studio (studio-generate) support.',
+                    'Reworked Google Sign-In & Sign-Up with full Chrome 146 identity alignment (User-Agent, Sec-CH-UA, navigator.userAgentData, window.chrome) so accounts.google.com login succeeds.',
+                    'Fixed startup/runtime issues across PasswordVault, qrGenerator, anti-fingerprint regexes, and renderer controls.'
+                ]
+            },
+            {
+                ver: 'v10.1.29',
+                date: 'Dec 2026',
+                title: 'Dark Mode Flat UI, Settings Layouts & What\'s New Redesign',
+                bullets: [
+                    'Removed all shadows across browser chrome, tabs, omnibox, sidebars, and internal pages in dark mode.',
+                    'Unified Settings dark-mode surfaces to match the #18181B / #222226 neutral zinc tab palette.',
+                    'Redesigned AI Assistant (2x2 grid), Shortcuts (2-column hairline grid), Homepage gradient cards, About updater spinner/spacing, and ocal://whats-new.'
+                ]
+            },
+            {
                 ver: 'v10.1.28',
                 date: 'Dec 2026',
                 title: 'Hotfix — Google Login & Sign-Up Fix',
@@ -575,8 +700,7 @@
                 bullets: [
                     'Added full-page SkyView-inspired weather dashboard at ocal://weather.',
                     'Restricted onboarding launch strictly to fresh installs.',
-                    'Harmonized accent colors across Settings Specials, Homepage gradient cards & Onboarding.',
-                    'UI updates and bug fixes across internal pages.'
+                    'Harmonized accent colors across Settings Specials, Homepage gradient cards & Onboarding.'
                 ]
             },
             {
@@ -586,15 +710,6 @@
                 bullets: [
                     'Redesigned InPrivate command bar with zero-trace session cleanup.',
                     'Added 6-shield privacy telemetry and clean site permission toggles.'
-                ]
-            },
-            {
-                ver: 'v10.1.20',
-                date: 'Sep 2026',
-                title: 'Bento File Manager & AI Copilot Improvements',
-                bullets: [
-                    'Rebuilt File Manager with folder tree navigation and instant previews.',
-                    'Improved AI Copilot streaming reliability and PDF zoom clarity.'
                 ]
             }
         ];
@@ -618,7 +733,7 @@
                             <div class="fc-icon"><i class="fas ${f.icon}"></i></div>
                             <span class="fc-tag">${f.tag}</span>
                         </div>
-                        <h3 class="fc-title" style="margin-top:14px;">${f.title}</h3>
+                        <h3 class="fc-title">${f.title}</h3>
                         <p class="fc-desc">${f.desc}</p>
                     </div>
                     <div class="fc-action">
@@ -636,11 +751,11 @@
                 return !q || c.title.toLowerCase().includes(q) || c.ver.toLowerCase().includes(q) || c.bullets.some(b => b.toLowerCase().includes(q));
             });
 
-            listEl.innerHTML = list.map(c => `
+            listEl.innerHTML = list.map((c, idx) => `
                 <div class="cl-row">
                     <div>
-                        <div class="cl-ver">${c.ver}</div>
-                        <div class="cl-date">${c.date}</div>
+                        <div class="cl-ver">${idx === 0 ? '<span class="cl-ver-dot"></span>' : ''}${c.ver}</div>
+                        <div class="cl-date" style="${idx === 0 ? '' : 'padding-left:0;'}">${c.date}</div>
                     </div>
                     <div>
                         <div class="cl-title">${c.title}</div>
