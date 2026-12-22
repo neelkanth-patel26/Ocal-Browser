@@ -6388,20 +6388,55 @@ Supported Commands:
                 }
             }
 
-            // Parse and execute any [ACTION:...] emitted by the model
-            rawAnswer = rawAnswer.replace(/\[ACTION:\s*(\{.*?\})\s*\]/gi, (match, jsonStr) => {
+            // Parse and execute any [ACTION:{...}] emitted by the model (balanced-brace parser for nested params)
+            let cleaned = '';
+            let cursor = 0;
+            const actionHeaderRe = /\[ACTION:\s*\{/gi;
+            let m;
+            while ((m = actionHeaderRe.exec(rawAnswer)) !== null) {
+                cleaned += rawAnswer.slice(cursor, m.index);
+                const jsonStart = m.index + m[0].length - 1;
+                let depth = 0;
+                let inStr = false;
+                let escaped = false;
+                let endIdx = -1;
+                for (let i = jsonStart; i < rawAnswer.length; i++) {
+                    const ch = rawAnswer[i];
+                    if (escaped) { escaped = false; continue; }
+                    if (ch === '\\' && inStr) { escaped = true; continue; }
+                    if (ch === '"') { inStr = !inStr; continue; }
+                    if (!inStr) {
+                        if (ch === '{') depth++;
+                        else if (ch === '}') {
+                            depth--;
+                            if (depth === 0) { endIdx = i; break; }
+                        }
+                    }
+                }
+                if (endIdx === -1) {
+                    cleaned += rawAnswer.slice(m.index);
+                    cursor = rawAnswer.length;
+                    break;
+                }
+                const jsonStr = rawAnswer.slice(jsonStart, endIdx + 1);
+                let after = endIdx + 1;
+                while (after < rawAnswer.length && /\s/.test(rawAnswer[after])) after++;
+                if (rawAnswer[after] === ']') after++;
+                cursor = after;
+                actionHeaderRe.lastIndex = after;
                 try {
                     const actionObj = JSON.parse(jsonStr);
                     executeBrowserAction(actionObj);
-                    if (actionObj.command === 'open-tab') actions.push({ text: `Open ${actionObj.params?.url || 'Tab'}`, icon: 'fa-globe', url: actionObj.params?.url });
+                    if (actionObj.command === 'open-tab') actions.push({ text: `Open ${actionObj.params?.url || actionObj.url || 'Tab'}`, icon: 'fa-globe', url: actionObj.params?.url || actionObj.url });
                     else if (actionObj.command === 'split-view') actions.push({ text: 'Split Screen Active', icon: 'fa-table-columns' });
                     else if (actionObj.command === 'bookmark-current') actions.push({ text: 'Bookmarked', icon: 'fa-bookmark', command: 'open-bookmarks' });
                     else if (actionObj.command === 'take-screenshot') actions.push({ text: 'Screenshot Captured', icon: 'fa-camera' });
                     else if (actionObj.command === 'set-theme') actions.push({ text: 'Theme Changed', icon: 'fa-palette' });
-                    else actions.push({ text: actionObj.command.replace(/-/g, ' '), icon: 'fa-bolt', command: actionObj.command });
+                    else if (actionObj.command) actions.push({ text: actionObj.command.replace(/-/g, ' '), icon: 'fa-bolt', command: actionObj.command });
                 } catch (e) { }
-                return '';
-            }).trim();
+            }
+            cleaned += rawAnswer.slice(cursor);
+            rawAnswer = cleaned.trim();
         }
 
         return rawAnswer;

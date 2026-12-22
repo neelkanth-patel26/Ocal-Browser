@@ -6,7 +6,7 @@
     <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: https: blob:; connect-src 'self' https: http:;">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>What's New in Ocal — v10.1.30</title>
+    <title>What's New in Ocal — v10.1.31</title>
     <script>
         (function () {
             var t = localStorage.getItem('ocal-settings-theme') || 'dark';
@@ -525,7 +525,7 @@
         <header class="topbar">
             <div class="brand">
                 <span>Ocal</span>
-                <span class="ver-pill">v10.1.30</span>
+                <span class="ver-pill">v10.1.31</span>
             </div>
             <div class="top-actions">
                 <button class="btn-ghost" type="button" onclick="navigate('ocal://settings')">Settings</button>
@@ -535,7 +535,7 @@
 
         <section class="hero-grid">
             <div class="hero-left">
-                <span class="hero-eyebrow">Release Notes &bull; v10.1.30</span>
+                <span class="hero-eyebrow">Release Notes &bull; v10.1.31</span>
                 <h1 class="hero-title">What’s new in Ocal.</h1>
                 <p class="hero-sub">
                     Hotfix for Google Account login &amp; sign-up, Chromium &amp; Electron security updates, a dedicated weather view, and a cleaner shadowless dark interface.
@@ -653,6 +653,15 @@
         ];
 
         const changelogs = [
+            {
+                ver: 'v10.1.31',
+                date: 'Dec 2026',
+                title: 'Ocal Web Store Redesign & ChatGPT Sidebar Actions',
+                bullets: [
+                    'Completely redesigned ocal://store with a clean flat UI, aligned header/sidebar divider, unified search bar, and dark/light accent harmonization.',
+                    'Fixed balanced-brace [ACTION:{...}] parsing in main.js so ChatGPT / AI sidebar commands with nested parameters execute reliably.'
+                ]
+            },
             {
                 ver: 'v10.1.30',
                 date: 'Dec 2026',
