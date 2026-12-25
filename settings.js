@@ -1355,19 +1355,6 @@ const formatGitHubMarkdown = (markdown, version = currentVer || '10.1.24') => {
 
     return `
     <div class="rel-notes-container">
-        <div class="rel-hero-banner">
-            <div class="rel-hero-left">
-                <div class="rel-hero-badge-row">
-                    <span class="rel-channel-pill"><i class="fas fa-certificate"></i> Official Release</span>
-                    <span class="rel-ver-pill">v${version} Stable</span>
-                </div>
-                <h3 class="rel-hero-heading">Release Notes &amp; Feature Catalog</h3>
-                <p class="rel-hero-sub">Complete verified change catalog for the current production milestone.</p>
-            </div>
-            <div class="rel-hero-right">
-                <span class="rel-date-chip"><i class="fas fa-circle-check"></i> Verified Production Channel</span>
-            </div>
-        </div>
         <div class="rel-sections-card">
             ${html}
         </div>
@@ -1398,6 +1385,7 @@ const syncReleaseCatalogWithGitHub = async (v) => {
         }
     } catch (_) {}
 
+    const liveVersion = releaseData?.tag_name;
     if (!releaseData) {
         try {
             const localResp = await fetch('release_info.json');
@@ -1411,6 +1399,12 @@ const syncReleaseCatalogWithGitHub = async (v) => {
     const bodyContent = (releaseData && releaseData.body) ? releaseData.body : '';
     const htmlContent = bodyContent ? formatGitHubMarkdown(bodyContent, effectiveVer) : getCurrentVersionHighlights(v);
 
+    // A delayed catalog response must not replace a manual check or download.
+    if (updateBtn.dataset.hasUpdate === 'true') return;
+    if (updateBtn.dataset.manualCheck) {
+        populateReleaseNotes(effectiveVer, htmlContent);
+        return;
+    }
     if (releaseData && isNewerVersion(effectiveVer, v)) {
         showUpdateInfo({
             version: effectiveVer,
@@ -1424,11 +1418,12 @@ const syncReleaseCatalogWithGitHub = async (v) => {
         const statusDesc = document.getElementById('update-status-desc');
         const iconBox = document.getElementById('update-status-icon-box');
         const icon = document.getElementById('update-status-icon');
-        if (statusTitle) statusTitle.innerText = "Browser is up to date";
-        if (statusDesc) statusDesc.innerText = `v${v} is active and verified`;
-        if (iconBox) iconBox.className = "update-icon-box up-to-date";
+        setAboutSidebarStatus(liveVersion ? 'Up to date' : 'Not checked');
+        if (statusTitle) statusTitle.innerText = liveVersion ? 'Browser is up to date' : 'Could not check for updates';
+        if (statusDesc) statusDesc.innerText = liveVersion ? `You’re running the latest version of Ocal.` : 'Check your connection and try again.';
+        if (iconBox) iconBox.className = liveVersion ? 'update-icon-box up-to-date' : 'update-icon-box';
         if (icon) {
-            icon.className = "fas fa-circle-check";
+            icon.className = liveVersion ? 'fas fa-circle-check' : 'fas fa-circle-info';
             icon.style.color = "";
         }
     }
@@ -1445,6 +1440,11 @@ function isNewerVersion(latest, current) {
         if (ln < cn) return false;
     }
     return false;
+}
+
+function setAboutSidebarStatus(text) {
+    const label = document.querySelector('#sidebar-version-label .meta-status-text');
+    if (label) label.textContent = text;
 }
 
 async function initAboutDiagnostics() {
@@ -1492,14 +1492,10 @@ async function initAboutDiagnostics() {
 
     currentVer = diag.appVersion || v;
 
-    // Version chip in About hero & header
     const disp = document.getElementById('current-version-display');
-    if (disp) disp.textContent = `v${currentVer} Stable`;
+    if (disp) disp.textContent = `v${currentVer}`;
 
-    const chip = document.getElementById('current-version-chip');
-    if (chip) chip.textContent = `v${currentVer}`;
-
-    // Build line under version chip
+    // Build details
     const buildLine = document.getElementById('about-build-line');
     if (buildLine) buildLine.innerHTML = `<i class="fas fa-cube"></i> ${diag.buildType || 'Production Build'}`;
 
@@ -1513,7 +1509,7 @@ async function initAboutDiagnostics() {
 
     // Engine Status Indicator
     const engineText = document.getElementById('diag-engine-status-text');
-    if (engineText) engineText.textContent = diag.gpuStatus || 'Hardware Accelerated';
+    if (engineText) engineText.textContent = diag.node ? `Node.js v${diag.node}` : '';
 
     // Spec Grid Tile 1: Chromium Core
     const diagVer = document.getElementById('diag-version');
@@ -1523,19 +1519,19 @@ async function initAboutDiagnostics() {
 
     // Spec Grid Tile 2: Electron Framework
     const buildEl = document.getElementById('diag-build');
-    if (buildEl) buildEl.textContent = `Runtime v${diag.electron}`;
+    if (buildEl) buildEl.textContent = `v${diag.electron}`;
     const buildTag = document.getElementById('diag-build-tag');
     if (buildTag) buildTag.textContent = 'Host Shell';
 
     // Spec Grid Tile 3: JavaScript Engine (V8)
     const v8El = document.getElementById('diag-v8');
-    if (v8El) v8El.textContent = `V8 v${diag.v8} TurboFan`;
+    if (v8El) v8El.textContent = `v${diag.v8}`;
     const v8Tag = document.getElementById('diag-v8-tag');
     if (v8Tag) v8Tag.textContent = 'JIT Active';
 
     // Spec Grid Tile 4: GPU Graphics Acceleration
     const gpuEl = document.getElementById('diag-gpu');
-    if (gpuEl) gpuEl.textContent = `Zero-Copy GPU (${diag.gpuStatus || 'Accelerated'})`;
+    if (gpuEl) gpuEl.textContent = diag.gpuStatus || 'Unavailable';
     const gpuTag = document.getElementById('diag-gpu-tag');
     if (gpuTag) gpuTag.textContent = diag.gpuBackend || 'Direct3D 11';
 
@@ -1555,12 +1551,9 @@ async function initAboutDiagnostics() {
     syncReleaseCatalogWithGitHub(currentVer);
 
     // Sidebar footer — show version & status cleanly
-    const sidebarVer = document.getElementById('sidebar-version-label');
     const sidebarTag = document.getElementById('sidebar-version-tag');
     if (sidebarTag) sidebarTag.textContent = `v${currentVer}`;
-    if (sidebarVer) {
-        sidebarVer.innerHTML = '<span class="meta-status-text">Up to date</span>';
-    }
+    setAboutSidebarStatus('Checking…');
 }
 
 initAboutDiagnostics();
@@ -1592,6 +1585,8 @@ if (updateBtn) {
             return;
         }
 
+        updateBtn.dataset.manualCheck = 'true';
+        setAboutSidebarStatus('Checking…');
         updateBtn.disabled = true;
         updateBtn.innerHTML = '<span class="ocal-spinner"></span><span>Checking...</span>';
         if (updateHub) updateHub.classList.add('scanning');
@@ -1618,6 +1613,7 @@ if (updateBtn) {
             if (latest && (isNewerVersion(latest.version, currentVer) || latest.isUpdateAvailable)) {
                 showUpdateInfo(latest);
             } else if (latest) {
+                setAboutSidebarStatus('Up to date');
                 if (updateHub) updateHub.classList.add('up-to-date');
                 if (iconBox) iconBox.className = "update-icon-box up-to-date";
                 if (updateStatusT) updateStatusT.innerText = "Browser is up to date";
@@ -1634,12 +1630,14 @@ if (updateBtn) {
                 updateBtn.disabled = false;
                 
                 setTimeout(() => { 
+                    if (updateBtn.dataset.hasUpdate === 'true' || updateBtn.disabled) return;
                     if (updateHub) updateHub.classList.remove('up-to-date');
                     updateBtn.innerHTML = '<i class="fas fa-arrows-rotate"></i> Check for Updates';
                     updateBtn.classList.remove('success');
                     updateBtn.classList.add('primary');
                 }, 5000);
             } else {
+                setAboutSidebarStatus('Not checked');
                 if (iconBox) iconBox.className = "update-icon-box";
                 if (updateStatusT) updateStatusT.innerText = "Check for Updates";
                 if (updateStatusD) updateStatusD.innerText = "Unable to connect to update server. Please try again.";
@@ -1648,6 +1646,7 @@ if (updateBtn) {
                 updateBtn.disabled = false;
             }
         } catch(e) { 
+            setAboutSidebarStatus('Not checked');
             if (updateHub) updateHub.classList.remove('scanning');
             if (iconBox) iconBox.className = "update-icon-box";
             if (updateStatusT) updateStatusT.innerText = "Check Failed";
@@ -3156,7 +3155,7 @@ window.filterGlobalSettings = function() {
     if (!currentSection) return;
     
     const groups = currentSection.querySelectorAll('.group');
-    const cards = currentSection.querySelectorAll('.card, .pref-module, .ext-card-row, .ext-item-card, .about-card, .update-card, .shortcut-row, .settings-group-card');
+    const cards = currentSection.querySelectorAll('.card, .pref-module, .ext-card-row, .ext-item-card, .about-card, .ocal-about article, .oa-links button, .oa-release, .update-card, .shortcut-row, .settings-group-card');
     const rows = currentSection.querySelectorAll('.settings-toggle-row, .settings-engine-row');
 
     if (rows.length > 0 && query) {
@@ -3185,7 +3184,7 @@ window.filterGlobalSettings = function() {
     }
     
     groups.forEach(group => {
-        const visibleItems = Array.from(group.querySelectorAll('.card, .pref-module, .ext-card-row, .ext-item-card, .about-card, .update-card, .shortcut-row, .settings-group-card')).some(c => c.style.display !== 'none');
+        const visibleItems = Array.from(group.querySelectorAll('.card, .pref-module, .ext-card-row, .ext-item-card, .about-card, .ocal-about article, .oa-links button, .oa-release, .update-card, .shortcut-row, .settings-group-card')).some(c => c.style.display !== 'none');
         group.style.display = (visibleItems || !query) ? '' : 'none';
     });
 };

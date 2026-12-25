@@ -2625,10 +2625,11 @@ document.querySelectorAll('.hero-prompt-card').forEach(card => {
                 if (studioBtn) {
                     studioBtn.click();
                     const studioPrompt = document.getElementById('studio-prompt-input');
-                    if (studioPrompt) {
-                        studioPrompt.focus();
+                    if (studioPrompt && !studioPrompt.value.trim()) {
                         studioPrompt.value = "A futuristic sci-fi city with glowing neon lights, 8k resolution, cinematic lighting";
+                        studioPrompt.dispatchEvent(new Event('input', { bubbles: true }));
                     }
+                    studioPrompt?.focus();
                 }
                 return;
             }
@@ -2903,6 +2904,10 @@ function applySidebarTheme(s) {
     }
     try { localStorage.setItem('ocal-settings-theme', theme); } catch (e) {}
 
+    window.OcalColorHarmonizer?.applyHarmonizedTheme(
+        s.accentColor || localStorage.getItem('ocal-settings-accent'), theme, document,
+        false, false, s.gradientStyle || localStorage.getItem('ocal-settings-gradient-style')
+    );
     if (s.accentColor) {
         applyAccent(s.accentColor);
         try { localStorage.setItem('ocal-settings-accent', s.accentColor); } catch (e) {}
@@ -3018,36 +3023,26 @@ const chatView = document.getElementById('ai-chat-view');
 const imageStudioView = document.getElementById('ai-image-studio-view');
 
 // --- Navigation Tab Switcher & Multi-Entry Points ---
-function switchToStudio() {
+function setActiveWorkspace(studio) {
     settingsViewEl?.style.setProperty('display', 'none');
     window.LibrariesDevFX?.VoiceGlow?.cancel();
-    navTabImage?.classList.add('active');
-    navTabChat?.classList.remove('active');
-    const modeBtnStudio = document.getElementById('mode-btn-studio');
-    const modeBtnChat = document.getElementById('mode-btn-chat');
-    modeBtnStudio?.classList.add('active');
-    modeBtnChat?.classList.remove('active');
-    
-    if (imageStudioView) imageStudioView.style.display = 'flex';
-    window.chooseStudioProvider?.();
-    if (chatView) chatView.style.display = 'none';
-    if (typeof window.handleStudioPromptInput === 'function') {
-        window.handleStudioPromptInput();
+    for (const button of [navTabChat, navTabImage, document.getElementById('mode-btn-chat'), document.getElementById('mode-btn-studio')]) {
+        const active = studio === (button.id === 'nav-tab-image' || button.id === 'mode-btn-studio');
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
     }
+    imageStudioView.style.display = studio ? 'flex' : 'none';
+    chatView.style.display = studio ? 'none' : 'flex';
+}
+
+function switchToStudio() {
+    setActiveWorkspace(true);
+    window.chooseStudioProvider?.();
+    window.handleStudioPromptInput?.();
 }
 
 function switchToChat() {
-    settingsViewEl?.style.setProperty('display', 'none');
-    window.LibrariesDevFX?.VoiceGlow?.cancel();
-    navTabChat?.classList.add('active');
-    navTabImage?.classList.remove('active');
-    const modeBtnStudio = document.getElementById('mode-btn-studio');
-    const modeBtnChat = document.getElementById('mode-btn-chat');
-    modeBtnChat?.classList.add('active');
-    modeBtnStudio?.classList.remove('active');
-
-    if (chatView) chatView.style.display = 'flex';
-    if (imageStudioView) imageStudioView.style.display = 'none';
+    setActiveWorkspace(false);
 }
 
 navTabChat?.addEventListener('click', switchToChat);

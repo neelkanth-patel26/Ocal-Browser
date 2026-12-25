@@ -8,6 +8,21 @@
  * search engines (DuckDuckGo, Google, Bing, Brave, Yahoo, Ecosia, Startpage, etc.)
  */
 
+// Keep the CSS and DOM cleaner off account pages. Google's sign-in form
+// contains a Chrome guest-mode help link inside the main form container.
+function isPromoSearchPage(url) {
+    try {
+        const { protocol, hostname, pathname } = new URL(url);
+        if (protocol !== 'https:' && protocol !== 'http:') return false;
+        if (/^(?:www\.)?google\.(?:com|[a-z]{2,3}|(?:com|co)\.[a-z]{2})$/i.test(hostname)) {
+            return /^\/(?:search|webhp|imghp)?\/?$/.test(pathname);
+        }
+        return /^(?:(?:www|html|lite)\.)?duckduckgo\.com$|^(?:www\.)?(?:bing\.com|ecosia\.org|startpage\.com|qwant\.com|yandex\.(?:com|ru|[a-z]{2}))$|^search\.brave\.com$|^(?:[a-z]{2}\.)?search\.yahoo\.(?:com|co\.jp)$/i.test(hostname);
+    } catch {
+        return false;
+    }
+}
+
 const BROWSER_PROMO_CSS = `
 /* ── DuckDuckGo Browser Download Promos & Footer Cards ── */
 .footer *:has(a[href*="funnel_browser_searchresults__footercard"]):not(:has(a[href*="help"])):not(:has(a[href*="feedback"])),
@@ -68,9 +83,7 @@ div:has(> * > * > a[href^="/mac?origin="]),
 div[aria-label*="Chrome" i],
 div[aria-label*="Google Chrome" i],
 div[role="dialog"]:has(a[href*="google.com/chrome"]),
-div[role="dialog"]:has(a[href*="/chrome/"]),
 div[role="region"]:has(a[href*="google.com/chrome"]),
-div[role="region"]:has(a[href*="/chrome/"]),
 #gb#gbu:has(a[href*="chrome"]),
 div:has(> a[href*="google.com/chrome"]),
 div:has(> div > a[href*="google.com/chrome"]),
@@ -136,13 +149,11 @@ const BROWSER_PROMO_CLEANER_SCRIPT = `
 (function () {
     'use strict';
     try {
-        const host = window.location.hostname || '';
-        const isSearchEngine = /duckduckgo\.com|google\.[a-z.]+|bing\.com|brave\.com|yahoo\.[a-z.]+|ecosia\.org|startpage\.com|yandex\.[a-z.]+|qwant\.com/i.test(host);
-        if (!isSearchEngine) return;
+        if (!(${isPromoSearchPage.toString()})(window.location.href)) return;
 
         const PROMO_TEXT_REGEX = /(?:Get Our|Download|Try Our|Install|Switch to|Upgrade to)\\s+(?:Windows|Mac|Desktop|Free|Our|Private)?\\s*(?:Browser|Chrome|Edge|Brave|DuckDuckGo)?\\b|Protect your data as you search,\\s*browse,\\s*and use AI|Protect your data as you search and browse|Google recommends using Chrome|Browse with Microsoft Edge|A fast,\\s*secure browser with built-in Google features|Make (?:Google Chrome|Chrome|Edge|Brave|DuckDuckGo) your default browser|Explore the web with (?:Google Chrome|Microsoft Edge|Brave)|Switch to (?:Chrome|Edge|Brave|DuckDuckGo)|Fast\\.\\s*Secure\\.\\s*Free\\.\\s*DuckDuckGo Browser/i;
 
-        const PROMO_URL_REGEX = /(?:duckduckgo\\.com\\/(?:windows|mac)|origin=funnel_browser_|footercard|google\\.com\\/chrome|\\/chrome\\/|microsoft\\.com\\/(?:[a-z]{2}-[a-z]{2}\\/)?edge|microsoft-edge:|go\\.microsoft\\.com\\/fwlink\\/\\?linkid=.*edge|brave\\.com\\/download|browser\\.yandex)/i;
+        const PROMO_URL_REGEX = /(?:duckduckgo\\.com\\/(?:windows|mac)|origin=funnel_browser_|footercard|(?:^|\\/\\/)(?:www\\.)?google\\.com\\/chrome|microsoft\\.com\\/(?:[a-z]{2}-[a-z]{2}\\/)?edge|microsoft-edge:|go\\.microsoft\\.com\\/fwlink\\/\\?linkid=.*edge|brave\\.com\\/download|browser\\.yandex)/i;
 
         function scanAndPurge(root) {
             if (!root || !root.querySelectorAll) return;
@@ -244,8 +255,7 @@ function injectBrowserPromoShield(webContents) {
     if (!webContents || webContents.isDestroyed()) return;
     try {
         const url = webContents.getURL() || '';
-        const isInternal = url.startsWith('ocal://') || url.startsWith('file://') || url.includes('home.html');
-        if (isInternal) return;
+        if (!isPromoSearchPage(url)) return;
 
         webContents.insertCSS(BROWSER_PROMO_CSS).catch(() => {});
         webContents.executeJavaScript(BROWSER_PROMO_CLEANER_SCRIPT).catch(() => {});
@@ -253,6 +263,7 @@ function injectBrowserPromoShield(webContents) {
 }
 
 module.exports = {
+    isPromoSearchPage,
     BROWSER_PROMO_CSS,
     BROWSER_PROMO_CLEANER_SCRIPT,
     injectBrowserPromoShield

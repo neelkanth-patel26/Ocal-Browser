@@ -18,7 +18,7 @@
             }
             var a = localStorage.getItem('ocal-settings-accent');
             if (window.OcalColorHarmonizer) {
-                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t);
+                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t, document, false, false, localStorage.getItem('ocal-settings-gradient-style'));
             }
         })();
     </script>
@@ -30,17 +30,17 @@
 </head>
 <body id="focus-page">
 
-    <!-- ══ STICKY TOP NAVIGATION ══ -->
     <header class="focus-header">
-        <a href="ocal://home" class="header-brand">
-            <div class="brand-badge">
-                <i class="fas fa-brain"></i>
-            </div>
-            <div class="brand-info">
-                <h1>Focus Flow </h1>
-                <p>A little space for a clearer mind</p>
-            </div>
-        </a>
+        <div class="brand-info">
+            <h1>Focus <strong>Flow</strong></h1>
+            <p><i class="fas fa-stopwatch"></i> <span id="workspace-description">Choose a timer and set your intention.</span></p>
+        </div>
+        <div class="header-actions">
+            <button id="timer-summary" title="Return to timer"><span id="mini-time">25:00</span><span id="mini-phase">Focus</span></button>
+            <span class="sessions"><b id="timer-streak-sub">0</b> Sessions</span>
+            <button class="icon-btn" id="theme-toggle-btn" title="Toggle light or dark theme"></button>
+            <a href="ocal://home"><i class="fas fa-house"></i> Home</a>
+        </div>
 
         <!-- Section Navigation Tabs -->
         <nav class="nav-section-pills">
@@ -51,7 +51,7 @@
                 <i class="fas fa-wind"></i> <span>Breathe</span>
             </button>
             <button class="section-pill-btn" data-tab="tab-gym">
-                <i class="fas fa-eye"></i> <span>Eye &amp; mind</span>
+                <i class="fas fa-eye"></i> <span>Eye &amp; Mind</span>
             </button>
             <button class="section-pill-btn" data-tab="tab-audio">
                 <i class="fas fa-wave-square"></i> <span>Soundscapes</span>
@@ -59,42 +59,31 @@
             <button class="section-pill-btn" data-tab="tab-exercises"><i class="fas fa-seedling"></i> <span>Exercises</span></button>
         </nav>
 
-        <!-- Right Header Actions -->
-        <div class="header-actions">
-            <button class="icon-btn" id="theme-toggle-btn" title="Toggle Light/Dark Theme">
-                <i class="fas fa-moon"></i>
-            </button>
-            <a href="ocal://home" class="home-return-btn" title="Return to Browser Homepage">
-                <i class="fas fa-house"></i> <span>Home</span>
-            </a>
-        </div>
     </header>
 
     <!-- ══ MAIN WORKSPACE ══ -->
     <div id="focus-scroll" tabindex="0" role="region" aria-label="Focus workspace">
     <main class="focus-container">
-        <div class="workspace-intro"><div><p class="eyebrow">YOUR DAILY RESET</p><h2 id="workspace-title">Make room for deep work.</h2><p id="workspace-description">One intention. A little quiet. Your next focused moment starts here.</p></div><span class="quiet-badge"><span></span> Go at your own pace</span></div>
-
         <!-- ── TAB 1: DEEP WORK & TIMERS ── -->
         <section class="tab-view active" id="tab-timers">
             <div class="bento-grid">
-                
+
                 <!-- Main Timer Hero Card (8 Cols) -->
                 <div class="bento-card col-8 timer-hero-card">
-                    <div class="section-card-heading"><span class="eyebrow">01 / FOCUS SESSION</span><h3>A little time, just for this.</h3><p>Choose a duration and give one task your attention.</p></div>
+                    <h2><i class="fas fa-stopwatch"></i> Focus Timer</h2>
                     <!-- Presets Selector -->
                     <div class="timer-preset-bar">
-                        <button class="preset-pill active" data-mode="pomodoro">Pomodoro (25m)</button>
-                        <button class="preset-pill" data-mode="deep">Deep Flow (50m)</button>
-                        <button class="preset-pill" data-mode="ultradian">Ultradian (90m)</button>
-                        <button class="preset-pill" data-mode="burst">Sprint (15m)</button>
+                        <button class="preset-pill active" data-mode="pomodoro">Pomodoro · 25m</button>
+                        <button class="preset-pill" data-mode="deep">Deep Flow · 50m</button>
+                        <button class="preset-pill" data-mode="ultradian">Ultradian · 90m</button>
+                        <button class="preset-pill" data-mode="burst">Sprint · 15m</button>
                         <button class="preset-pill" data-mode="custom">Custom</button>
                     </div>
 
                     <!-- Custom Slider (Hidden by default) -->
-                    <div id="custom-slider-wrap" style="display: none; align-items: center; gap: 12px; margin-bottom: 20px; width: 100%; max-width: 320px;">
-                        <input type="range" min="5" max="120" step="5" value="30" id="custom-slider" style="flex: 1; accent-color: var(--accent);">
-                        <span id="custom-slider-val" style="font-family: var(--font-mono); font-size: 13px; font-weight: 700;">30m</span>
+                    <div id="custom-slider-wrap" style="display:none">
+                        <input type="range" min="5" max="120" step="5" value="30" id="custom-slider">
+                        <span id="custom-slider-val">30m</span>
                     </div>
 
                     <!-- SVG Circular Progress & Large Countdown -->
@@ -104,9 +93,8 @@
                             <circle class="countdown-circle-progress" id="timer-progress" cx="150" cy="150" r="135"></circle>
                         </svg>
                         <div class="countdown-content">
-                            <div class="countdown-digits" id="timer-digits">25:00</div>
+                            <div class="countdown-digits" id="timer-digits" role="timer">25:00</div>
                             <div class="countdown-phase-badge" id="timer-phase-badge">Focus Session</div>
-                            <div class="countdown-streak-sub" id="timer-streak-sub">0 sessions completed today</div>
                         </div>
                     </div>
 
@@ -126,33 +114,30 @@
 
                 <!-- Right Side Productivity Widgets (4 Cols) -->
                 <div class="col-4 work-notes">
-                    
+
                     <!-- Intention Anchor Card -->
                     <div class="bento-card intention-anchor-card">
                         <div class="card-title-row">
-                            <h3><i class="fas fa-crosshairs" style="color: var(--accent);"></i> Your intention</h3>
+                            <h3><i class="fas fa-crosshairs"></i> Session Intention</h3>
                         </div>
-                        <p style="font-size: 12.5px; color: var(--text-dim); margin-bottom: 4px;">
-                            What would you like to work on?
-                        </p>
                         <div class="intention-input-wrap">
-                            <input type="text" class="intention-input" id="intention-input" placeholder="One thing at a time…">
+                            <input type="text" class="intention-input" id="intention-input" placeholder="What will you focus on?">
                             <button class="intention-lock-btn" id="intention-lock-btn" title="Lock / Unlock Intention">
                                 <i class="fas fa-lock-open"></i>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Save it for later Card -->
+                    <!-- Save for Later Card -->
                     <div class="bento-card parking-lot-card">
                         <div class="card-title-row">
-                            <h3><i class="fas fa-square-parking" style="color: var(--purple);"></i> Save it for later</h3>
+                            <h3><i class="fas fa-bookmark"></i> Save for Later</h3>
                         </div>
-                        <p style="font-size: 12.5px; color: var(--text-dim);">
-                            Keep passing thoughts here. Come back to them after your session.
+                        <p>
+                            Capture distractions to revisit after your session.
                         </p>
                         <div class="parking-input-row">
-                            <input type="text" class="parking-input" id="parking-input" placeholder="Park a thought &amp; press Enter...">
+                            <input type="text" class="parking-input" id="parking-input" placeholder="Add a thought and press Enter…">
                             <button class="parking-add-btn" id="parking-add-btn"><i class="fas fa-plus"></i></button>
                         </div>
                         <ul class="parking-list" id="parking-list">
@@ -163,13 +148,20 @@
                 </div>
 
             </div>
+            <div class="quick-sounds">
+                <h2>Quick Sounds</h2>
+                <p>Play a background sound or layer several together.</p>
+                <div id="sound-shortcuts">
+                    <button id="open-mixer"><i class="fas fa-sliders"></i> Mixer</button>
+                </div>
+            </div>
         </section>
 
         <!-- ── TAB 2: BREATHING & NERVOUS SYSTEM CALMING ── -->
         <section class="tab-view" id="tab-breathing">
             <div class="breath-layout">
                 <aside class="bento-card breath-options">
-                    <div class="section-card-heading"><span class="eyebrow">01 / CHOOSE A RHYTHM</span><h3>Find your pace.</h3><p>Select a pattern to follow.</p></div>
+                    <h2><i class="fas fa-wind"></i> Breathing Patterns</h2>
                     <div class="exercise-selector-bar">
                         <button class="exercise-pill-btn active" data-breath="box"><i class="fas fa-square"></i><span><strong>Box breathing</strong><small>4 in · 4 hold · 4 out · 4 hold</small></span></button>
                         <button class="exercise-pill-btn" data-breath="relax"><i class="fas fa-moon"></i><span><strong>Long exhale</strong><small>4 in · 7 hold · 8 out</small></span></button>
@@ -179,7 +171,7 @@
                     <p class="gentle-note">Keep it comfortable. You can stop or return to your natural breathing at any time.</p>
                 </aside>
                 <div class="bento-card exercise-hero-container">
-                    <span class="eyebrow">02 / FOLLOW ALONG</span>
+
                     <div class="breathing-orb-stage"><div class="breathing-outer-ring"></div><div class="breathing-core-sphere" id="breath-sphere"><i class="fas fa-wind"></i></div></div>
                     <div class="breathing-instruction-text" id="breath-instruction" aria-live="polite">Ready when you are.</div>
                     <div class="breathing-timer-count" id="breath-counter">4s</div>
@@ -192,11 +184,11 @@
         <!-- ── TAB 3: ATTENTION & EYE GYM ── -->
         <section class="tab-view" id="tab-gym">
             <div class="bento-grid">
-                
+
                 <!-- 20-20-20 Vision Restorer (6 Cols) -->
                 <div class="bento-card col-6">
                     <div class="gym-card-header">
-                        <h3><i class="fas fa-glasses" style="color: var(--blue);"></i> Distance break</h3>
+                        <h3><i class="fas fa-glasses"></i> Distance break</h3>
                         <p>20 seconds · Take your attention beyond the screen.</p>
                     </div>
 
@@ -205,7 +197,7 @@
                             <i class="fas fa-mountain-sun"></i>
                         </div>
                         <div class="eye-counter" id="eye-counter">20s</div>
-                        <p style="font-size: 13.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 18px;" id="eye-instruction">
+                        <p id="eye-instruction">
                             Look away from your screen at an object 20 feet (6m) away.
                         </p>
                         <button class="main-play-btn" id="eye-start-btn">
@@ -217,7 +209,7 @@
                 <!-- Single-Point Gazing / Trataka (6 Cols) -->
                 <div class="bento-card col-6">
                     <div class="gym-card-header">
-                        <h3><i class="fas fa-bullseye" style="color: #00F0FF;"></i> Single-point focus</h3>
+                        <h3><i class="fas fa-bullseye"></i> Single-point focus</h3>
                         <p>Self-paced · Rest your attention on a single point.</p>
                     </div>
 
@@ -229,7 +221,7 @@
                         </div>
                     </div>
 
-                    <div style="margin-top: 20px; display: flex; justify-content: center;">
+                    <div>
                         <button class="main-play-btn" id="gaze-toggle-btn">
                             <i class="fas fa-eye"></i> Begin Gazing
                         </button>
@@ -239,48 +231,48 @@
                 <!-- 5-4-3-2-1 Sensory Grounding (12 Cols) -->
                 <div class="bento-card col-12">
                     <div class="gym-card-header">
-                        <h3><i class="fas fa-hand-holding-heart" style="color: var(--rose);"></i> Come back to your senses</h3>
+                        <h3><i class="fas fa-hand-holding-heart"></i> Come back to your senses</h3>
                         <p>Notice your surroundings. Mark each sense when you are ready.</p>
                     </div>
 
                     <div class="grounding-toolbar"><span id="grounding-progress" aria-live="polite">0 of 5 senses noticed</span><button class="filter-btn" id="grounding-reset">Start again</button></div><div class="grounding-step-list">
                         <div class="grounding-step-card">
-                            <div class="step-badge" style="background: var(--blue);">5</div>
+                            <div class="step-badge">5</div>
                             <div>
-                                <strong style="font-size: 13.5px;">5 things you can see</strong>
-                                <p style="font-size: 12px; color: var(--text-dim);">A pen, shadow on the wall, keyboard edge, light reflection, cup</p>
+                                <strong>5 things you can see</strong>
+                                <p>A pen, shadow on the wall, keyboard edge, light reflection, cup</p>
                             </div>
                         </div>
 
                         <div class="grounding-step-card">
-                            <div class="step-badge" style="background: var(--accent);">4</div>
+                            <div class="step-badge">4</div>
                             <div>
-                                <strong style="font-size: 13.5px;">4 things you can feel</strong>
-                                <p style="font-size: 12px; color: var(--text-dim);">Feet flat on the floor, texture of your chair, breeze, watch on wrist</p>
+                                <strong>4 things you can feel</strong>
+                                <p>Feet flat on the floor, texture of your chair, breeze, watch on wrist</p>
                             </div>
                         </div>
 
                         <div class="grounding-step-card">
-                            <div class="step-badge" style="background: var(--amber);">3</div>
+                            <div class="step-badge">3</div>
                             <div>
-                                <strong style="font-size: 13.5px;">3 things you can hear</strong>
-                                <p style="font-size: 12px; color: var(--text-dim);">Computer fan hum, distant cars, your own steady breath</p>
+                                <strong>3 things you can hear</strong>
+                                <p>Computer fan hum, distant cars, your own steady breath</p>
                             </div>
                         </div>
 
                         <div class="grounding-step-card">
-                            <div class="step-badge" style="background: var(--purple);">2</div>
+                            <div class="step-badge">2</div>
                             <div>
-                                <strong style="font-size: 13.5px;">2 things you can smell</strong>
-                                <p style="font-size: 12px; color: var(--text-dim);">Fresh coffee, book paper, or clean room air</p>
+                                <strong>2 things you can smell</strong>
+                                <p>Fresh coffee, book paper, or clean room air</p>
                             </div>
                         </div>
 
                         <div class="grounding-step-card">
-                            <div class="step-badge" style="background: var(--rose);">1</div>
+                            <div class="step-badge">1</div>
                             <div>
-                                <strong style="font-size: 13.5px;">1 thing you can taste</strong>
-                                <p style="font-size: 12px; color: var(--text-dim);">Sip of cool water, lingering tea, or take one deep mindful breath</p>
+                                <strong>1 thing you can taste</strong>
+                                <p>Sip of cool water, lingering tea, or take one deep mindful breath</p>
                             </div>
                         </div>
                     </div>
@@ -292,22 +284,22 @@
         <!-- ── TAB 4: AMBIENT SOUNDSCAPES & BRAINWAVES ── -->
         <section class="tab-view" id="tab-audio">
             <div class="bento-card">
-                <div class="card-title-row" style="margin-bottom: 24px;">
+                <div class="card-title-row">
                     <div>
-                        <h3 style="font-size: 16px; font-weight: 700;">Your background, your balance.</h3>
-                        <p style="font-size: 12.5px; color: var(--text-dim); margin-top: 2px;">
+                        <h3>Sound Mixer</h3>
+                        <p>
                             Start a sound, adjust its volume, or layer a few together. Your mix stays on this device.
                         </p>
                     </div>
                 </div>
 
                 <div class="mixer-toolbar"><span id="mixer-status" aria-live="polite">A quiet space. No sounds playing.</span><button class="filter-btn" id="sounds-stop">Stop all sounds</button></div><div class="sound-track-grid">
-                    
+
                     <!-- Track 1: Alpha tones -->
                     <div class="sound-track-card" data-track="alpha">
                         <div class="track-top-row">
                             <div class="track-info-flex">
-                                <div class="track-icon-box" style="color: var(--accent);"><i class="fas fa-brain"></i></div>
+                                <div class="track-icon-box"><i class="fas fa-brain"></i></div>
                                 <div>
                                     <div class="track-title">Alpha tones</div>
                                     <div class="track-sub">A steady pair of tones · headphones</div>
@@ -322,7 +314,7 @@
                     <div class="sound-track-card" data-track="theta">
                         <div class="track-top-row">
                             <div class="track-info-flex">
-                                <div class="track-icon-box" style="color: var(--purple);"><i class="fas fa-lightbulb"></i></div>
+                                <div class="track-icon-box"><i class="fas fa-lightbulb"></i></div>
                                 <div>
                                     <div class="track-title">Theta tones</div>
                                     <div class="track-sub">A lower pair of tones · headphones</div>
@@ -337,7 +329,7 @@
                     <div class="sound-track-card" data-track="brown">
                         <div class="track-top-row">
                             <div class="track-info-flex">
-                                <div class="track-icon-box" style="color: var(--amber);"><i class="fas fa-shield-halved"></i></div>
+                                <div class="track-icon-box"><i class="fas fa-shield-halved"></i></div>
                                 <div>
                                     <div class="track-title">Brown noise</div>
                                     <div class="track-sub">A warm, low background texture</div>
@@ -352,7 +344,7 @@
                     <div class="sound-track-card" data-track="rain">
                         <div class="track-top-row">
                             <div class="track-info-flex">
-                                <div class="track-icon-box" style="color: var(--blue);"><i class="fas fa-cloud-showers-heavy"></i></div>
+                                <div class="track-icon-box"><i class="fas fa-cloud-showers-heavy"></i></div>
                                 <div>
                                     <div class="track-title">Rainfall</div>
                                     <div class="track-sub">A soft, rain-like wash</div>
@@ -368,11 +360,14 @@
         </section>
 
         <section class="tab-view" id="tab-exercises">
-            <div class="library-toolbar"><p>Small practices, fresh attention.</p><div class="exercise-filters" role="group" aria-label="Filter exercises"><button class="filter-btn active" data-filter="all" aria-pressed="true">All exercises</button><button class="filter-btn" data-filter="mind" aria-pressed="false">Mind</button><button class="filter-btn" data-filter="body" aria-pressed="false">Body</button></div></div>
+            <div class="library-toolbar"><p>Guided Exercises</p><div class="exercise-filters" role="group" aria-label="Filter exercises"><button class="filter-btn active" data-filter="all" aria-pressed="true">All exercises</button><button class="filter-btn" data-filter="mind" aria-pressed="false">Mind</button><button class="filter-btn" data-filter="body" aria-pressed="false">Body</button></div></div>
             <div class="practice-grid" id="practice-grid"></div>
         </section>
-        <div class="quick-reset"><div><i class="fas fa-leaf"></i><span><strong>A small break goes a long way.</strong> Try a guided exercise between focus sessions.</span></div><button id="browse-exercises">Explore exercises <span aria-hidden="true">↗</span></button></div>
-        <footer class="focus-footer"><span>OCAL / FOCUS FLOW</span><span>Less noise. More presence.</span></footer>
+        <footer class="focus-footer">
+            <a href="ocal://home"><i class="fas fa-house"></i> Home</a>
+            <strong>OCAL</strong>
+            <button id="browse-exercises"><i class="fas fa-seedling"></i> Exercises</button>
+        </footer>
     </main>
     </div>
     <dialog id="practice-dialog" aria-labelledby="practice-title">

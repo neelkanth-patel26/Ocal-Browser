@@ -1433,6 +1433,17 @@ body[data-theme="dark"] .new-folder-input:focus {
     background: var(--hover);
     color: var(--text);
 }
+
+/* Dark Mode: Zero Shadows */
+html[data-theme="dark"] *,
+html[data-theme="dark"] *::before,
+html[data-theme="dark"] *::after,
+body[data-theme="dark"] *,
+body[data-theme="dark"] *::before,
+body[data-theme="dark"] *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
 </style>
 </head>
 <body>

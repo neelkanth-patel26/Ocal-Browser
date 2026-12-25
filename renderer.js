@@ -2387,7 +2387,7 @@ window.electronAPI.on('toggle-sidebar', (e, open) => {
     }
 });
 
-window.electronAPI.on('sync-bookmark-visibility', (isBmVisible) => {
+window.electronAPI.on('sync-bookmark-visibility', (_event, isBmVisible) => {
     document.body.classList.toggle('hide-bookmarks', !isBmVisible);
 });
 window.electronAPI.onSettingsChanged((s) => {

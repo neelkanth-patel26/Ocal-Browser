@@ -89,7 +89,10 @@
     }
 
     function updateTimerDisplay() {
-        if (timerDigits) timerDigits.textContent = formatTime(remainingSeconds);
+        const time = formatTime(remainingSeconds);
+        timerDigits.textContent = time;
+        timerDigits.classList.toggle('long-time', time.length > 5);
+        document.getElementById('mini-time').textContent = time;
         if (timerProgress) {
             const fraction = (totalSessionSeconds - remainingSeconds) / totalSessionSeconds;
             const offset = circumference * fraction;
@@ -99,21 +102,20 @@
 
     function updateStreakDisplay() {
         if (timerStreakSub) {
-            timerStreakSub.textContent = `${completedPomodoros} session${completedPomodoros === 1 ? '' : 's'} completed today`;
+            timerStreakSub.textContent = completedPomodoros;
         }
     }
 
     function setPhase(phase) {
         currentPhase = phase;
+        document.getElementById('mini-phase').textContent = phase === 'focus' ? 'Focus' : 'Break';
+        document.querySelector('.timer-hero-card').classList.toggle('on-break', phase !== 'focus');
         if (phase === 'focus') {
             if (timerPhaseBadge) timerPhaseBadge.textContent = 'Focus Session';
-            if (timerProgress) timerProgress.style.stroke = 'var(--accent)';
         } else if (phase === 'shortBreak') {
             if (timerPhaseBadge) timerPhaseBadge.textContent = 'Rest & Hydrate (5m)';
-            if (timerProgress) timerProgress.style.stroke = 'var(--blue)';
         } else if (phase === 'longBreak') {
             if (timerPhaseBadge) timerPhaseBadge.textContent = 'Deep Rest (15m)';
-            if (timerProgress) timerProgress.style.stroke = 'var(--purple)';
         }
     }
 
@@ -197,6 +199,7 @@
         // Update active preset buttons
         document.querySelectorAll('.preset-pill').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.mode === mode);
+            btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
         });
 
         const customWrap = document.getElementById('custom-slider-wrap');
@@ -239,7 +242,7 @@
     }
 
     updateStreakDisplay();
-    updateTimerDisplay();
+    setMode(currentMode);
 
     // ── 3. Intention Anchor ──────────────────────────────────────────
     const intentionInput = document.getElementById('intention-input');
@@ -287,7 +290,7 @@
         const items = loadParkingItems();
         parkingList.innerHTML = '';
         if (items.length === 0) {
-            parkingList.innerHTML = '<li style="font-size: 12.5px; color: var(--text-dim); text-align: center; padding: 12px 0;">No parked thoughts. Mind is clear!</li>';
+            parkingList.innerHTML = '<li style="font-size: 12.5px; color: var(--muted); text-align: center; padding: 12px 0;">No saved thoughts yet.</li>';
             return;
         }
         items.forEach((item, idx) => {
@@ -295,10 +298,10 @@
             li.className = `parking-item ${item.done ? 'checked' : ''}`;
             li.innerHTML = `
                 <div class="parking-item-left">
-                    <input type="checkbox" ${item.done ? 'checked' : ''} data-idx="${idx}">
+                    <input type="checkbox" aria-label="Mark thought complete" ${item.done ? 'checked' : ''} data-idx="${idx}">
                     <span>${escapeHTML(item.text)}</span>
                 </div>
-                <button class="parking-del-btn" data-idx="${idx}"><i class="fas fa-trash"></i></button>
+                <button class="parking-del-btn" aria-label="Delete thought" data-idx="${idx}"><i class="fas fa-trash"></i></button>
             `;
             parkingList.appendChild(li);
         });
@@ -367,7 +370,7 @@
                 { state: 'inhale', text: 'Inhale deeply...', duration: 4, freq: 396 },
                 { state: 'hold', text: 'Hold breath...', duration: 4, freq: 432 },
                 { state: 'exhale', text: 'Slowly exhale...', duration: 4, freq: 528 },
-                { state: 'hold', text: 'Hold empty...', duration: 4, freq: 432 }
+                { state: 'empty', text: 'Hold empty...', duration: 4, freq: 432 }
             ]
         },
         relax: {
@@ -383,7 +386,7 @@
             name: 'Physiological Sigh',
             tip: 'Follow two gentle inhales with one longer exhale.',
             phases: [
-                { state: 'inhale', text: 'Deep inhale...', duration: 2, freq: 396 },
+                { state: 'partial', text: 'Deep inhale...', duration: 2, freq: 396 },
                 { state: 'inhale', text: 'Second quick sniff!', duration: 1, freq: 440 },
                 { state: 'exhale', text: 'Long, releasing exhale...', duration: 6, freq: 528 }
             ]
@@ -425,8 +428,6 @@
 
         if (breathInstruction) breathInstruction.textContent = cur.text;
         if (breathSphere) {
-            breathSphere.className = 'breathing-core-sphere';
-            void breathSphere.offsetWidth;
             breathSphere.className = `breathing-core-sphere ${cur.state}`;
             breathSphere.style.transitionDuration = `${cur.duration}s`;
         }
@@ -719,7 +720,7 @@
             localStorage.setItem('ocal-settings-theme', next);
             if (window.OcalColorHarmonizer) {
                 const a = localStorage.getItem('ocal-settings-accent');
-                window.OcalColorHarmonizer.applyHarmonizedTheme(a, next);
+                window.OcalColorHarmonizer.applyHarmonizedTheme(a, next, document, false, false, localStorage.getItem('ocal-settings-gradient-style'));
             }
             themeBtn.innerHTML = (next === 'dark') ? '<i class="fas fa-moon"></i>' : '<i class="fas fa-sun"></i>';
         });
@@ -818,23 +819,28 @@
         document.querySelectorAll('[data-filter]').forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
         renderLibrary(button.dataset.filter);
     }));
-    const headings = {
-        'tab-timers': ['Make room for deep work.', 'One intention. A little quiet. Your next focused moment starts here.'],
-        'tab-breathing': ['Find your breathing room.', 'Follow a rhythm that feels comfortable. Let everything else wait.'],
-        'tab-gym': ['Give your attention a reset.', 'Look away, notice your surroundings, and come back refreshed.'],
-        'tab-audio': ['Set the tone for your focus.', 'Find your background sound. Layer tracks and adjust each volume.'],
-        'tab-exercises': ['A little practice. A fresh start.', 'Explore seven simple ways to pause, move, and bring your attention back.']
+    const descriptions = {
+        'tab-timers': 'Choose a timer and set your intention.',
+        'tab-breathing': 'Choose a rhythm and follow the circle.',
+        'tab-gym': 'Rest your eyes or try a grounding exercise.',
+        'tab-audio': 'Mix background sounds for your session.',
+        'tab-exercises': 'Take a short break with a guided exercise.'
     };
+    function openTab(id) {
+        document.querySelector('[data-tab="' + id + '"]').click();
+    }
+    document.getElementById('timer-summary').onclick = () => openTab('tab-timers');
+    document.getElementById('open-mixer').onclick = () => openTab('tab-audio');
     document.querySelectorAll('.section-pill-btn').forEach(button => {
         button.setAttribute('aria-pressed', String(button.classList.contains('active')));
         button.addEventListener('click', () => {
-            const [title, description] = headings[button.dataset.tab];
-            document.getElementById('workspace-title').textContent = title;
-            document.getElementById('workspace-description').textContent = description;
+            document.getElementById('workspace-description').textContent = descriptions[button.dataset.tab];
+            document.getElementById('focus-scroll').scrollTop = 0;
+            window.scrollTo(0, 0);
             document.querySelectorAll('.section-pill-btn').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
         });
     });
-    document.getElementById('browse-exercises').addEventListener('click', () => { document.querySelector('[data-tab="tab-exercises"]').click(); document.getElementById('focus-scroll').scrollTo({top: 0, behavior: 'smooth'}); });
+    document.getElementById('browse-exercises').onclick = () => openTab('tab-exercises');
     document.querySelectorAll('.grounding-step-card').forEach(card => {
         card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-pressed', 'false');
         card.addEventListener('click', () => card.setAttribute('aria-pressed', String(card.classList.contains('completed'))));
@@ -859,11 +865,21 @@
         updateSenses();
     });
     const tracks = [...document.querySelectorAll('.sound-track-card')];
+    // Both views use the same playback and volume state.
+    const shortcuts = new Map();
+    tracks.forEach(card => {
+        const shortcut = document.createElement('button');
+        shortcut.append(card.querySelector('.track-icon-box i').cloneNode(), card.querySelector('.track-title').textContent);
+        shortcut.onclick = () => card.querySelector('.track-play-toggle').click();
+        document.getElementById('open-mixer').before(shortcut);
+        shortcuts.set(card, shortcut);
+    });
     function updateMixer() {
         let count = 0;
         tracks.forEach(card => {
             const playing = card.classList.contains('playing');
             if (playing) count++;
+            shortcuts.get(card).setAttribute('aria-pressed', String(playing));
             const button = card.querySelector('.track-play-toggle');
             button.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} ${card.querySelector('.track-title').textContent}`);
             button.setAttribute('aria-pressed', String(playing));

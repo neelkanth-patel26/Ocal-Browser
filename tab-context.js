@@ -1,3 +1,4 @@
+
 // Context Menu Logic
 
 let currentTabId = null;
@@ -6,8 +7,8 @@ function addMenuOption(parent, label, icon, onClick, color) {
     const opt = document.createElement('div');
     opt.className = 'menu-option';
     const isFontAwesome = icon && icon.startsWith('fa-');
-    const iconHtml = isFontAwesome 
-        ? `<i class="fas ${icon}" style="${color ? 'color:'+color : ''}"></i>` 
+    const iconHtml = isFontAwesome
+        ? `<i class="fas ${icon}" style="${color ? 'color:' + color : ''}"></i>`
         : `<span style="font-style:normal; margin-right:8px; font-size:14px; width:16px; text-align:center; display:inline-block;">${icon || ''}</span>`;
     opt.innerHTML = `${iconHtml} <span>${label}</span>`;
     opt.onclick = () => {
@@ -63,16 +64,16 @@ window.electronAPI.on('render-tab-context', (event, { tabId, groupId, tabGroups,
     addMenuSeparator(container);
 
     const emojiSub = addMenuSub(container, 'Tab Emoji', 'fa-face-smile');
-    
+
     // Create compact grid element
     const grid = document.createElement('div');
     grid.className = 'emoji-grid';
-    
+
     const emojis = ['💻', '🏠', '🎮', '🎵', '📚', '✈️', '🍔', '💡', '🔥', '❤️'];
     emojis.forEach(emoji => {
         const item = document.createElement('div');
         item.className = 'emoji-grid-item';
-        
+
         let code = '';
         if (emoji === '💻') code = '1f4bb';
         else if (emoji === '🏠') code = '1f3e0';
@@ -84,7 +85,7 @@ window.electronAPI.on('render-tab-context', (event, { tabId, groupId, tabGroups,
         else if (emoji === '💡') code = '1f4a1';
         else if (emoji === '🔥') code = '1f525';
         else if (emoji === '❤️') code = '2764';
-        
+
         if (code) {
             item.innerHTML = `<img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/${code}.svg" onerror="this.replaceWith('${emoji}')" style="width:16px; height:16px; display:block;">`;
         } else {
@@ -97,7 +98,7 @@ window.electronAPI.on('render-tab-context', (event, { tabId, groupId, tabGroups,
         grid.appendChild(item);
     });
     emojiSub.appendChild(grid);
-    
+
     addMenuSeparator(emojiSub);
     addMenuOption(emojiSub, 'Clear Emoji', 'fa-trash-can', () => {
         window.electronAPI.send('tab-context-action', { action: 'set-tab-emoji', tabId, emoji: null });
@@ -114,9 +115,9 @@ window.electronAPI.on('render-tab-context', (event, { tabId, groupId, tabGroups,
     // Notify main of required dimensions initially
     setTimeout(() => {
         const rect = container.getBoundingClientRect();
-        window.electronAPI.send('resize-tab-context', { 
-            width: rect.width + 20, 
-            height: rect.height + 20 
+        window.electronAPI.send('resize-tab-context', {
+            width: rect.width + 20,
+            height: rect.height + 20
         });
 
         // Add hover listeners for submenu dynamic resizing
@@ -128,16 +129,16 @@ window.electronAPI.on('render-tab-context', (event, { tabId, groupId, tabGroups,
                 const containerRect = container.getBoundingClientRect();
                 const totalWidth = subRect.right;
                 const totalHeight = Math.max(subRect.bottom, containerRect.bottom);
-                window.electronAPI.send('resize-tab-context', { 
-                    width: totalWidth + 20, 
-                    height: totalHeight + 20 
+                window.electronAPI.send('resize-tab-context', {
+                    width: totalWidth + 20,
+                    height: totalHeight + 20
                 });
             });
             opt.addEventListener('mouseleave', () => {
                 const containerRect = container.getBoundingClientRect();
-                window.electronAPI.send('resize-tab-context', { 
-                    width: containerRect.width + 20, 
-                    height: containerRect.height + 20 
+                window.electronAPI.send('resize-tab-context', {
+                    width: containerRect.width + 20,
+                    height: containerRect.height + 20
                 });
             });
         });

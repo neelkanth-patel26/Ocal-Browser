@@ -14,7 +14,8 @@ let currentTool = 'hand'; // 'hand' | 'pen' | 'highlight' | 'text' | 'stamp' | '
 let penWidth = 2.5;
 let selectedColor = '#15AC49';
 let readingMode = 'normal'; // 'normal' | 'invert'
-let currentTheme = 'dark';
+let currentTheme = localStorage.getItem('ocal-settings-theme') || 'dark';
+document.body.dataset.theme = currentTheme;
 let activeStamp = null; // { type: 'badge'|'signature', text, dataUrl, color }
 let annotations = {}; // pageNum -> array of annotation objects
 let undoHistory = []; // stack of { pageNum, annotation } for undo
@@ -93,6 +94,8 @@ function showToast(message, duration = 2400, icon = 'fa-check') {
 // ── Settings & Theme Harmonization ──
 function applyAccent(color) {
     if (!color) return;
+    window.OcalColorHarmonizer?.applyHarmonizedTheme(color, currentTheme, document, false, false,
+        localStorage.getItem('ocal-settings-gradient-style'));
     document.documentElement.style.setProperty('--accent', color);
     document.documentElement.style.setProperty('--accent-glow', hexToRgba(color, 0.3));
     document.documentElement.style.setProperty('--accent-dim', hexToRgba(color, 0.1));
@@ -102,14 +105,16 @@ function applyAccent(color) {
     }
 }
 
+applyAccent(localStorage.getItem('ocal-settings-accent'));
+
 if (window.electronAPI && window.electronAPI.invoke) {
     window.electronAPI.invoke('get-settings').then(s => {
         if (s) {
-            if (s.accentColor) applyAccent(s.accentColor);
             if (s.themeMode) {
                 currentTheme = s.themeMode;
                 document.body.setAttribute('data-theme', currentTheme);
             }
+            if (s.accentColor) applyAccent(s.accentColor);
         }
     }).catch(() => {});
 }
@@ -117,11 +122,11 @@ if (window.electronAPI && window.electronAPI.invoke) {
 if (window.electronAPI && window.electronAPI.on) {
     window.electronAPI.on('settings-changed', (e, s) => {
         if (s) {
-            if (s.accentColor) applyAccent(s.accentColor);
             if (s.themeMode && s.themeMode !== currentTheme) {
                 currentTheme = s.themeMode;
                 document.body.setAttribute('data-theme', currentTheme);
             }
+            if (s.accentColor) applyAccent(s.accentColor);
         }
     });
 }
@@ -250,6 +255,7 @@ initChroma();
 
 // ── Document Loading & Empty State ──
 function showEmptyState() {
+    document.body.classList.add('no-document');
     viewport.style.display = 'none';
     emptyStateView.style.display = 'flex';
     docTitle.textContent = 'Ocal Document Studio';
@@ -261,15 +267,17 @@ function showEmptyState() {
 }
 
 function showDocumentView() {
+    document.body.classList.remove('no-document');
     emptyStateView.style.display = 'none';
     viewport.style.display = 'flex';
 }
 
-async function loadPDF(source, name = 'document.pdf') {
+async function loadPDF(source, name = 'document.pdf', startTool = null) {
     try {
         showToast('Loading document...', 1200, 'fa-spinner fa-spin');
         currentFileName = name;
         docTitle.textContent = name;
+        docTitle.title = name;
         document.title = `${name} - Ocal PDF Studio`;
 
         let loadingTask;
@@ -295,6 +303,8 @@ async function loadPDF(source, name = 'document.pdf') {
             console.warn('Could not cache raw PDF buffer:', e);
         }
         showDocumentView();
+        searchBarFloating.style.display = 'none';
+        setTool('hand');
 
         pageCountSpan.textContent = pdfDoc.numPages;
         pageNumInput.value = '1';
@@ -304,11 +314,20 @@ async function loadPDF(source, name = 'document.pdf') {
         pageTextData = {};
         allExtractedText = '';
 
+        rotation = 0;
+        fitMode = 'auto';
+        await updateFit();
         renderThumbnails();
         renderOutline();
         await renderAllPages();
         updateDocStats(source);
 
+        if (startTool) {
+            if (document.getElementById('annotation-tools').hidden && !['search', 'inspector'].includes(startTool)) {
+                annotationToggle.click();
+            }
+            document.getElementById('tool-' + startTool).click();
+        }
         showToast('Document ready', 1500, 'fa-check');
     } catch (err) {
         console.error('Failed to load PDF:', err);
@@ -537,7 +556,19 @@ async function renderThumbnails() {
         const thumbWrap = document.createElement('div');
         thumbWrap.className = `thumb ${i === pageNum ? 'active' : ''}`;
         thumbWrap.id = `thumb-${i}`;
-        thumbWrap.onclick = () => scrollToPage(i);
+        group.setAttribute('role', 'button');
+        group.setAttribute('aria-label', `Go to page ${i}`);
+        group.tabIndex = 0;
+        group.onclick = () => {
+            scrollToPage(i);
+            if (compactReader.matches) document.getElementById('hide-sidebar').click();
+        };
+        group.onkeydown = event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                group.click();
+            }
+        };
 
         const canvas = document.createElement('canvas');
         canvas.className = 'thumb-canvas';
@@ -545,7 +576,7 @@ async function renderThumbnails() {
 
         const num = document.createElement('div');
         num.className = 'thumb-num';
-        num.textContent = `Page ${i}`;
+        num.textContent = i;
 
         group.appendChild(thumbWrap);
         group.appendChild(num);
@@ -577,6 +608,8 @@ async function renderThumbnails() {
 
 // ── Main Page Rendering with High-Resolution Subpixel Backing Store ──
 async function renderAllPages() {
+    if (!pdfDoc) return;
+    zoomVal.textContent = `${Math.round(scale * 100)}%`;
     const savedPage = pageNum;
     const renderId = ++renderTaskIdCounter;
     const dpr = Math.max(window.devicePixelRatio || 1, 1);
@@ -615,6 +648,7 @@ async function renderAllPages() {
         // Text Layer for real text selection & search highlight
         const textLayerDiv = document.createElement('div');
         textLayerDiv.className = 'textLayer';
+        textLayerDiv.style.setProperty('--scale-factor', displayViewport.scale);
         textLayerDiv.style.width = dispW + 'px';
         textLayerDiv.style.height = dispH + 'px';
         wrapper.appendChild(textLayerDiv);
@@ -1346,6 +1380,17 @@ document.getElementById('download-btn').onclick = async () => {
 };
 
 // ── Tool Selection ──
+const annotationToggle = document.getElementById('annotate-toggle');
+annotationToggle.onclick = () => {
+    const tools = document.getElementById('annotation-tools');
+    tools.hidden = !tools.hidden;
+    annotationToggle.setAttribute('aria-expanded', String(!tools.hidden));
+    if (tools.hidden) {
+        setTool('hand');
+        chromaCard.style.display = 'none';
+    }
+};
+
 function setTool(toolName) {
     currentTool = toolName;
     document.querySelectorAll('.btn[id^="tool-"]').forEach(b => b.classList.remove('active'));
@@ -1456,7 +1501,7 @@ viewport.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 function applyZoom() {
-    zoomVal.textContent = `${Math.round(scale * 100)}%`;
+    fitMode = null;
     renderAllPages();
 }
 
@@ -1491,32 +1536,47 @@ document.querySelectorAll('.zoom-option').forEach(opt => {
     };
 });
 
-function fitToWidth() {
-    if (!pdfDoc) return;
-    pdfDoc.getPage(pageNum).then(p => {
-        const v = p.getViewport({ scale: 1.0, rotation });
-        const availW = viewport.clientWidth - 60;
-        scale = Math.max(0.4, Math.min(3.0, availW / v.width));
-        applyZoom();
-        showToast('Fitted to window width', 1200);
-    });
+let fitMode = 'auto';
+let resizeTimer;
+async function updateFit() {
+    if (!pdfDoc || !fitMode || !viewport.clientWidth) return;
+    const doc = pdfDoc;
+    const page = await doc.getPage(pageNum);
+    if (doc !== pdfDoc || !fitMode) return;
+    const size = page.getViewport({ scale: 1, rotation });
+    const width = (viewport.clientWidth - 48) / size.width;
+    const height = (viewport.clientHeight - 56) / size.height;
+    const limit = fitMode === 'page' ? height : fitMode === 'auto' ? 1.15 : 3;
+    scale = Math.max(0.1, Math.min(3, width, limit));
 }
 
-function fitToPage() {
-    if (!pdfDoc) return;
-    pdfDoc.getPage(pageNum).then(p => {
-        const v = p.getViewport({ scale: 1.0, rotation });
-        const availH = viewport.clientHeight - 80;
-        scale = Math.max(0.4, Math.min(3.0, availH / v.height));
-        applyZoom();
-        showToast('Fitted to page height', 1200);
-    });
+async function fitToWidth() {
+    fitMode = 'width';
+    await updateFit();
+    renderAllPages();
 }
+
+async function fitToPage() {
+    fitMode = 'page';
+    await updateFit();
+    renderAllPages();
+}
+
+new ResizeObserver(() => {
+    clearTimeout(resizeTimer);
+    if (!pdfDoc || !fitMode) return;
+    resizeTimer = setTimeout(async () => {
+        const previous = scale;
+        await updateFit();
+        if (scale !== previous) renderAllPages();
+    }, 180);
+}).observe(viewport);
 
 document.getElementById('fit-width-btn').onclick = fitToWidth;
 
-document.getElementById('rotate-btn').onclick = () => {
+document.getElementById('rotate-btn').onclick = async () => {
     rotation = (rotation + 90) % 360;
+    await updateFit();
     renderAllPages();
     renderThumbnails();
     showToast(`Rotated to ${rotation}°`, 1200, 'fa-rotate-right');
@@ -1587,6 +1647,7 @@ document.querySelectorAll('.sidebar-tab-btn').forEach(btn => {
     btn.onclick = () => {
         const tab = btn.dataset.tab;
         if (!tab) return;
+        document.getElementById('pane-title').textContent = { thumbnails: 'Pages', outline: 'Outline', info: 'Details' }[tab];
         document.querySelectorAll('.sidebar-tab-btn[data-tab]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById('pane-thumbnails').style.display = tab === 'thumbnails' ? 'block' : 'none';
@@ -1594,6 +1655,14 @@ document.querySelectorAll('.sidebar-tab-btn').forEach(btn => {
         document.getElementById('pane-info').style.display = tab === 'info' ? 'block' : 'none';
     };
 });
+
+const compactReader = matchMedia('(max-width: 1050px)');
+function adjustSidebar() {
+    document.getElementById('sidebar').classList.toggle('collapsed', compactReader.matches);
+    updateSidebarBtnState();
+}
+compactReader.addEventListener('change', adjustSidebar);
+adjustSidebar();
 
 function updateSidebarBtnState() {
     const sidebar = document.getElementById('sidebar');
@@ -1629,20 +1698,31 @@ document.getElementById('copy-all-text-btn').onclick = copyExtractedText;
 document.getElementById('modal-copy-text-btn').onclick = copyExtractedText;
 
 // ── File Open Handlers ──
-function triggerFilePicker() {
+function triggerFilePicker(startTool = '') {
+    filePickerInput.value = '';
+    filePickerInput.dataset.start = startTool;
     filePickerInput.click();
 }
 
-document.getElementById('app-bar-open-btn').onclick = triggerFilePicker;
-document.getElementById('empty-open-btn').onclick = triggerFilePicker;
+document.getElementById('studio-home').onclick = () => {
+    if (window.electronAPI?.navigateTo) window.electronAPI.navigateTo('ocal://home');
+    else window.location.href = 'home.html';
+};
+document.querySelectorAll('[data-start]').forEach(button => {
+    button.onclick = () => triggerFilePicker(button.dataset.start);
+});
+
+document.getElementById('app-bar-open-btn').onclick = () => triggerFilePicker();
+document.getElementById('empty-open-btn').onclick = () => triggerFilePicker();
 document.getElementById('load-sample-btn').onclick = createAndLoadSampleDoc;
 
 filePickerInput.onchange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const startTool = filePickerInput.dataset.start;
     const reader = new FileReader();
     reader.onload = (event) => {
-        loadPDF(event.target.result, file.name);
+        loadPDF(event.target.result, file.name, startTool);
     };
     reader.readAsArrayBuffer(file);
 };
@@ -1679,11 +1759,11 @@ window.addEventListener('drop', (e) => {
 viewport.onscroll = () => {
     if (isRestoringScroll || !pdfDoc) return;
     const wrappers = pageContainer.querySelectorAll('.page-wrapper');
-    const midY = viewport.clientHeight / 2;
+    const midY = viewport.getBoundingClientRect().top + viewport.clientHeight / 2;
 
     wrappers.forEach((w, idx) => {
         const rect = w.getBoundingClientRect();
-        if (rect.top <= midY && rect.bottom >= midY) {
+        if (rect.top <= midY && rect.bottom >= midY && idx + 1 !== pageNum) {
             pageNum = idx + 1;
             pageNumInput.value = pageNum;
             syncThumbnails(pageNum);

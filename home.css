@@ -978,7 +978,8 @@ body.sp-private-mode .sp-timeline-pill .sp-tp-sub {
     max-width: 1600px;
     width: 100%;
     margin: 0 auto;
-    padding: 16px 28px 36px;
+    --widget-gap: 18px;
+    padding: clamp(16px, 3vh, 32px) 28px 36px;
     display: flex;
     flex-direction: column;
     gap: 22px;
@@ -996,7 +997,7 @@ body.sp-private-mode .sp-timeline-pill .sp-tp-sub {
 .sp-user-greeting {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 5px;
 }
 
 .sp-user-name {
@@ -1027,7 +1028,7 @@ html[data-theme="dark"] .sp-welcome-prefix {
 .sp-user-subtitle {
     font-size: 13.5px;
     color: #4B5563;
-    font-weight: 600;
+    font-weight: 500;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -1206,11 +1207,22 @@ html[data-theme="dark"] .motd-clickable:hover {
     border-radius: 100px;
     display: flex;
     align-items: center;
-    padding: 0 18px;
+    padding: 0 7px 0 18px;
     gap: 12px;
     box-shadow: 0 4px 20px rgba(0,0,0,0.03);
     border: 1px solid rgba(0,0,0,0.06);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 1281px) {
+    .sp-dashboard-wrapper .sp-search-pill {
+        max-width: calc((100% - var(--widget-gap)) / 2);
+    }
+}
+
+.sp-search-logo {
+    display: flex;
+    align-items: center;
 }
 
 .sp-search-pill:focus-within {
@@ -1221,6 +1233,7 @@ html[data-theme="dark"] .motd-clickable:hover {
 
 .sp-search-input {
     flex: 1;
+    min-width: 0;
     border: none;
     background: none;
     font-size: 14px;
@@ -1355,7 +1368,18 @@ body[data-theme="dark"] .sp-tp-sub {
 .sp-hero-cards-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 18px;
+    gap: var(--widget-gap);
+}
+
+@media (1280px < width <= 1400px) {
+    .sp-focus-card .ff-mode {
+        padding-inline: 6px;
+    }
+
+    .sp-focus-card .sp-card-title {
+        gap: 5px;
+        font-size: 14px;
+    }
 }
 
 @media (max-width: 1280px) {
@@ -1397,6 +1421,7 @@ body[data-theme="dark"] .sp-tp-sub {
 }
 
 .sp-card-header-flex {
+    min-height: 26px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1519,7 +1544,7 @@ body[data-theme="dark"] .sp-tp-sub {
     background: rgba(0,0,0,0.1);
     border-radius: 100px;
     padding: 8px 14px;
-    margin-top: auto;
+    min-height: 38px;
 }
 
 .sp-w-sub-metric {
@@ -1534,13 +1559,15 @@ body[data-theme="dark"] .sp-tp-sub {
 /* Widget 3: Todo List Styling */
 .sp-todo-card-container {
     min-height: 280px;
+    justify-content: flex-start;
 }
 
 .sp-todo-input-group {
-    margin: 12px 0 8px;
+    margin: 26px 0 8px;
 }
 
 .sp-todo-input {
+    font-family: inherit;
     width: 100%;
     height: 38px;
     background: #F4F4F6;
@@ -1548,8 +1575,8 @@ body[data-theme="dark"] .sp-tp-sub {
     box-shadow: none !important;
     border-radius: 100px;
     padding: 0 16px;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 500;
     color: #111111;
     outline: none;
     transition: background 0.2s;
@@ -1629,7 +1656,8 @@ body[data-theme="dark"] .sp-tp-sub {
 .sp-notes-textarea {
     width: 100%;
     height: 180px;
-    background: #F8F9FA;
+    background: #F4F4F6;
+    line-height: 1.55;
     border: none !important;
     box-shadow: none !important;
     border-radius: 18px;
@@ -1642,6 +1670,12 @@ body[data-theme="dark"] .sp-tp-sub {
     resize: none;
     margin-top: 12px;
     transition: background 0.2s;
+}
+
+.sp-todo-input:focus,
+.sp-notes-textarea:focus {
+    outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    outline-offset: 2px;
 }
 
 .sp-notes-textarea:focus {
@@ -1663,7 +1697,7 @@ body[data-theme="dark"] .sp-tp-sub {
 .sp-sh-titles {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 5px;
 }
 
 .sp-section-title {
@@ -1675,8 +1709,8 @@ body[data-theme="dark"] .sp-tp-sub {
 
 .sp-section-subtitle {
     font-size: 12px;
-    color: #333740;
-    font-weight: 600;
+    color: #626873;
+    font-weight: 500;
 }
 
 .sp-tiles-grid {
@@ -4485,7 +4519,7 @@ body[data-theme="light"]:not(.has-custom-wallpaper) .sp-card:not(.sp-card-green-
 html[data-theme="light"] body:not(.has-custom-wallpaper) .sp-card:not(.sp-card-green-grad):not(.sp-card-orange-grad):not(.sp-card-primary-grad):not(.sp-card-secondary-grad):not(.sp-focus-card):not(.sp-weather-card) {
     background: #FFFFFF !important;
     border: none !important;
-    box-shadow: none !important;
+    box-shadow: 0 2px 4px rgba(22, 28, 45, 0.025), 0 8px 24px rgba(22, 28, 45, 0.04) !important;
     color: #111111 !important;
 }
 

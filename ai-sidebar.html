@@ -20,12 +20,6 @@
             var a = localStorage.getItem('ocal-settings-accent') || '#09F0A0';
             if (a) {
                 document.documentElement.style.setProperty('--accent', a);
-                if (window.OcalColorHarmonizer && typeof window.OcalColorHarmonizer.getHarmonizedGradients === 'function') {
-                    var grads = window.OcalColorHarmonizer.getHarmonizedGradients(a);
-                    if (grads && grads.primary) document.documentElement.style.setProperty('--accent-gradient', grads.primary);
-                } else {
-                    document.documentElement.style.setProperty('--accent-gradient', 'linear-gradient(135deg, ' + a + ' 0%, color-mix(in srgb, ' + a + ' 75%, #FFFFFF) 100%)');
-                }
                 document.documentElement.style.setProperty('--accent-glow', 'color-mix(in srgb, ' + a + ' 30%, transparent)');
                 document.documentElement.style.setProperty('--accent-dim', 'color-mix(in srgb, ' + a + ' 12%, transparent)');
                 document.documentElement.style.setProperty('--accent-border', 'color-mix(in srgb, ' + a + ' 25%, transparent)');
@@ -34,7 +28,7 @@
     </script>
     <link rel="stylesheet" href="assets/fonts/fonts.css">
     <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.5/marked.min.js"></script>
+    <script src="node_modules/marked/marked.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
@@ -44,7 +38,6 @@
         :root {
             --accent: #09F0A0;
             --accent-hover: #07C785;
-            --accent-gradient: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 75%, #FFFFFF) 100%);
             --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
             --accent-dim: color-mix(in srgb, var(--accent) 12%, transparent);
             --accent-border: color-mix(in srgb, var(--accent) 25%, transparent);
@@ -226,10 +219,20 @@
             user-select: none;
         }
 
-        .history-sidebar.open,
-        body.fullscreen-mode .history-sidebar {
-            display: flex !important;
+        .history-sidebar.open, body.fullscreen-mode .history-sidebar { display: flex; }
+        body:not(.fullscreen-mode) .history-sidebar.open {
+            position: absolute;
+            inset: 8px auto 8px 2px;
+            z-index: 50;
+            width: min(280px, 85%);
+            min-width: 0;
+            outline: 1px solid var(--input-border);
         }
+        body.fullscreen-mode:not(.history-collapsed) #toggle-history,
+        body.fullscreen-mode.history-collapsed .history-sidebar { display: none; }
+        body:not(.fullscreen-mode) #collapse-history { display: none; }
+        body.fullscreen-mode.history-collapsed .ai-nav-bar { display: flex; }
+
 
         .gemini-sidebar-top {
             display: flex;
@@ -248,7 +251,7 @@
             width: 34px;
             height: 34px;
             border-radius: 10px;
-            background: var(--accent-gradient);
+            background: var(--accent);
             color: #FFFFFF;
             display: flex;
             align-items: center;
@@ -278,203 +281,146 @@
             letter-spacing: 0.5px;
         }
 
-        /* Mode Switcher Pill (Home page .sp-mode-pill style) */
-        .gemini-mode-pill {
-            display: flex;
-            background: var(--bg);
-            padding: 4px;
-            border-radius: var(--radius-pill);
-            gap: 4px;
-            border: 1px solid var(--border);
+        /* Workspace navigation */
+        .history-sidebar, .history-list {
+            scrollbar-color: color-mix(in srgb, var(--text) 24%, transparent) transparent;
+            scrollbar-width: thin;
         }
-
-        .gemini-mode-btn {
-            flex: 1;
-            height: 32px;
+        .history-sidebar { overflow-y: auto; }
+        .history-sidebar > :not(.history-list) { flex-shrink: 0; }
+        .history-sidebar button { font-family: var(--font); cursor: pointer; }
+        .history-sidebar :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .gemini-mode-pill {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            padding: 4px;
+            background: var(--bg);
+            border-radius: 12px;
+        }
+        .gemini-mode-btn, #new-chat-btn, .persona-chip, .history-open {
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 6px;
-            border-radius: var(--radius-pill);
-            border: none;
+            gap: 8px;
             background: transparent;
             color: var(--text-dim);
-            font-family: var(--font);
+            border: 0;
+            border-radius: 9px;
+            padding: 10px;
             font-size: 12px;
+            font-weight: 600;
+        }
+        .gemini-mode-btn, #new-chat-btn { justify-content: center; }
+        .gemini-mode-btn.active { color: var(--text); background: var(--card-bg); }
+        .gemini-mode-btn:hover, .persona-chip:hover { color: var(--text); background: var(--hover); }
+        #new-chat-btn {
+            background: var(--accent);
+            color: var(--accent-text, #111);
+            color: contrast-color(var(--accent));
+            min-height: 40px;
+            font-size: 13px;
             font-weight: 700;
+            border-radius: 11px;
+        }
+        #new-chat-btn:hover { filter: brightness(1.08); }
+        .persona-picker { border: 1px solid var(--input-border); border-radius: 12px; }
+        .persona-picker summary {
+            list-style: none;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 11px;
             cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            border-radius: 11px;
         }
-
-        .gemini-mode-btn:hover:not(.active) {
-            color: var(--text);
+        .persona-picker summary:hover { background: var(--hover); }
+        .persona-picker summary > span { display: grid; gap: 3px; flex: 1; }
+        .persona-picker small { font-size: 11px; color: var(--text-dim); }
+        #active-persona-indicator { font-size: 13px; font-weight: 650; }
+        #persona-symbol {
+            width: 32px;
+            height: 32px;
+            display: grid;
+            place-items: center;
             background: var(--hover);
+            color: var(--text);
+            border-radius: 9px;
         }
-
-        .gemini-mode-btn.active {
-            background: #FFFFFF !important;
-            color: #111111 !important;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-            font-weight: 800;
+        .persona-picker .fa-chevron-down { color: var(--text-dim); font-size: 11px; }
+        .persona-picker[open] .fa-chevron-down { transform: rotate(180deg); }
+        .persona-pill-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            border-top: 1px solid var(--border);
+            padding: 7px;
         }
-
-        body[data-theme="dark"] .gemini-mode-btn.active {
-            background: var(--card-bg) !important;
-            color: #FFFFFF !important;
-        }
-
-        .gemini-section-title {
-            font-size: 10.5px;
-            font-weight: 800;
-            color: var(--text-muted);
-            margin: 8px 4px 2px;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
+        .persona-chip { text-align: left; padding: 9px 6px; font-size: 11.5px; }
+        .persona-chip i { width: 14px; text-align: center; }
+        .persona-chip.active, .history-item.active { background: var(--accent-dim); color: var(--text); }
+        .history-heading {
             display: flex;
             align-items: center;
             justify-content: space-between;
-        }
-
-        /* Personality Mood Grid & Chips */
-        .persona-pill-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 6px;
-            padding: 2px 0 4px;
-        }
-
-        .persona-chip {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            padding: 8px 10px;
-            border-radius: var(--radius-sm);
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text-dim);
-            font-family: var(--font);
-            font-size: 11.5px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-            white-space: nowrap;
-        }
-
-        .persona-chip i {
-            font-size: 12px;
-            width: 14px;
-            text-align: center;
-            flex-shrink: 0;
-            transition: transform 0.2s ease;
-        }
-
-        .persona-chip:hover {
-            color: var(--text);
-            border-color: var(--accent-border);
-            background: var(--hover);
-            transform: translateY(-1px);
-        }
-
-        .persona-chip.active {
-            background: var(--accent) !important;
-            border: 1px solid var(--accent) !important;
-            color: #FFFFFF !important;
-            font-weight: 800 !important;
-            box-shadow: none !important;
-            transform: none !important;
-        }
-
-        .persona-chip.active i {
-            color: #FFFFFF !important;
-            transform: scale(1.15);
-        }
-
-        .persona-chip.active span {
-            color: #FFFFFF !important;
-        }
-
-        /* Action Navigation Items */
-        .gemini-nav-item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 14px;
-            border-radius: var(--radius-pill);
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text);
-            font-family: var(--font);
-            font-size: 12.5px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .gemini-nav-item i {
-            color: var(--accent);
+            padding: 16px 3px 0;
+            margin-top: 3px;
+            border-top: 1px solid var(--border);
             font-size: 13px;
+            font-weight: 700;
         }
-
-        .gemini-nav-item:hover {
-            background: var(--hover);
-            border-color: var(--accent-border);
-            transform: translateY(-1px);
+        #history-count { font-size: 11px; color: var(--text-dim); font-weight: 500; }
+        .history-search {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            background: var(--bg);
+            color: var(--text-dim);
+            border-radius: 10px;
+            padding: 0 11px;
+            font-size: 12px;
         }
-
-        /* History List */
+        .history-search input, .history-rename {
+            font: 500 12px var(--font);
+            min-width: 0;
+            width: 100%;
+            height: 36px;
+            background: transparent;
+            color: var(--text);
+            border: 0;
+        }
+        .history-search input::placeholder { color: var(--text-dim); }
+        .history-search:focus-within { outline: 1px solid var(--accent); }
+        .history-search input:focus-visible { outline: none; }
         .history-list {
             flex: 1;
+            min-height: 96px;
             overflow-y: auto;
-            padding: 2px 0;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
         }
-
         .history-item {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            padding: 9px 12px;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            color: var(--text-dim);
-            transition: all 0.2s ease;
-            font-size: 12.5px;
-            font-weight: 600;
-            border: 1px solid transparent;
-            background: transparent;
+            border-radius: 9px;
+            padding-right: 6px;
+            margin-bottom: 3px;
         }
-
-        .history-item:hover {
-            background: var(--hover);
+        .history-item:hover, .history-item:focus-within { background: var(--hover); }
+        .history-open {
+            flex: 1;
+            min-width: 0;
+            text-align: left;
+            font-weight: 500;
             color: var(--text);
-            border-color: var(--border);
+            height: 38px;
         }
-
-        .history-item.active {
-            background: var(--accent-dim) !important;
-            color: var(--accent) !important;
-            font-weight: 800 !important;
-            border: 1px solid var(--accent-border) !important;
-            box-shadow: none !important;
-        }
-
-        .history-item.active .history-item-title {
-            color: var(--accent) !important;
-            font-weight: 800 !important;
-        }
-
-        .history-item-actions {
-            display: flex;
-            gap: 4px;
-            opacity: 0;
-            transition: opacity 0.18s ease;
-        }
-
-        .history-item:hover .history-item-actions {
-            opacity: 1;
-        }
+        .history-open i { color: var(--text-dim); }
+        .active .history-open i { color: color-mix(in srgb, var(--accent) 65%, var(--text)); }
+        .history-item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .history-item-actions { display: none; }
+        .history-item:is(:hover,:focus-within) .history-item-actions { display: flex; }
+        @media (hover: none) { .history-item-actions { display: flex; } }
+        .history-empty { padding: 14px 8px; text-align: center; color: var(--text-dim); font-size: 12px; line-height: 1.6; }
+        .history-rename { padding: 0 8px; border-radius: 8px; }
+        .history-sidebar .gemini-user-footer { padding-top: 10px; }
 
         .history-action-btn {
             background: transparent;
@@ -524,7 +470,7 @@
             width: 34px;
             height: 34px;
             border-radius: 10px;
-            background: var(--accent-gradient);
+            background: var(--accent);
             color: #FFFFFF;
             font-weight: 800;
             font-size: 12px;
@@ -684,52 +630,30 @@
             border-color: rgba(239, 68, 68, 0.25);
         }
 
-        /* Navigation Tab Switcher (Sidebar Mode Pill Tabs) */
         .ai-nav-bar {
             display: flex;
-            gap: 4px;
-            margin: 10px 18px 4px;
-            padding: 4px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-pill);
-            flex-shrink: 0;
+            gap: 22px;
+            padding: 0 20px;
+            border-bottom: 1px solid var(--border);
         }
 
-        body.fullscreen-mode .ai-nav-bar {
-            display: none;
-        }
+        body.fullscreen-mode .ai-nav-bar { display: none; }
 
         .ai-nav-tab {
-            flex: 1;
-            height: 34px;
             display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 0 14px;
-            border-radius: var(--radius-pill);
-            border: none;
+            gap: 7px;
+            height: 40px;
             background: transparent;
+            border: 0;
+            border-bottom: 2px solid transparent;
             color: var(--text-dim);
-            font-size: 12px;
-            font-weight: 700;
-            font-family: var(--font);
+            font: 600 13px var(--font);
             cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        .ai-nav-tab:hover:not(.active) {
-            color: var(--text);
-            background: var(--hover);
-        }
-
-        .ai-nav-tab.active {
-            background: var(--accent) !important;
-            color: #FFFFFF !important;
-            font-weight: 800;
-            box-shadow: 0 2px 10px var(--accent-glow);
-        }
+        .ai-nav-tab:hover, .ai-nav-tab.active { color: var(--text); }
+        .ai-nav-tab.active { border-color: var(--accent); }
 
         /* ── Views Container ── */
         .ai-views-container {
@@ -756,183 +680,70 @@
         /* ── Hero Welcome & Bento Cards (Home Page Style) ── */
         .gemini-hero-container {
             flex: 1;
+            min-height: 0;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 28px 24px;
-            text-align: center;
+            justify-content: safe center;
+            padding: 24px clamp(16px, 5vw, 32px);
             overflow-y: auto;
-            max-width: 960px;
-            margin: 0 auto;
-            width: 100%;
-            gap: 16px;
-        }
-
-        .gemini-hero-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text);
-            padding: 6px 16px;
-            border-radius: var(--radius-pill);
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-            box-shadow: var(--shadow-sm);
-        }
-
-        .hero-badge-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: var(--accent);
-            box-shadow: 0 0 8px var(--accent);
-            animation: pulse-dot 1.5s infinite ease-in-out;
+            width: min(100%, 760px);
+            margin: auto;
+            container-type: inline-size;
         }
 
         .gemini-hero-title {
-            font-family: var(--title-font);
-            font-size: 32px;
-            font-weight: 700;
-            color: var(--text);
+            font: 700 clamp(23px, 5vw, 31px)/1.25 var(--font);
             letter-spacing: -0.8px;
-            line-height: 1.25;
-            max-width: 760px;
-        }
-
-        .sp-user-name-highlight {
-            font-weight: 800;
-            color: #111111;
-        }
-
-        body[data-theme="dark"] .sp-user-name-highlight {
-            color: #FFFFFF;
+            overflow-wrap: anywhere;
         }
 
         .gemini-hero-subtitle-row {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 13.5px;
             color: var(--text-dim);
-            font-weight: 600;
-            margin-top: -6px;
-            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.5;
+            margin: 7px 0 24px;
         }
 
-        .motd-quote-icon {
-            color: var(--accent) !important;
-            font-size: 12px;
-        }
-
-        /* Bento 4-Cards Grid (Home Page Style) */
         .hero-prompt-grid {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 16px;
-            width: 100%;
-            max-width: 860px;
-        }
-
-        @media (max-width: 700px) {
-            .hero-prompt-grid { grid-template-columns: 1fr; }
-            .gemini-hero-title { font-size: 24px; }
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
         }
 
         .hero-prompt-card {
             display: flex;
-            align-items: center;
-            gap: 16px;
-            padding: 16px 20px;
-            border-radius: var(--radius-lg);
-            background: var(--bg);
-            border: 1px solid var(--border);
-            cursor: pointer;
-            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 14px;
+            font: inherit;
+            color: var(--text);
+            background: var(--panel-bg);
+            border: 1px solid var(--input-border);
+            border-radius: 14px;
+            padding: 16px;
             text-align: left;
-            box-shadow: var(--shadow-sm);
+            cursor: pointer;
         }
 
-        .hero-prompt-card:hover {
-            transform: translateY(-3px);
+        .hero-prompt-card:hover, .hero-prompt-card:focus-visible {
+            background: var(--hover);
             border-color: var(--accent);
-            box-shadow: var(--shadow-md);
-            background: var(--card-bg);
         }
 
         .hero-prompt-icon-wrap {
-            width: 44px;
-            height: 44px;
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            flex-shrink: 0;
-            transition: transform 0.2s ease;
+            color: color-mix(in srgb, var(--accent) 55%, var(--text));
+            font-size: 17px;
         }
-
-        .hero-prompt-card:hover .hero-prompt-icon-wrap {
-            transform: scale(1.1);
-        }
-
-        .hero-prompt-icon-wrap.icon-emerald {
-            background: rgba(21, 172, 73, 0.12);
-            color: #15AC49;
-        }
-
-        .hero-prompt-icon-wrap.icon-purple {
-            background: rgba(168, 85, 247, 0.12);
-            color: #A855F7;
-        }
-
-        .hero-prompt-icon-wrap.icon-blue {
-            background: rgba(59, 130, 246, 0.12);
-            color: #3B82F6;
-        }
-
-        .hero-prompt-icon-wrap.icon-amber {
-            background: rgba(245, 158, 11, 0.12);
-            color: #F59E0B;
-        }
-
-        .hero-prompt-text {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            flex: 1;
-            min-width: 0;
-        }
-
-        .hero-prompt-text strong {
-            font-size: 14.5px;
-            font-weight: 700;
-            color: var(--text);
-        }
-
-        .hero-prompt-text span {
-            font-size: 12px;
-            color: var(--text-dim);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .hero-prompt-arrow {
-            color: var(--text-muted);
-            font-size: 13px;
-            opacity: 0.6;
-            transition: all 0.2s ease;
-        }
-
-        .hero-prompt-card:hover .hero-prompt-arrow {
-            opacity: 1;
-            transform: translateX(4px);
-            color: var(--accent);
+        .hero-prompt-text { display: grid; gap: 4px; }
+        .hero-prompt-text strong { font-size: 13px; }
+        .hero-prompt-text span { font-size: 12px; line-height: 1.45; color: var(--text-dim); }
+        .hero-prompt-arrow { display: none; }
+        @container (max-width: 370px) {
+            .hero-prompt-grid { grid-template-columns: 1fr; gap: 6px; }
+            .hero-prompt-card { flex-direction: row; align-items: center; padding: 12px; }
+            .hero-prompt-icon-wrap { width: 20px; font-size: 15px; text-align: center; }
+            .hero-prompt-text span { display: none; }
+            .hero-prompt-arrow { display: block; margin-left: auto; color: var(--text-dim); font-size: 11px; }
         }
 
         /* ── Messages Stream ── */
@@ -943,7 +754,7 @@
             padding: 24px 20px;
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 24px;
             scroll-behavior: smooth;
         }
 
@@ -957,7 +768,7 @@
             gap: 6px;
             max-width: 100%;
             min-width: 0;
-            animation: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            flex-shrink: 0;
         }
 
         body.fullscreen-mode .msg-group {
@@ -1020,76 +831,32 @@
             font-weight: 500;
         }
 
-        /* Message Bubbles */
         .msg-bubble {
-            padding: 16px 20px;
-            font-size: 13.5px;
-            line-height: 1.68;
             position: relative;
+            min-width: 0;
             max-width: 100%;
-            word-break: normal;
-            overflow-wrap: break-word;
-            transition: all 0.2s ease;
+            font-size: 14px;
+            line-height: 1.65;
+            overflow-wrap: anywhere;
         }
-
-        /* User Message Bubble */
         .user .msg-bubble {
-            background: #111111 !important;
-            border: 1px solid rgba(255, 255, 255, 0.08) !important;
-            border-radius: 18px 18px 4px 18px !important;
-            color: #FFFFFF !important;
-            font-weight: 500;
-            padding: 10px 16px !important;
-            box-shadow: none !important;
-            width: fit-content !important;
-            min-width: fit-content !important;
-            max-width: 100% !important;
-            word-break: break-word;
-            line-height: 1.5;
+            width: fit-content;
+            background: color-mix(in srgb, var(--text) 7%, var(--panel-bg));
+            color: var(--text);
+            border-radius: 16px 16px 4px 16px;
+            padding: 10px 15px;
         }
-
-        .user .msg-content,
-        .user .msg-content p {
-            margin: 0 !important;
-            padding: 0 !important;
-            line-height: 1.5 !important;
-            display: inline-block;
-        }
-
-        .user .msg-content p:last-child {
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-
-        body[data-theme="dark"] .user .msg-bubble {
-            background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 24%, #1f2937) 0%, color-mix(in srgb, var(--accent) 12%, #111827) 100%) !important;
-            border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent) !important;
-            color: #F8FAFC !important;
-            box-shadow: none !important;
-        }
-
-        /* AI Message Bubble */
         .ai .msg-bubble {
-            background: var(--card-bg) !important;
-            border: 1px solid var(--card-border) !important;
-            border-radius: 4px 22px 22px 22px !important;
-            color: var(--text) !important;
-            font-weight: 400;
-            box-shadow: none !important;
-            padding: 18px 22px !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            box-sizing: border-box !important;
-            overflow: hidden !important;
-            word-break: break-word;
-            overflow-wrap: break-word;
+            width: fit-content;
+            padding: 14px clamp(13px, 3vw, 18px);
+            border-radius: 4px 18px 18px 18px;
+            border: 1px solid var(--border);
+            background: color-mix(in srgb, var(--text) 5%, var(--panel-bg));
+            color: var(--text);
         }
-
-        body[data-theme="dark"] .ai .msg-bubble {
-            background: #202024 !important;
-            border-color: rgba(255, 255, 255, 0.07) !important;
-            box-shadow: none !important;
-        }
+        .msg-content > :first-child { margin-top: 0; }
+        .msg-content > :last-child { margin-bottom: 0; }
+        .msg-content { min-width: 0; }
 
         /* ── Sleek Integrated Code Blocks ── */
         .msg-content pre {
@@ -1308,9 +1075,7 @@
             color: var(--text);
             font-weight: 800;
             margin: 14px 0 8px 0;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            line-height: 1.35;
         }
 
         .msg-content h1:first-child, .msg-content h2:first-child, .msg-content h3:first-child, .msg-content h4:first-child {
@@ -1318,7 +1083,7 @@
         }
 
         .msg-content h3 {
-            font-size: 15px;
+            font-size: 16px;
             letter-spacing: -0.2px;
         }
 
@@ -1353,107 +1118,13 @@
             filter: brightness(1.2);
         }
 
-        /* ── Modern Natural Ordered List (Numbered Items) ── */
-        .msg-content ol {
-            list-style: none;
-            counter-reset: ocal-counter;
-            padding: 0;
-            margin: 10px 0 14px 0;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            width: 100%;
-            max-width: 100%;
-            box-sizing: border-box;
+        .msg-content :is(ol, ul) {
+            margin-block: 8px;
+            padding-inline-start: 1.5em;
+            list-style-position: outside;
         }
-
-        .msg-content ol > li {
-            counter-increment: ocal-counter;
-            position: relative;
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            padding: 8px 12px;
-            background: rgba(0, 0, 0, 0.02);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            font-size: 13px;
-            line-height: 1.55;
-            box-sizing: border-box;
-            color: var(--text);
-            white-space: normal;
-            word-break: break-word;
-            overflow-wrap: break-word;
-            width: 100%;
-            max-width: 100%;
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        body[data-theme="dark"] .msg-content ol > li {
-            background: rgba(255, 255, 255, 0.025);
-            border-color: rgba(255, 255, 255, 0.07);
-        }
-
-        .msg-content ol > li::before {
-            content: counter(ocal-counter);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 22px;
-            height: 22px;
-            min-width: 22px;
-            background: color-mix(in srgb, var(--accent) 14%, transparent);
-            color: var(--accent);
-            border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-            border-radius: 50%;
-            font-size: 11px;
-            font-weight: 700;
-            font-family: var(--title-font);
-            flex-shrink: 0;
-            margin-top: 1px;
-        }
-
-        .msg-content ol > li:hover {
-            background: var(--hover);
-            border-color: var(--accent-border);
-        }
-
-        .msg-content ol > li a,
-        .msg-content ol > li strong,
-        .msg-content ol > li b {
-            font-weight: 700;
-            font-size: 13px;
-        }
-
-        /* ── Modern Unordered Bullet List ── */
-        .msg-content ul {
-            list-style: none;
-            padding: 0;
-            margin: 10px 0 14px 0;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .msg-content ul > li {
-            position: relative;
-            padding-left: 20px;
-            line-height: 1.55;
-            font-size: 13px;
-            color: var(--text);
-        }
-
-        .msg-content ul > li::before {
-            content: "";
-            position: absolute;
-            left: 5px;
-            top: 9px;
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: var(--accent);
-            box-shadow: 0 0 8px var(--accent-dim);
-        }
+        .msg-content li { padding-left: 3px; margin-block: 5px; }
+        .msg-content li::marker { color: var(--text-dim); font-weight: 600; }
 
         /* ── Inline Code Tags & Domain Badges ── */
         .msg-content :not(pre) > code {
@@ -1487,6 +1158,9 @@
             font-size: 12.5px;
             line-height: 1.5;
         }
+
+        .ai .msg-bubble:has(table) { width: 100%; }
+        .ai .msg-content:has(table) { container: reply / inline-size; }
 
         /* ── Bento Tables Inside AI Messages ── */
         .msg-content table {
@@ -1549,6 +1223,51 @@
         .msg-content tr:hover td {
             background: color-mix(in srgb, var(--accent) 6%, transparent);
         }
+        @container reply (max-width: 535px) {
+            .msg-content table { background: transparent; }
+            .msg-content thead {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+            }
+            .msg-content tbody, .msg-content tr { display: block; }
+            .msg-content tr { padding: 12px 14px; }
+            .msg-content tr + tr { border-top: 1px solid var(--input-border); }
+            .msg-content tr td {
+                display: grid;
+                grid-template-columns: 28% minmax(0, 1fr);
+                gap: 10px;
+                padding: 3px 0;
+                border: 0;
+                text-align: left;
+                overflow-wrap: anywhere;
+            }
+            .msg-content td::before {
+                content: attr(data-label);
+                color: var(--text-dim);
+                font-size: 11px;
+                font-weight: 600;
+            }
+            .msg-content .shortcut-table tr {
+                display: flex;
+                align-items: baseline;
+                flex-wrap: wrap;
+                gap: 5px 12px;
+            }
+            .msg-content .shortcut-table td { display: block; padding: 0; min-width: 0; }
+            .msg-content .shortcut-table td::before { content: none; }
+            .shortcut-table td:first-child { font-size: 13.5px; }
+            .shortcut-table td:nth-child(2) { margin-left: auto; }
+            .shortcut-table td:last-child { flex-basis: 100%; color: var(--text-dim); }
+            .shortcut-table td code { white-space: nowrap; }
+        }
+        @container reply (max-width: 380px) {
+            .msg-content .shortcut-table td:nth-child(2) { flex-basis: 100%; margin: 0; }
+
+        }
+
 
         /* ── Status Badges (On / Off) ── */
         .status-badge {
@@ -1578,7 +1297,7 @@
         .msg-content hr {
             border: none;
             height: 1px;
-            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            background: var(--border);
             margin: 16px 0;
             width: 100%;
         }
@@ -1676,44 +1395,36 @@
             animation: fadeIn 0.2s ease;
         }
 
-        /* ── Interactive Agent Action Chips & Pills ── */
+        /* Reply actions */
         .agent-actions-row {
             display: flex;
             flex-wrap: wrap;
-            align-items: center;
             gap: 8px;
-            margin-top: 12px;
-            padding-top: 10px;
-            border-top: 1px solid var(--border-subtle);
+            margin-top: 14px;
         }
 
         .agent-action {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
+            max-width: 100%;
+            overflow-wrap: anywhere;
             gap: 7px;
-            padding: 6px 14px;
+            min-height: 32px;
+            padding: 7px 14px;
+            border: 0;
             border-radius: var(--radius-pill);
-            background: color-mix(in srgb, var(--accent) 12%, transparent);
-            color: var(--accent);
-            border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-            user-select: none;
-        }
-
-        .agent-action i {
-            font-size: 11.5px;
-        }
-
-        .agent-action:hover {
             background: var(--accent);
-            color: #111111;
-            border-color: var(--accent);
-            transform: translateY(-2px);
-            box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent);
+            color: var(--accent-text, #111);
+            color: contrast-color(var(--accent));
+            font: 700 12px/1.4 var(--font);
+            cursor: pointer;
+            transition: filter 0.15s ease;
         }
+
+        .agent-action:hover { filter: brightness(1.08); }
+        .agent-action:active { filter: brightness(0.94); }
+        .agent-action:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
         /* ── Reference Source Pills Container & Chips ── */
         .ref-pills-container {
@@ -1819,33 +1530,42 @@
             padding: 0 28px;
         }
 
-        /* Quick Tool Chips Section (Compact & Horizontally Scrollable) */
         .quick-tools {
             display: flex;
             align-items: center;
             gap: 6px;
+            padding-top: 12px;
             margin-bottom: 8px;
-            padding: 4px 8px;
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-pill);
-            overflow-x: auto;
-            overflow-y: hidden;
-            white-space: nowrap;
-            flex-wrap: nowrap;
-            justify-content: flex-start;
-            scroll-behavior: smooth;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
         }
 
-        .quick-tools::-webkit-scrollbar {
-            display: none;
-            height: 0;
-            width: 0;
+        #ai-chat-view .tool-chip {
+            border-radius: 8px;
+            padding: 0 9px;
+            height: 30px;
+            background: transparent;
+            color: var(--text-dim);
+            box-shadow: none;
+            font-size: 12px;
+            transform: none;
         }
+        #ai-chat-view .tool-chip:hover { background: var(--hover); color: var(--text); }
+        #ai-chat-view .tool-chip i { color: inherit; }
+        #more-chat-tools { anchor-name: --more-tools; }
+        #chat-tools-menu {
+            position: fixed;
+            position-anchor: --more-tools;
+            inset: auto;
+            right: anchor(right);
+            bottom: calc(anchor(top) + 6px);
+            margin: 0;
+            padding: 5px;
+            background: var(--panel-bg);
+            border: 1px solid var(--input-border);
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+        }
+        #chat-tools-menu:popover-open { display: grid; }
+        #ai-chat-view #chat-tools-menu .tool-chip { border: 0; gap: 10px; height: 34px; }
 
         .tool-chip {
             background: var(--bg);
@@ -2405,6 +2125,7 @@
 
         /* Center Scrollable Canvas / Artwork Feed */
         .studio-canvas-scroll {
+            container-type: size;
             flex: 1;
             min-height: 0;
             overflow-y: auto;
@@ -2412,7 +2133,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 16px;
+            gap: 24px;
             scroll-behavior: smooth;
         }
 
@@ -2423,258 +2144,58 @@
             padding: 30px 0 16px;
         }
 
-        /* 1. Empty / Hero Welcome Canvas */
-        .ais-empty-state {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-align: center;
-            gap: 10px;
-            max-width: 720px;
-            width: 100%;
-            padding: 14px 6px;
-            margin: auto 0;
-            animation: fadeIn 0.3s ease;
+        .ai-image-studio-view { container: studio / inline-size; }
+        .ais-empty-state, .ais-scanner-stage {
+            width: min(100%, 760px);
+            margin: auto;
+            flex: none;
         }
-
-        .ais-hero-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 12px;
-            border-radius: var(--radius-pill);
-            background: var(--accent-dim);
-            border: 1px solid var(--accent-border);
-            font-size: 11px;
-            font-weight: 800;
-            color: var(--accent);
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-            margin-bottom: 2px;
-        }
-
-        .ais-hero-title {
-            font-family: var(--title-font);
-            font-size: 24px;
-            font-weight: 800;
-            color: var(--text);
-            margin: 0;
-            letter-spacing: -0.4px;
-        }
-
-        .ais-hero-desc {
-            font-size: 13px;
-            color: var(--text-dim);
-            max-width: 520px;
-            margin: 0 0 10px 0;
-            line-height: 1.5;
-        }
-
-        .ais-starter-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 12px;
-            width: 100%;
-        }
-
-        @media (max-width: 650px) {
-            .ais-starter-grid { grid-template-columns: 1fr; }
-            .ais-hero-title { font-size: 20px; }
-        }
-
+        .ais-empty-state { display: flex; flex-direction: column; gap: 7px; }
+        .ais-empty-state h2 { font-size: 23px; letter-spacing: -.7px; }
+        .ais-empty-state p { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+        .ais-starter-grid { margin-top: 12px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
         .ais-starter-card {
-            display: flex;
+            display: grid;
+            grid-template-columns: 1fr auto;
             align-items: center;
-            gap: 14px;
-            padding: 14px 18px;
-            border-radius: var(--radius-lg);
-            background: var(--bg);
-            border: 1px solid var(--border);
+            background: var(--input-bg);
+            border: 1px solid var(--input-border);
             cursor: pointer;
-            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
             text-align: left;
-            box-shadow: var(--shadow-sm);
+            color: var(--text);
+            border-radius: 14px;
+            overflow: hidden;
+            font: 13px var(--font);
         }
-
-        .ais-starter-card:hover {
-            transform: translateY(-2px);
+        .ais-starter-card:is(:hover, :focus-visible, [aria-pressed="true"]) {
             border-color: var(--accent);
-            box-shadow: var(--shadow-md);
-            background: var(--card-bg);
+            background: color-mix(in srgb, var(--accent) 8%, var(--input-bg));
         }
-
-        .ais-starter-info {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            flex: 1;
-            min-width: 0;
+        .ais-starter-card img {
+            grid-column: 1 / -1;
+            display: block;
+            width: 100%;
+            height: clamp(84px, min(27cqw, calc(50cqh - 92px)), 210px);
+            object-fit: cover;
         }
-
-        .ais-starter-info strong {
-            font-size: 13.5px;
-            font-weight: 700;
-            color: var(--text);
-        }
-
-        .ais-starter-info span {
-            font-size: 11.5px;
+        .ais-starter-card img[src$="midnight.webp"] { object-position: 50% 16%; }
+        .ais-starter-card strong { padding: 12px; }
+        .ais-starter-card span {
+            margin-right: 10px;
+            padding: 4px 8px;
+            border-radius: 6px;
             color: var(--text-dim);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        /* 2. Neural Progress / Scanner Stage */
-        .ais-scanner-stage {
-            position: relative;
-            width: 100%;
-            max-width: 480px;
-            min-height: 200px;
-            border-radius: var(--radius-lg, 20px);
-            overflow: hidden;
-            background: rgba(20, 20, 25, 0.75);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35), 0 0 24px rgba(9, 240, 160, 0.08);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 24px;
-            margin: auto 0;
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        body[data-theme="light"] .ais-scanner-stage {
-            background: rgba(255, 255, 255, 0.92);
-            border-color: rgba(0, 0, 0, 0.08);
-            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.06), 0 0 24px rgba(139, 92, 246, 0.08);
-        }
-
-        .ais-studio-orb-inner {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            max-width: 380px;
-            text-align: center;
-            position: relative;
-            z-index: 2;
-        }
-
-        .ais-studio-orb-stage {
-            position: relative;
-            width: 100px;
-            height: 100px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 14px;
-        }
-
-        .ais-studio-orb-glow {
-            position: absolute;
-            inset: -20px;
-            border-radius: 50%;
-            background: radial-gradient(circle at center, color-mix(in srgb, var(--accent, #09F0A0) 40%, transparent) 0%, rgba(139, 92, 246, 0.25) 45%, transparent 70%);
-            filter: blur(16px);
-            animation: orb-glow-pulse 3.2s ease-in-out infinite alternate;
-            pointer-events: none;
-        }
-
-        .ais-studio-orb-slot {
-            position: relative;
-            z-index: 2;
-            width: 80px;
-            height: 80px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .ais-studio-orb-slot canvas {
-            border-radius: 50%;
-            filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent, #09F0A0) 60%, transparent));
-        }
-
-        .ais-studio-orb-info {
-            display: flex;
-            flex-direction: column;
-            width: 100%;
-            gap: 6px;
-            align-items: center;
-        }
-
-        .ais-scanner-title {
-            font-size: 14.5px;
-            font-weight: 800;
-            letter-spacing: 0.3px;
-            background: linear-gradient(135deg, var(--accent, #09F0A0), #A78BFA);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .ais-scanner-subtext {
-            font-size: 12px;
-            color: var(--text-dim);
-            font-weight: 500;
-            min-height: 16px;
-        }
-
-        .ais-scanner-bar-track {
-            width: 100%;
-            height: 5px;
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 999px;
-            overflow: hidden;
-            margin-top: 6px;
-            position: relative;
-        }
-
-        body[data-theme="light"] .ais-scanner-bar-track {
-            background: rgba(0, 0, 0, 0.08);
-        }
-
-        .ais-scanner-bar-fill {
-            height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, var(--accent, #09F0A0), #8B5CF6);
-            border-radius: 999px;
-            transition: width 0.25s ease;
-            box-shadow: 0 0 10px var(--accent);
-        }
-
-        .ais-scanner-footer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            width: 100%;
-            margin-top: 4px;
+            background: var(--hover);
             font-size: 11px;
-            font-weight: 600;
-            color: var(--text-muted);
         }
-
-        .ais-scanner-percent {
-            font-family: 'Space Mono', monospace;
-            font-weight: 700;
-            color: var(--text);
+        .ais-starter-card[aria-pressed="true"] span {
+            background: var(--accent);
+            color: var(--accent-text, #111);
+            color: contrast-color(var(--accent));
         }
-
-        .ais-scanner-engine-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            color: var(--accent);
-            font-weight: 600;
-        }
+        .ais-scanner-stage { flex-direction: column; align-items: center; gap: 16px; font-size: 14px; }
+        .ais-scanner-stage i { font-size: 26px; color: var(--accent); }
+        .studio-canvas-scroll > * { flex-shrink: 0; }
 
         /* 3. Completed Artwork Showcase & Split Comparison View */
         .ais-result-container {
@@ -2690,6 +2211,7 @@
             position: relative;
             width: 100%;
             max-width: 620px;
+            flex-direction: column;
             border-radius: 18px;
             overflow: hidden;
             box-shadow: 0 16px 44px rgba(0, 0, 0, 0.24);
@@ -2718,7 +2240,7 @@
         .studio-raw-img {
             width: 100%;
             height: auto;
-            max-height: 560px;
+            max-height: clamp(145px, calc(100cqh - 102px), 560px);
             display: block;
             object-fit: contain;
             border-radius: 18px;
@@ -2741,7 +2263,7 @@
         .studio-darkroom-canvas {
             width: 100%;
             height: 100%;
-            max-height: 560px;
+            max-height: clamp(145px, calc(100cqh - 102px), 560px);
             display: block;
             object-fit: contain;
             border-radius: 18px;
@@ -2813,66 +2335,33 @@
         .badge-left { left: 14px; }
         .badge-right { right: 14px; color: var(--accent); }
 
-        /* Floating Action Dock */
         .ais-floating-dock {
-            position: absolute;
-            bottom: 12px;
-            left: 50%;
-            transform: translateX(-50%);
             display: flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(14, 14, 18, 0.88);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: var(--radius-pill);
-            padding: 5px 8px;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-            z-index: 10;
-            animation: dockSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-        }
-
-        @keyframes dockSlideUp {
-            from { opacity: 0; transform: translate(-50%, 14px); }
-            to { opacity: 1; transform: translate(-50%, 0); }
-        }
-
-        .ais-dock-btn {
-            background: transparent;
-            border: none;
-            color: #FFFFFF;
-            font-family: var(--font);
-            font-size: 11px;
-            font-weight: 700;
-            padding: 5px 10px;
-            border-radius: var(--radius-pill);
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
+            width: 100%;
+            flex-wrap: wrap;
             gap: 5px;
-            transition: all 0.2s ease;
-            white-space: nowrap;
+            justify-content: center;
+            padding: 8px 4px;
+            background: var(--input-bg);
         }
-
-        .ais-dock-btn:hover {
-            background: rgba(255, 255, 255, 0.2);
-            color: var(--accent);
+        .ais-dock-btn {
+            font: 600 12px var(--font);
+            color: var(--text);
+            background: transparent;
+            border: 0;
+            border-radius: 8px;
+            padding: 8px;
+            cursor: pointer;
         }
-
-        .ais-dock-btn.ais-dock-remix {
-            background: var(--accent);
-            color: #FFFFFF;
-            box-shadow: 0 2px 10px var(--accent-glow);
+        .ais-dock-btn:hover { background: var(--hover); }
+        #studio-download-btn { background: var(--accent); color: var(--accent-text,#111); color: contrast-color(var(--accent)); }
+        @container studio (max-width: 610px) {
+            .ais-dock-btn:not(#studio-download-btn) span { display: none; }
+            .darkroom-header { flex-wrap: wrap; gap: 8px; }
         }
-
-        .ais-dock-btn.ais-dock-remix:hover {
-            filter: brightness(1.1);
-        }
-
-        .ais-dock-regen {
-            padding: 5px 8px;
-            font-size: 11px;
+        @container studio (max-width: 380px) {
+            .ais-dock-btn { padding: 7px; }
+            .ais-dock-btn span { display: none; }
         }
 
         .ais-result-meta-bar {
@@ -3225,41 +2714,52 @@
             padding: 0 28px;
         }
 
-        /* Quick Tool Chips Section (Compact & Horizontally Scrollable) */
-        .studio-quick-tools {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            margin-bottom: 8px;
-            padding: 4px 8px;
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-pill);
-            overflow-x: auto;
-            overflow-y: hidden;
-            white-space: nowrap;
-            flex-wrap: nowrap;
-            justify-content: flex-start;
-            scroll-behavior: smooth;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+        .studio-input-wrapper { max-height: 72%; overflow-y: auto; scrollbar-width: thin; }
+        .studio-tools { display: flex; justify-content: space-between; gap: 4px; margin: 8px 0; }
+        .studio-tools button, #studio-input-container .control-btn, #studio-generate-btn {
+            background: transparent; border: 0; border-radius: 8px; padding: 8px;
+            color: var(--text-dim); cursor: pointer; font: 600 12px var(--font);
+        }
+        .studio-tools button:hover, #studio-input-container .control-btn:hover { background: var(--hover); }
+        .studio-tools i, #studio-generate-btn i { margin-right: 4px; }
+        .studio-fields, #studio-adv-drawer:not([hidden]) {
+            display: grid; grid-template-columns: 1.2fr .85fr 1fr 1.15fr; gap: 8px; margin-bottom: 12px;
+        }
+        #studio-adv-drawer:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(115px,1fr)); }
+        .studio-input-wrapper label { min-width: 0; font-size: 11px; color: var(--text-dim); font-weight: 600; }
+        .studio-fields select, #studio-adv-drawer input {
+            display: block; width: 100%; margin-top: 5px; height: 34px; padding: 0 6px;
+            font: 500 12px var(--font); background: var(--input-bg); color: var(--text);
+            border: 1px solid var(--input-border); border-radius: 8px; text-overflow: ellipsis;
+        }
+        #studio-input-container {
+            position: relative; flex-wrap: wrap; padding: 9px; gap: 4px; border-radius: 16px;
+            background: var(--input-bg); border-color: color-mix(in srgb,var(--text) 18%,transparent); box-shadow: none;
+        }
+        #studio-input-container:focus-within { border-color: var(--accent); }
+        #studio-prompt-input { flex: 0 0 100%; min-height: 58px; max-height: 120px; font-weight: 400; }
+        #studio-prompt-input::placeholder { color: var(--text-dim); }
+        #studio-generate-btn { margin-left: auto; background: var(--accent); color: var(--accent-text,#111); color: contrast-color(var(--accent)); padding: 10px 15px; }
+        #studio-generate-btn:disabled { opacity: .55; cursor: wait; }
+        #studio-error:not(:empty) { padding: 9px 12px; background: var(--hover); border-radius: 9px; font-size: 12px; line-height: 1.5; }
+        @container studio (max-width: 445px) {
+            .studio-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+            .studio-input-wrapper { padding: 0 12px 12px; }
+            .studio-canvas-scroll { padding: 16px 12px; }
+            .studio-tools button { font-size: 11px; padding: 6px 3px; }
+            .ais-starter-grid { gap: 8px; margin-top: 5px; }
+            .ais-starter-card img { height: clamp(58px, min(26cqw, calc(50cqh - 80px)), 110px); }
+            .ais-starter-card span { grid-column: 1 / -1; margin: 0; padding: 0 8px 8px; background: transparent; }
+            .ais-starter-card strong { grid-column: 1 / -1; padding: 8px 8px 3px; }
+            .ais-starter-card[aria-pressed="true"] span { background: transparent; color: var(--text); }
+            .ais-empty-state p { font-size: 12px; }
+            .ais-empty-state h2 { font-size: 20px; }
+            .ais-starter-card strong { font-size: 12px; }
         }
 
-        .studio-quick-tools::-webkit-scrollbar {
-            display: none;
-            height: 0;
-            width: 0;
+        @container (max-height: 320px) {
+            .ais-empty-state p { display: none; }
         }
-
-        .ais-tool-chip-active {
-            border-color: var(--accent-border) !important;
-            color: var(--accent) !important;
-            background: var(--accent-dim) !important;
-        }
-
-        /* Img2Img Reference Bar */
         .studio-ref-img-bar {
             display: flex;
             align-items: center;
@@ -3327,296 +2827,6 @@
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-        }
-
-        .studio-ref-slider-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .studio-ref-strength-label {
-            font-size: 11px;
-            color: var(--text-dim);
-            white-space: nowrap;
-        }
-
-        .studio-ref-strength-label b {
-            color: var(--accent);
-        }
-
-        .ref-range {
-            max-width: 140px;
-        }
-
-        /* Expandable Pro Tuning Drawer */
-        .studio-adv-drawer {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-lg);
-            padding: 14px 16px;
-            margin-bottom: 8px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            animation: slideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-            max-height: 280px;
-            overflow-y: auto;
-        }
-
-        .adv-section-title {
-            font-size: 11px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: var(--text-dim);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .adv-section-title i {
-            color: var(--accent);
-        }
-
-        /* Model Segmented Pills inside Drawer */
-        .ais-engine-pills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-
-        .ais-engine-pill {
-            padding: 5px 11px;
-            border-radius: var(--radius-pill);
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text-dim);
-            font-family: var(--font);
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            transition: all 0.2s ease;
-        }
-
-        .ais-engine-pill:hover {
-            color: var(--text);
-            border-color: var(--accent-border);
-        }
-
-        .ais-engine-pill.active {
-            background: var(--accent) !important;
-            color: #FFFFFF !important;
-            border-color: var(--accent) !important;
-            box-shadow: 0 2px 8px var(--accent-glow);
-        }
-
-        .ais-engine-pill.active i {
-            color: #FFFFFF !important;
-        }
-
-        /* Cloud Row */
-        .ais-cloud-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            background: var(--bg);
-            border: 1px dashed var(--border);
-            border-radius: var(--radius-md);
-            padding: 8px 12px;
-            font-size: 11.5px;
-        }
-
-        .ais-cloud-tabs {
-            display: flex;
-            gap: 6px;
-        }
-
-        .ais-cloud-tab {
-            padding: 4px 10px;
-            border-radius: var(--radius-pill);
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            color: var(--text-dim);
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            transition: all 0.2s ease;
-        }
-
-        .ais-cloud-tab.active {
-            background: var(--accent);
-            color: #FFFFFF;
-            border-color: var(--accent);
-        }
-
-        /* Style Chips inside Drawer */
-        .ais-chips-scroll {
-            display: flex;
-            gap: 6px;
-            overflow-x: auto;
-            padding-bottom: 4px;
-            scrollbar-width: thin;
-        }
-
-        .ais-preset-chip {
-            padding: 4px 10px;
-            border-radius: var(--radius-pill);
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text-dim);
-            font-family: var(--font);
-            font-size: 11px;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-            flex-shrink: 0;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            transition: all 0.2s ease;
-        }
-
-        .ais-preset-chip:hover {
-            color: var(--text);
-            border-color: var(--accent-border);
-        }
-
-        .ais-preset-chip.active {
-            background: var(--accent-dim) !important;
-            color: var(--accent) !important;
-            border-color: var(--accent) !important;
-            box-shadow: 0 1px 6px var(--accent-glow);
-        }
-
-        /* Aspect Ratio Pills inside Drawer */
-        .ais-aspect-pills {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-        }
-
-        .ais-aspect-btn {
-            padding: 5px 10px;
-            border-radius: var(--radius-sm);
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text-dim);
-            font-family: var(--font);
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.2s ease;
-        }
-
-        .ais-aspect-btn:hover {
-            color: var(--text);
-            border-color: var(--accent-border);
-        }
-
-        .ais-aspect-btn.active {
-            background: var(--accent-dim);
-            color: var(--accent);
-            border-color: var(--accent);
-        }
-
-        .ais-aspect-icon {
-            display: inline-block;
-            border: 1.5px solid currentColor;
-            border-radius: 2px;
-        }
-
-        .ratio-1-1 { width: 11px; height: 11px; }
-        .ratio-16-9 { width: 15px; height: 9px; }
-        .ratio-9-16 { width: 9px; height: 15px; }
-        .ratio-4-3 { width: 13px; height: 10px; }
-
-        .ais-adv-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-        }
-
-        @media (max-width: 650px) {
-            .ais-adv-grid { grid-template-columns: 1fr; }
-        }
-
-        .ais-adv-field {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .ais-adv-field label {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-dim);
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .ais-input {
-            width: 100%;
-            height: 36px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            padding: 0 10px;
-            font-family: var(--font);
-            font-size: 11.5px;
-            color: var(--text);
-            outline: none;
-            box-sizing: border-box;
-            transition: all 0.2s ease;
-        }
-
-        .ais-input:focus {
-            border-color: var(--accent);
-        }
-
-        .ais-seed-row {
-            display: flex;
-            gap: 6px;
-        }
-
-        .ais-seed-rand-btn {
-            width: 36px;
-            height: 36px;
-            border-radius: var(--radius-sm);
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text-dim);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-            flex-shrink: 0;
-        }
-
-        .ais-seed-rand-btn:hover {
-            color: var(--accent);
-            border-color: var(--accent);
-        }
-
-        .ais-adv-arrow {
-            font-size: 9px;
-            transition: transform 0.2s ease;
-        }
-
-        .ais-adv-arrow.open {
-            transform: rotate(180deg);
         }
 
         /* Fullscreen Lightbox Modal */
@@ -3775,13 +2985,7 @@
         }
 
         .chat-orb-ambient-glow {
-            position: absolute;
-            inset: -24px;
-            border-radius: 50%;
-            background: radial-gradient(circle at center, color-mix(in srgb, var(--accent, #09F0A0) 40%, transparent) 0%, rgba(139, 92, 246, 0.25) 45%, transparent 70%);
-            filter: blur(16px);
-            animation: orb-glow-pulse 3.2s ease-in-out infinite alternate;
-            pointer-events: none;
+            display: none;
         }
 
         @keyframes orb-glow-pulse {
@@ -3823,10 +3027,7 @@
             font-size: 13px;
             font-weight: 800;
             letter-spacing: 0.5px;
-            background: linear-gradient(135deg, var(--accent, #09F0A0), #A78BFA);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
+            color: var(--text);
             display: inline-flex;
             align-items: center;
             gap: 6px;
@@ -3857,7 +3058,7 @@
         .chat-orb-progress-fill {
             height: 100%;
             width: 8%;
-            background: linear-gradient(90deg, var(--accent, #09F0A0), #8B5CF6);
+            background: var(--accent);
             border-radius: 999px;
             transition: width 0.25s ease;
             box-shadow: 0 0 10px var(--accent);
@@ -3985,15 +3186,91 @@
             box-shadow: 0 4px 12px rgba(0,0,0,0.3);
             z-index: 10;
         }
+
+        /* Dark Mode: Zero Shadows */
+        html[data-theme="dark"] *,
+        html[data-theme="dark"] *::before,
+        html[data-theme="dark"] *::after,
+        body[data-theme="dark"] *,
+        body[data-theme="dark"] *::before,
+        body[data-theme="dark"] *::after {
+            box-shadow: none !important;
+            text-shadow: none !important;
+        }
+        /* Chat controls share one visual hierarchy in both themes. */
+        .ai-header { padding: 0 16px; height: 54px; border-bottom: none; }
+        body.fullscreen-mode .ai-header { border-bottom: 1px solid var(--border); }
+        .ai-brand { gap: 8px; min-width: 0; }
+        .ai-title-text { min-width: 0; white-space: nowrap; }
+        .model-badge {
+            color: var(--text-dim);
+            background: transparent;
+            border: none;
+            padding: 0;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .ai-controls { gap: 2px; }
+        .ai-header .control-btn, #ai-input-container .control-btn {
+            border-radius: 9px;
+            border: 0;
+            background: transparent;
+            color: var(--text-dim);
+            transform: none;
+        }
+        .ai-header .control-btn:hover, #ai-input-container .control-btn:hover {
+            background: var(--hover);
+            color: var(--text);
+        }
+        #ai-input-container {
+            flex-wrap: wrap;
+            gap: 3px;
+            background: var(--input-bg);
+            border: 1px solid color-mix(in srgb, var(--text) 17%, transparent);
+            border-radius: 17px;
+            padding: 8px;
+            box-shadow: none;
+        }
+        #ai-input-container:focus-within { border-color: var(--accent); }
+        #ai-query { flex: 0 0 100%; font-weight: 400; }
+        #ai-query::placeholder { color: var(--text-dim); font-weight: 400; }
+        #ai-send { margin-left: auto; box-shadow: none; }
+        #ai-active-tab-bar { background: transparent; padding-inline: 3px; gap: 6px; }
+        #btn-attach-active-tab {
+            background: var(--hover);
+            color: var(--text);
+            border-radius: 7px;
+            padding: 5px 8px;
+        }
+        #btn-attach-active-tab[aria-pressed="true"] { background: var(--accent-dim); }
+        .msg-model-tag { display: none; }
+        .msg-persona-badge { color: var(--text-dim); border: 0; background: var(--hover); }
+        .msg-footer-bar { margin-top: 0; padding: 0; }
+        .msg-action-btn { border: 0; background: transparent; padding: 6px; border-radius: 6px; }
+        .msg-sender-header { margin-bottom: 2px; }
+        @media (max-width: 440px) {
+            .ai-input-wrapper { padding: 0 12px 12px; }
+            .messages-scroll { padding: 18px 15px; }
+            .ai-header { padding: 0 10px; }
+            .ai-header .model-badge, .active-tab-host { display: none !important; }
+            .quick-tools { gap: 4px; }
+            #ai-chat-view .quick-tools > .tool-chip { padding: 0 7px; font-size: 11px; }
+            .quick-tools > .tool-chip:not(#more-chat-tools) i { display: none; }
+        }
+        @media (max-width: 330px) {
+            .ai-header .control-btn { width: 28px; }
+            #ai-chat-view .quick-tools > .tool-chip { padding: 0 4px; }
+        }
     </style>
+    <link rel="stylesheet" href="ai-sidebar.css">
 </head>
 <body data-theme="dark">
     <script>
         (function () {
             const t = localStorage.getItem('ocal-settings-theme') || 'dark';
             document.body.setAttribute('data-theme', t);
-            const isFullscreenParam = new URLSearchParams(window.location.search).get('fullscreen') === 'true';
-            if (isFullscreenParam || window.innerWidth > 600) {
+            if (window.innerWidth >= 800) {
                 document.body.classList.add('fullscreen-mode');
             }
         })();
@@ -4011,60 +3288,60 @@
                         <span class="sidebar-pro-pill">PRO</span>
                     </div>
                 </div>
+                <button class="history-action-btn" id="collapse-history" title="Collapse sidebar" aria-label="Collapse sidebar"><i class="fas fa-angles-left"></i></button>
             </div>
 
-            <!-- Mode Switcher Pill -->
+            <!-- Workspace modes -->
             <div class="gemini-mode-pill">
-                <button class="gemini-mode-btn active" id="mode-btn-chat">
+                <button class="gemini-mode-btn active" id="mode-btn-chat" aria-pressed="true">
                     <i class="fas fa-comments"></i> <span>Chat</span>
                 </button>
-                <button class="gemini-mode-btn" id="mode-btn-studio">
+                <button class="gemini-mode-btn" id="mode-btn-studio" aria-pressed="false">
                     <i class="fas fa-wand-magic-sparkles"></i> <span>Studio</span>
                 </button>
             </div>
 
-            <!-- Personality Mood Selector -->
-            <div class="gemini-section-title">
-                <span>Personality Mood</span>
-                <span id="active-persona-indicator" style="font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase;">Pro</span>
-            </div>
-            <div class="persona-pill-grid" id="persona-pill-grid">
-                <button class="persona-chip active" data-persona="professional" title="Professional Assistant">
-                    <i class="fas fa-briefcase" style="color: #10B981;"></i> <span>Pro</span>
-                </button>
-                <button class="persona-chip" data-persona="funny" title="Witty Companion">
-                    <i class="fas fa-face-laugh-beam" style="color: #F59E0B;"></i> <span>Witty</span>
-                </button>
-                <button class="persona-chip" data-persona="bf" title="Supportive Boyfriend Vibe">
-                    <i class="fas fa-heart" style="color: #3B82F6;"></i> <span>BF</span>
-                </button>
-                <button class="persona-chip" data-persona="gf" title="Affectionate Girlfriend Vibe">
-                    <i class="fas fa-heart" style="color: #EC4899;"></i> <span>GF</span>
-                </button>
-                <button class="persona-chip" data-persona="wife" title="Caring & Bossy Wife Vibe">
-                    <i class="fas fa-ring" style="color: #F97316;"></i> <span>Wife</span>
-                </button>
-                <button class="persona-chip" data-persona="tech" title="Tech Master">
-                    <i class="fas fa-code" style="color: #8B5CF6;"></i> <span>Tech</span>
-                </button>
-                <button class="persona-chip" data-persona="calm" title="Mindful Coach">
-                    <i class="fas fa-leaf" style="color: #06B6D4;"></i> <span>Calm</span>
-                </button>
-                <button class="persona-chip" data-persona="custom" title="Custom Setup">
-                    <i class="fas fa-user-gear" style="color: var(--accent);"></i> <span>Custom</span>
-                </button>
-            </div>
+            <button id="new-chat-btn"><i class="fas fa-plus"></i> New chat</button>
 
-            <!-- Action Navigation Items -->
-            <button class="gemini-nav-item" id="new-chat-btn">
-                <i class="fas fa-plus"></i> <span>New chat</span>
-            </button>
-            <button class="gemini-nav-item" id="nav-images-btn">
-                <i class="fas fa-image"></i> <span>Images</span>
-            </button>
+            <details class="persona-picker" id="persona-picker">
+                <summary>
+                    <i id="persona-symbol" class="fas fa-briefcase"></i>
+                    <span><small>Personality</small><strong id="active-persona-indicator">Professional</strong></span>
+                    <i class="fas fa-chevron-down"></i>
+                </summary>
+                <div class="persona-pill-grid" id="persona-pill-grid">
+                    <button class="persona-chip active" data-persona="professional" title="Professional Assistant">
+                        <i class="fas fa-briefcase" style="color: #10B981;"></i> <span>Professional</span>
+                    </button>
+                    <button class="persona-chip" data-persona="funny" title="Witty Companion">
+                        <i class="fas fa-face-laugh-beam" style="color: #F59E0B;"></i> <span>Witty</span>
+                    </button>
+                    <button class="persona-chip" data-persona="bf" title="Supportive Boyfriend Vibe">
+                        <i class="fas fa-heart" style="color: #3B82F6;"></i> <span>Boyfriend</span>
+                    </button>
+                    <button class="persona-chip" data-persona="gf" title="Affectionate Girlfriend Vibe">
+                        <i class="fas fa-heart" style="color: #EC4899;"></i> <span>Girlfriend</span>
+                    </button>
+                    <button class="persona-chip" data-persona="wife" title="Caring & Bossy Wife Vibe">
+                        <i class="fas fa-ring" style="color: #F97316;"></i> <span>Wife</span>
+                    </button>
+                    <button class="persona-chip" data-persona="tech" title="Tech Master">
+                        <i class="fas fa-code" style="color: #8B5CF6;"></i> <span>Tech</span>
+                    </button>
+                    <button class="persona-chip" data-persona="calm" title="Mindful Coach">
+                        <i class="fas fa-leaf" style="color: #06B6D4;"></i> <span>Calm</span>
+                    </button>
+                    <button class="persona-chip" data-persona="custom" title="Custom Setup">
+                        <i class="fas fa-user-gear" style="color: var(--accent);"></i> <span>Custom</span>
+                    </button>
+                </div>
+            </details>
 
-            <!-- Recents Section -->
-            <div class="gemini-section-title">Recents</div>
+            <div class="history-heading">Recent chats <span id="history-count"></span></div>
+            <label class="history-search">
+                <i class="fas fa-magnifying-glass"></i>
+                <input type="search" id="history-search" placeholder="Search chats" aria-label="Search chats">
+            </label>
             <div class="history-list" id="history-list">
                 <!-- Dynamically loaded chat history -->
             </div>
@@ -4104,19 +3381,19 @@
                     </div>
                 </div>
                 <div class="ai-controls">
-                    <button class="control-btn" id="toggle-history" title="Chat History"><i class="fas fa-history"></i></button>
+                    <button class="control-btn" id="toggle-history" title="Show sidebar" aria-label="Show sidebar"><i class="fas fa-history"></i></button>
                     <button class="control-btn" id="fullscreen-toggle" title="Full Screen Workspace"><i class="fas fa-expand-alt"></i></button>
-                    <button class="control-btn" id="clear-chat" title="Clear Chat"><i class="fas fa-trash-can"></i></button>
+                    <button class="control-btn" id="clear-chat" title="New chat"><i class="fas fa-pen-to-square"></i></button>
                     <button class="control-btn" id="close-ai" title="Close"><i class="fas fa-times"></i></button>
                 </div>
             </div>
 
             <!-- Tab Switcher (Visible in sidebar mode) -->
             <div class="ai-nav-bar" id="ai-nav-bar">
-                <button class="ai-nav-tab active" id="nav-tab-chat">
+                <button class="ai-nav-tab active" id="nav-tab-chat" aria-pressed="true">
                     <i class="fas fa-comments"></i> <span>Chat</span>
                 </button>
-                <button class="ai-nav-tab" id="nav-tab-image">
+                <button class="ai-nav-tab" id="nav-tab-image" aria-pressed="false">
                     <i class="fas fa-wand-magic-sparkles"></i> <span>Image Studio</span>
                 </button>
             </div>
@@ -4127,58 +3404,54 @@
                 <div class="ai-chat-view" id="ai-chat-view">
                     <!-- Hero Greeting Title & Starter Cards -->
                     <div class="gemini-hero-container" id="gemini-hero-container">
-                        <div class="gemini-hero-badge">
-                            <span class="hero-badge-dot"></span>
-                            <span>Ocal Intelligence Suite</span>
-                        </div>
                         <h1 class="gemini-hero-title" id="gemini-hero-title">
                             Good afternoon, <span class="sp-user-name-highlight">Nick</span>
                         </h1>
                         <div class="gemini-hero-subtitle-row">
-                            <i class="fas fa-quote-left motd-quote-icon"></i>
-                            <span class="gemini-hero-subtitle">The secret of getting ahead is simply getting started.</span>
+                            <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                            <span class="gemini-hero-subtitle">What would you like to do?</span>
                         </div>
                         <div class="hero-prompt-grid">
-                            <div class="hero-prompt-card" data-prompt="Summarize the current page with key bullet points">
+                            <button type="button" class="hero-prompt-card" data-prompt="Summarize the current page with key bullet points">
                                 <div class="hero-prompt-icon-wrap icon-emerald">
                                     <i class="fas fa-file-lines"></i>
                                 </div>
                                 <div class="hero-prompt-text">
-                                    <strong>Summarize Page</strong>
-                                    <span>Get key points & insights</span>
+                                    <strong>Summarize this page</strong>
+                                    <span>See the key points</span>
                                 </div>
                                 <div class="hero-prompt-arrow"><i class="fas fa-arrow-right"></i></div>
-                            </div>
-                            <div class="hero-prompt-card" data-prompt="Open Image Studio and generate a futuristic sci-fi city artwork">
+                            </button>
+                            <button type="button" class="hero-prompt-card" data-prompt="Open Image Studio and generate a futuristic sci-fi city artwork">
                                 <div class="hero-prompt-icon-wrap icon-purple">
                                     <i class="fas fa-wand-magic-sparkles"></i>
                                 </div>
                                 <div class="hero-prompt-text">
-                                    <strong>Generate Artwork</strong>
-                                    <span>Create 8K images in Studio</span>
+                                    <strong>Create an image</strong>
+                                    <span>Open Image Studio</span>
                                 </div>
                                 <div class="hero-prompt-arrow"><i class="fas fa-arrow-right"></i></div>
-                            </div>
-                            <div class="hero-prompt-card" data-prompt="Help me configure my browser settings and privacy options">
+                            </button>
+                            <button type="button" class="hero-prompt-card" data-prompt="Help me configure my browser settings and privacy options">
                                 <div class="hero-prompt-icon-wrap icon-blue">
                                     <i class="fas fa-sliders"></i>
                                 </div>
                                 <div class="hero-prompt-text">
-                                    <strong>Browser Settings</strong>
-                                    <span>Tweak privacy & theme</span>
+                                    <strong>Browser settings</strong>
+                                    <span>Adjust privacy and theme</span>
                                 </div>
                                 <div class="hero-prompt-arrow"><i class="fas fa-arrow-right"></i></div>
-                            </div>
-                            <div class="hero-prompt-card" data-prompt="Search my saved bookmarks and history for recent tabs">
+                            </button>
+                            <button type="button" class="hero-prompt-card" data-prompt="Search my saved bookmarks and history for recent tabs">
                                 <div class="hero-prompt-icon-wrap icon-amber">
                                     <i class="fas fa-bookmark"></i>
                                 </div>
                                 <div class="hero-prompt-text">
-                                    <strong>Find Bookmarks</strong>
-                                    <span>Organize saved pages</span>
+                                    <strong>Find bookmarks</strong>
+                                    <span>Browse saved pages</span>
                                 </div>
                                 <div class="hero-prompt-arrow"><i class="fas fa-arrow-right"></i></div>
-                            </div>
+                            </button>
                         </div>
                     </div>
 
@@ -4202,11 +3475,16 @@
                     <div class="ai-input-wrapper">
                         <div class="quick-tools">
                             <button class="tool-chip" id="tool-summarize"><i class="fas fa-file-lines"></i> Summarize</button>
-                            <button class="tool-chip" id="tool-status"><i class="fas fa-chart-pie"></i> Status</button>
-                            <button class="tool-chip" id="tool-settings"><i class="fas fa-sliders"></i> My Settings</button>
-                            <button class="tool-chip" id="tool-bookmarks"><i class="fas fa-bookmark"></i> Bookmarks</button>
-                            <button class="tool-chip" id="tool-email"><i class="fas fa-paper-plane"></i> Email</button>
-                            <button class="tool-chip" id="tool-help"><i class="fas fa-circle-question"></i> Help</button>
+                            <button class="tool-chip" id="tool-compare-tabs" title="Review selected tabs before sending"><i class="fas fa-code-compare"></i> Compare</button>
+                            <button class="tool-chip" id="tool-next-steps" title="Draft a checklist from this page"><i class="fas fa-list-check"></i> Next steps</button>
+                            <button class="tool-chip" id="more-chat-tools" popovertarget="chat-tools-menu" aria-label="More tools" title="More tools"><i class="fas fa-ellipsis"></i></button>
+                            <div popover id="chat-tools-menu">
+                                <button class="tool-chip" id="tool-status"><i class="fas fa-chart-pie"></i> Status</button>
+                                <button class="tool-chip" id="tool-settings"><i class="fas fa-sliders"></i> My Settings</button>
+                                <button class="tool-chip" id="tool-bookmarks"><i class="fas fa-bookmark"></i> Bookmarks</button>
+                                <button class="tool-chip" id="tool-email"><i class="fas fa-paper-plane"></i> Email</button>
+                                <button class="tool-chip" id="tool-help"><i class="fas fa-circle-question"></i> Help</button>
+                            </div>
                         </div>
                         <!-- Live Active Tab Awareness Bar -->
                         <div id="ai-active-tab-bar" class="active-tab-bar" style="display: none;">
@@ -4255,10 +3533,10 @@
                             </div>
 
                             <input type="file" id="ai-file-input" accept=".pdf,.doc,.docx,.txt,.md,.markdown,.rtf,.csv,.tsv,.json,.log,.js,.ts,.jsx,.tsx,.py,.java,.cpp,.c,.cs,.go,.rs,.sql,.html,.css,image/*" style="display: none;">
+                            <textarea id="ai-query" placeholder="Ask Ocal AI or type @ to add a tab" aria-label="Message Ocal AI" rows="1"></textarea>
                             <button id="ai-tab-attach-btn" class="control-btn tab-attach-btn" title="Mention & Attach Tab (@tab)"><i class="fas fa-at"></i></button>
                             <button id="ai-attach-btn" class="control-btn" title="Attach file"><i class="fas fa-paperclip"></i></button>
                             <button id="btnVoiceMic" class="control-btn voice-mic-btn" title="Voice Dictation (Click to speak)"><i class="fas fa-microphone"></i></button>
-                            <textarea id="ai-query" placeholder="Ask Ocal AI or type @tab..." rows="1"></textarea>
                             <button id="ai-send" class="send-btn" title="Send message"><i class="fas fa-arrow-up"></i></button>
                         </div>
                     </div>
@@ -4270,67 +3548,38 @@
                     <div class="studio-canvas-scroll" id="studio-canvas-scroll">
                         <!-- 1. Inspiring Hero Canvas (when empty) -->
                         <div class="ais-empty-state" id="ais-empty-state">
-                            <div class="ais-hero-badge">
-                                <span class="hero-badge-dot"></span>
-                                <span>AI Image Studio Pro 4K</span>
-                            </div>
-                            <h2 class="ais-hero-title">Transform Imagination into Reality</h2>
-                            <p class="ais-hero-desc">Type your vision in the studio dock below, attach reference photos for Img2Img, or tap any concept to generate instantly:</p>
+                            <h2>Image <strong>Studio</strong></h2>
+                            <p>Select a preview to customize its prompt and style.</p>
                             <div class="ais-starter-grid">
-                                <div class="ais-starter-card" data-prompt="A futuristic holographic bonsai tree glowing with cyan and violet light in a dark minimalist room, 8k resolution, octane render, Ray Tracing, serene aesthetic" data-style="3D Pixar">
-                                    <div class="hero-prompt-icon-wrap icon-purple"><i class="fas fa-seedling"></i></div>
-                                    <div class="ais-starter-info">
-                                        <strong>Holographic Bonsai</strong>
-                                        <span>Cyberpunk & 3D Render</span>
-                                    </div>
-                                    <div class="hero-prompt-arrow"><i class="fas fa-arrow-right"></i></div>
-                                </div>
-                                <div class="ais-starter-card" data-prompt="Epic close-up portrait of a cybernetic warrior with glowing gold ocular implants, rain pouring down, neon reflections on titanium armor, hyperrealistic 8k" data-style="Photorealistic">
-                                    <div class="hero-prompt-icon-wrap icon-blue"><i class="fas fa-shield-halved"></i></div>
-                                    <div class="ais-starter-info">
-                                        <strong>Titanium Cyber Warrior</strong>
-                                        <span>Hyper-Realistic 8K</span>
-                                    </div>
-                                    <div class="hero-prompt-arrow"><i class="fas fa-arrow-right"></i></div>
-                                </div>
-                                <div class="ais-starter-card" data-prompt="Dreamy anime girl watching a glowing shooting star shower on a grassy hill at twilight, Makoto Shinkai art style, breathtaking clouds, vibrant colors" data-style="Anime">
-                                    <div class="hero-prompt-icon-wrap icon-emerald"><i class="fas fa-star"></i></div>
-                                    <div class="ais-starter-info">
-                                        <strong>Twilight Starlight</strong>
-                                        <span>Makoto Shinkai Anime</span>
-                                    </div>
-                                    <div class="hero-prompt-arrow"><i class="fas fa-arrow-right"></i></div>
-                                </div>
-                                <div class="ais-starter-card" data-prompt="Mystical floating islands with cascading waterfalls over a sea of clouds, ancient crystalline ruins, golden hour sunlight, majestic fantasy landscape" data-style="Cinematic">
-                                    <div class="hero-prompt-icon-wrap icon-amber"><i class="fas fa-mountain-sun"></i></div>
-                                    <div class="ais-starter-info">
-                                        <strong>Floating Islands</strong>
-                                        <span>Cinematic Fantasy</span>
-                                    </div>
-                                    <div class="hero-prompt-arrow"><i class="fas fa-arrow-right"></i></div>
-                                </div>
+                                <button class="ais-starter-card" data-prompt="A solitary hiker on a pine ridge overlooking a turquoise lake and layers of mountains at dusk. Long shadows, warm coral sun, expansive framing." data-style="Cinematic">
+                                    <img src="assets/studio/alpine.webp" alt="" width="832" height="466">
+                                    <strong>Alpine dusk</strong><span>Cinematic</span>
+                                </button>
+                                <button class="ais-starter-card" data-prompt="A round matte cobalt ceramic vase with a curved handle and a small cream sphere on a peach plinth, arched backdrop, directional afternoon light, soft shadows and tactile clay." data-style="3D Render">
+                                    <img src="assets/studio/ceramic.webp" alt="" width="832" height="466">
+                                    <strong>Ceramic still life</strong><span>3D Render</span>
+                                </button>
+                                <button class="ais-starter-card" data-prompt="Rooftop view of a midnight city beneath a turquoise crescent moon, violet towers with glowing windows, a bright red train crossing the foreground." data-style="Cyberpunk">
+                                    <img src="assets/studio/midnight.webp" alt="" width="832" height="466">
+                                    <strong>Midnight city</strong><span>Cyberpunk</span>
+                                </button>
+                                <button class="ais-starter-card" data-prompt="A field study of vermilion poppies with ink outlines on ivory cotton paper. Loose translucent washes, olive leaves, asymmetric botanical composition." data-style="Watercolor">
+                                    <img src="assets/studio/poppies.webp" alt="" width="832" height="466">
+                                    <strong>Wild poppies</strong><span>Watercolor</span>
+                                </button>
                             </div>
                         </div>
-
-                        <!-- 2. Clean Neural Diffusion Thinking Orbs Stage -->
-                        <div class="ais-scanner-stage" id="ais-progress-state" style="display: none;">
-                            <div class="ais-studio-orb-inner">
-                                <div class="ais-studio-orb-stage">
-                                    <div class="ais-studio-orb-glow"></div>
-                                    <div class="ais-studio-orb-slot" id="ais-studio-orb-slot"></div>
-                                </div>
-                                <div class="ais-scanner-title" style="margin-top: 14px; font-size: 14px; font-weight: 700; letter-spacing: 0.3px;">
-                                    <i class="fas fa-wand-magic-sparkles"></i>
-                                    <span id="ais-progress-headline">Generating Artwork...</span>
-                                </div>
-                            </div>
+                        <div class="ais-scanner-stage" id="ais-progress-state" style="display:none" role="status">
+                            <i class="fas fa-circle-notch fa-spin"></i>
+                            <strong id="ais-progress-headline">Creating image…</strong>
+                            <button class="tool-chip" id="studio-cancel">Cancel</button>
                         </div>
 
                         <!-- 3. Completed Artwork Showcase with Split Before/After Slider & Advanced Darkroom Processing Suite -->
                         <div class="ais-result-container" id="ais-result-container" style="display: none;">
                             <!-- Split View Canvas Stage Frame -->
                             <div class="ais-img-frame" id="ais-img-frame">
-                                <div class="studio-split-container" id="studio-split-container">
+                                <div class="studio-split-container full-view" id="studio-split-container">
                                     <!-- Original Raw Base Image -->
                                     <img id="studio-raw-img" class="studio-raw-img" alt="Raw AI Generation" />
                                     <!-- Real-time Graded & Sharpened Canvas -->
@@ -4349,12 +3598,12 @@
 
                                     <!-- Comparison Corner Badges -->
                                     <div class="studio-split-badge badge-left">ORIGINAL</div>
-                                    <div class="studio-split-badge badge-right">DARKROOM PRO</div>
+                                    <div class="studio-split-badge badge-right">Edited</div>
                                 </div>
 
                                 <!-- Floating Glass Action Dock -->
                                 <div class="ais-floating-dock">
-                                    <button type="button" class="ais-dock-btn" id="studio-download-btn" title="Download 100% Watermark-Free PNG with Darkroom Grading">
+                                    <button type="button" class="ais-dock-btn" id="studio-download-btn" title="Download PNG with adjustments">
                                         <i class="fas fa-download"></i> <span>Download</span>
                                     </button>
                                     <button type="button" class="ais-dock-btn" id="studio-copy-btn" title="Copy Image Data / Link">
@@ -4372,7 +3621,7 @@
                                     <button type="button" class="ais-dock-btn" id="studio-chat-btn" title="Send artwork into AI Chat">
                                         <i class="fas fa-paper-plane"></i> <span>Chat</span>
                                     </button>
-                                    <button type="button" class="ais-dock-btn ais-dock-regen" id="studio-regen-btn" title="Regenerate with a new seed">
+                                    <button type="button" class="ais-dock-btn ais-dock-regen" id="studio-regen-btn" title="Generate another image">
                                         <i class="fas fa-rotate-right"></i>
                                     </button>
                                 </div>
@@ -4382,7 +3631,6 @@
                             <div class="ais-result-meta-bar">
                                 <span class="ais-prompt-snippet" id="ais-result-prompt-snippet"></span>
                                 <div class="ais-meta-tags">
-                                    <span class="ais-clean-badge"><i class="fas fa-shield-check"></i> Clean HD</span>
                                     <span class="ais-model-badge" id="ais-result-model-badge">FLUX.1</span>
                                 </div>
                             </div>
@@ -4392,12 +3640,11 @@
                                 <div class="darkroom-header">
                                     <div class="darkroom-title">
                                         <i class="fas fa-sliders"></i>
-                                        <span>AI Darkroom & Color Grading</span>
-                                        <span class="darkroom-live-tag"><i class="fas fa-bolt"></i> Realtime 60FPS</span>
+                                        <span>Adjustments</span>
                                     </div>
                                     <div class="darkroom-header-actions">
-                                        <button type="button" class="darkroom-btn-action" id="darkroom-supersample-btn" title="4K Bicubic & Convolution Unsharp Upscaling">
-                                            <i class="fas fa-wand-magic-sparkles"></i> 4K Sharpen
+                                        <button type="button" class="darkroom-btn-action" id="darkroom-supersample-btn" title="Sharpen image at its current size">
+                                            <i class="fas fa-wand-magic-sparkles"></i> Sharpen
                                         </button>
                                         <button type="button" class="darkroom-btn-action darkroom-btn-reset" id="darkroom-reset-btn" title="Reset all adjustments to raw">
                                             <i class="fas fa-rotate-left"></i> Reset
@@ -4456,7 +3703,7 @@
                                     </div>
                                     <div class="dr-slider-group">
                                         <div class="dr-slider-label">
-                                            <span><i class="fas fa-sparkles"></i> 4K AI Sharpness</span>
+                                            <span><i class="fas fa-sparkles"></i> Sharpness</span>
                                             <span class="dr-slider-val" id="val-dr-sharpness">25%</span>
                                         </div>
                                         <input type="range" class="dr-range" id="dr-slider-sharpness" min="0" max="100" value="25">
@@ -4477,50 +3724,31 @@
 
                     <!-- Pinned Omni-Input & Control Dock at the Bottom (Matching .ai-input-wrapper) -->
                     <div class="studio-input-wrapper">
-                        <!-- Quick Tool Chips Bar (Compact & Horizontally Scrollable) -->
-                        <div class="studio-quick-tools" id="studio-quick-tools">
-                            <!-- Model Selector Pill Button -->
-                            <button type="button" class="tool-chip ais-tool-chip-active" id="studio-model-chip" title="Select AI Image Engine">
-                                <i class="fas fa-bolt-lightning"></i> <span id="studio-model-label">FLUX.1</span>
-                            </button>
-                            <!-- Aspect Ratio Pill Button -->
-                            <button type="button" class="tool-chip" id="studio-ratio-chip" title="Cycle Aspect Ratio">
-                                <i class="fas fa-crop-simple"></i> <span id="studio-ratio-label">1:1 Square</span>
-                            </button>
-                            <!-- Quality Mode Pill Button -->
-                            <button type="button" class="tool-chip" id="studio-quality-chip" title="Toggle Resolution">
-                                <i class="fas fa-gem"></i> <span id="studio-quality-label">1K HD</span>
-                            </button>
-                            <!-- Style Presets Button -->
-                            <button type="button" class="tool-chip" id="studio-style-chip" title="Quick Style Preset">
-                                <i class="fas fa-palette"></i> <span id="studio-style-label">Style: All</span>
-                            </button>
-                            <!-- Surprise Me -->
-                            <button type="button" class="tool-chip" id="ais-surprise-btn" title="Surprise Me with an inspiring prompt">
-                                <i class="fas fa-dice"></i> Surprise
-                            </button>
-                            <!-- Enhance -->
-                            <button type="button" class="tool-chip" id="ais-enhance-btn" title="Enhance prompt with cinematic details">
-                                <i class="fas fa-wand-magic-sparkles"></i> Enhance
-                            </button>
-                            <!-- Pro Tuning Drawer Toggle -->
-                            <button type="button" class="tool-chip" id="ais-adv-toggle" title="Pro Diffusion Tuning">
-                                <i class="fas fa-sliders"></i> Pro Tuning <i class="fas fa-chevron-up ais-adv-arrow" id="ais-adv-arrow"></i>
-                            </button>
+                        <div id="studio-error" role="status"></div>
+                        <div class="studio-tools">
+                            <button id="ais-surprise-btn"><i class="fas fa-shuffle"></i> Surprise me</button>
+                            <button id="ais-enhance-btn"><i class="fas fa-wand-magic-sparkles"></i> Enhance</button>
+                            <button id="ais-adv-toggle" aria-expanded="false" aria-controls="studio-adv-drawer"><i class="fas fa-sliders"></i> Options</button>
                         </div>
-
-                        <!-- Img2Img Reference Image Bar (Revealed when reference image is attached) -->
+                        <div id="studio-adv-drawer" hidden>
+                            <label>Exclude<input id="studio-negative-input" placeholder="Details to avoid"></label>
+                            <label id="studio-key-row">Pollinations key<input id="studio-flux-key" type="password" autocomplete="off" placeholder="For this session only"></label>
+                            <label id="studio-seed-row">Seed<input id="studio-seed-value" type="number" min="0" max="2147483647" placeholder="Random"></label>
+                        </div>
+                        <div class="studio-fields">
+                            <label>Model<select id="studio-provider"><option value="gemini">Gemini</option><option value="openai">GPT Image</option><option value="flux">FLUX</option></select></label>
+                            <label>Shape<select id="studio-ratio"><option>1:1</option><option>16:9</option><option>9:16</option><option>4:3</option><option>3:4</option></select></label>
+                            <label>Quality<select id="studio-quality"><option value="standard">Standard</option><option value="high">High</option></select></label>
+                            <label>Style<select id="studio-style"></select></label>
+                        </div>
+                        <!-- Reference Image Bar (Revealed when reference image is attached) -->
                         <div id="studio-ref-img-bar" class="studio-ref-img-bar" style="display: none;">
                             <div class="studio-ref-info">
                                 <img id="studio-ref-thumb" class="studio-ref-thumb" alt="Reference Thumbnail" />
                                 <div class="studio-ref-text">
                                     <div class="studio-ref-header">
-                                        <span class="studio-ref-badge"><i class="fas fa-image"></i> Img2Img Reference</span>
+                                        <span class="studio-ref-badge"><i class="fas fa-image"></i> Reference</span>
                                         <span id="studio-ref-name" class="studio-ref-name">photo.png</span>
-                                    </div>
-                                    <div class="studio-ref-slider-row">
-                                        <span class="studio-ref-strength-label">Influence: <b id="studio-ref-strength-val">65%</b></span>
-                                        <input type="range" id="studio-ref-strength" class="dr-range ref-range" min="10" max="90" value="65">
                                     </div>
                                 </div>
                             </div>
@@ -4529,82 +3757,13 @@
                             </button>
                         </div>
 
-                        <!-- Expandable Pro Tuning Drawer -->
-                        <div class="studio-adv-drawer" id="studio-adv-drawer" style="display: none;">
-                            <!-- Engine Selector Grid inside Drawer -->
-                            <div class="adv-section-title"><i class="fas fa-microchip"></i> Generation Engine</div>
-                            <div class="ais-engine-pills" id="ais-engine-pills">
-                                <button type="button" class="ais-engine-pill active" data-engine="flux"><i class="fas fa-bolt-lightning"></i> FLUX.1</button>
-                                <button type="button" class="ais-engine-pill" data-engine="flux-realism"><i class="fas fa-camera"></i> Photoreal</button>
-                                <button type="button" class="ais-engine-pill" data-engine="flux-anime"><i class="fas fa-paint-brush"></i> Anime</button>
-                                <button type="button" class="ais-engine-pill" data-engine="flux-3d"><i class="fas fa-cube"></i> 3D Render</button>
-                                <button type="button" class="ais-engine-pill" data-engine="turbo"><i class="fas fa-gauge-high"></i> Turbo</button>
-                                <button type="button" class="ais-engine-pill" data-engine="cloud"><i class="fas fa-cloud"></i> Cloud APIs</button>
-                            </div>
-
-                            <!-- Cloud Row -->
-                            <div class="ais-cloud-row" id="ais-cloud-row" style="display: none;">
-                                <label><i class="fas fa-server"></i> Cloud:</label>
-                                <div class="ais-cloud-tabs">
-                                    <button type="button" class="ais-cloud-tab active" data-cloud="openai"><i class="fas fa-brain"></i> OpenAI DALL-E 3</button>
-                                    <button type="button" class="ais-cloud-tab" data-cloud="gemini"><i class="fas fa-wand-magic-sparkles"></i> Google Imagen 3</button>
-                                </div>
-                            </div>
-
-                            <!-- Style Presets Category & Chips inside Drawer -->
-                            <div class="adv-section-title"><i class="fas fa-palette"></i> Artistic Directions</div>
-                            <div class="ais-chips-scroll" id="ais-chips-styles">
-                                <button type="button" class="ais-preset-chip" data-style="Photorealistic, 8k resolution, professional photography, natural lighting, Hasselblad 50mm f/1.2"><i class="fas fa-camera"></i> Realistic</button>
-                                <button type="button" class="ais-preset-chip" data-style="Makoto Shinkai anime style, vibrant atmospheric skies, detailed lineart, trending on Pixiv"><i class="fas fa-paint-brush"></i> Anime</button>
-                                <button type="button" class="ais-preset-chip" data-style="Cyberpunk aesthetic, glowing neon lights, dark moody atmosphere, volumetric fog, Unreal Engine 5"><i class="fas fa-bolt"></i> Cyberpunk</button>
-                                <button type="button" class="ais-preset-chip" data-style="Octane 3D render, Pixar style, subsurface scattering, smooth clay textures, studio lighting"><i class="fas fa-cube"></i> 3D Pixar</button>
-                                <button type="button" class="ais-preset-chip" data-style="Cinematic movie still, 35mm anamorphic lens, shallow depth of field, dramatic shadows, blockbuster color grading"><i class="fas fa-film"></i> Cinematic</button>
-                                <button type="button" class="ais-preset-chip" data-style="Classical fine art oil painting, textured canvas, heavy impasto, dramatic chiaroscuro lighting"><i class="fas fa-palette"></i> Oil Painting</button>
-                                <button type="button" class="ais-preset-chip" data-style="Dark fantasy concept art, mystical fog, ancient runes, epic scale, Greg Rutkowski art"><i class="fas fa-dragon"></i> Dark Fantasy</button>
-                                <button type="button" class="ais-preset-chip" data-style="Delicate watercolor and ink illustration, soft pastel washes, gold leaf details, artistic paper texture"><i class="fas fa-droplet"></i> Watercolor</button>
-                            </div>
-
-                            <!-- Aspect Ratio Pills inside Drawer -->
-                            <div class="adv-section-title"><i class="fas fa-crop"></i> Aspect Ratio & Framing</div>
-                            <div class="ais-aspect-pills">
-                                <button type="button" class="ais-aspect-btn active" data-ratio="1:1" data-w="1024" data-h="1024">
-                                    <span class="ais-aspect-icon ratio-1-1"></span> <span>1:1 Square</span>
-                                </button>
-                                <button type="button" class="ais-aspect-btn" data-ratio="16:9" data-w="1344" data-h="768">
-                                    <span class="ais-aspect-icon ratio-16-9"></span> <span>16:9 Wide</span>
-                                </button>
-                                <button type="button" class="ais-aspect-btn" data-ratio="9:16" data-w="768" data-h="1344">
-                                    <span class="ais-aspect-icon ratio-9-16"></span> <span>9:16 Story</span>
-                                </button>
-                                <button type="button" class="ais-aspect-btn" data-ratio="4:3" data-w="1152" data-h="864">
-                                    <span class="ais-aspect-icon ratio-4-3"></span> <span>4:3 Standard</span>
-                                </button>
-                            </div>
-
-                            <!-- Negative Prompt, Steps, Guidance, Seed -->
-                            <div class="ais-adv-grid">
-                                <div class="ais-adv-field">
-                                    <label><i class="fas fa-ban"></i> Negative Prompt</label>
-                                    <input type="text" id="studio-negative-input" class="ais-input" placeholder="blurry, low quality, deformed hands, extra fingers, text, watermark...">
-                                </div>
-                                <div class="ais-adv-field">
-                                    <label><i class="fas fa-key"></i> Random Seed</label>
-                                    <div class="ais-seed-row">
-                                        <input type="number" id="studio-seed-value" class="ais-input" placeholder="Random (e.g. 849204)">
-                                        <button type="button" class="ais-seed-rand-btn" id="ais-seed-rand-btn" title="Randomize seed"><i class="fas fa-dice"></i></button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Capsule Omni-Input Box (Matched 1:1 with Chat .input-container) -->
                         <div class="input-container" id="studio-input-container">
-                            <input type="file" id="studio-ref-file-input" accept="image/*" style="display: none;">
-                            <button type="button" id="studio-attach-btn" class="control-btn" title="Attach Reference Image (Img2Img / Darkroom)"><i class="fas fa-paperclip"></i></button>
-                            <button type="button" id="studio-voice-mic-btn" class="control-btn voice-mic-btn" title="Voice Dictation (Click to speak)"><i class="fas fa-microphone"></i></button>
-                            <textarea id="studio-prompt-input" placeholder="Describe your visual concept or attach an image to enhance..." rows="1"></textarea>
-                            <button type="button" id="studio-clear-btn" class="control-btn ais-clear-btn" title="Clear prompt" style="display: none;"><i class="fas fa-times"></i></button>
-                            <button type="button" id="studio-generate-btn" class="send-btn" title="Generate Artwork (Ctrl+Enter)"><i class="fas fa-wand-magic-sparkles"></i></button>
+                            <input type="file" id="studio-ref-file-input" accept="image/png,image/jpeg,image/webp" hidden>
+                            <textarea id="studio-prompt-input" aria-label="Image prompt" placeholder="Describe the image you want to create…" rows="2"></textarea>
+                            <button id="studio-attach-btn" class="control-btn" title="Add a reference image"><i class="fas fa-paperclip"></i></button>
+                            <button id="studio-voice-mic-btn" class="control-btn voice-mic-btn" title="Dictate prompt"><i class="fas fa-microphone"></i></button>
+                            <button id="studio-clear-btn" class="control-btn" title="Clear prompt" style="display:none"><i class="fas fa-times"></i></button>
+                            <button id="studio-generate-btn" title="Generate image (Ctrl+Enter)"><i class="fas fa-wand-magic-sparkles"></i> Generate</button>
                         </div>
                     </div>
                 </div>

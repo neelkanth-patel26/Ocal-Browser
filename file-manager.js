@@ -9,7 +9,6 @@ const editPathBtn = document.getElementById('edit-path-btn');
 const copyPathBtn = document.getElementById('copy-path-btn');
 
 const pageTitle = document.getElementById('page-title');
-const pageEyebrow = document.getElementById('page-eyebrow');
 const currentPathEl = document.getElementById('current-path');
 const itemCountEl = document.getElementById('item-count');
 const statItemsCount = document.getElementById('stat-items-count');
@@ -40,7 +39,6 @@ const sortOrderToggle = document.getElementById('sort-order-toggle');
 const sortOrderIcon = document.getElementById('sort-order-icon');
 const sortOrderLbl = document.getElementById('sort-order-lbl');
 
-const sidebarNewFolderBtn = document.getElementById('sidebar-new-folder-btn');
 const topNewFolderBtn = document.getElementById('top-new-folder-btn');
 const drivesListEl = document.getElementById('drives-list');
 const contextMenu = document.getElementById('context-menu');
@@ -197,6 +195,8 @@ function isUnwantedFile(item) {
 // ── Dynamic Theme & Accent Helper ──────────────────────────────────────────
 function applyAccent(accentColor) {
     if (!accentColor) return;
+    window.OcalColorHarmonizer?.applyHarmonizedTheme(accentColor, document.body.dataset.theme,
+        document, false, false, localStorage.getItem('ocal-settings-gradient-style'));
     document.documentElement.style.setProperty('--accent', accentColor);
     
     const hexToRgba = (hex, alpha) => {
@@ -236,7 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (window.electronAPI && window.electronAPI.on) {
-        window.electronAPI.on('settings-changed', (s) => {
+        window.electronAPI.on('settings-changed', (event, s = event) => {
             if (s) {
                 if (s.themeMode) {
                     document.body.setAttribute('data-theme', s.themeMode);
@@ -246,6 +246,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         });
     }
+
+    const narrow = matchMedia('(max-width: 960px)');
+    const closeNav = () => document.body.classList.remove('nav-open');
+    document.getElementById('toggle-nav').onclick = () =>
+        document.body.classList.toggle(narrow.matches ? 'nav-open' : 'nav-hidden');
+    document.getElementById('dismiss-nav').onclick = closeNav;
+    document.getElementById('nav-shade').onclick = closeNav;
+    narrow.addEventListener('change', closeNav);
 
     // 2. Fetch system folders & drives
     await loadSystemEnvironment();
@@ -262,17 +270,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // 5. Setup Sidebar Navigation
     document.querySelectorAll('.nav-item').forEach(btn => {
-        btn.onclick = () => {
-            const folderKey = btn.getAttribute('data-folder');
-            if (systemFolders[folderKey]) {
-                document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-                document.querySelectorAll('.drive-bento-card').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                if (pageTitle) pageTitle.innerText = btn.querySelector('.nav-label')?.innerText || 'Local Storage';
-                if (pageEyebrow) pageEyebrow.innerText = 'Quick Access';
-                navigateTo(systemFolders[folderKey]);
-            }
-        };
+        btn.onclick = () => navigateTo(systemFolders[btn.dataset.folder]);
     });
 
     // 6. View Mode Controls
@@ -353,7 +351,7 @@ function renderDrivesList() {
     
     if (systemDrives.length === 0) {
         drivesListEl.innerHTML = `
-            <div class="drive-bento-card" data-path="C:\\" data-letter="C" onclick="navigateTo('C:\\\\')">
+            <button class="drive-bento-card" type="button" data-path="C:\\" data-letter="C" onclick="navigateTo('C:\\\\')">
                 <div class="drive-card-top">
                     <div class="drive-info-cluster">
                         <div class="drive-icon-badge">
@@ -365,13 +363,14 @@ function renderDrivesList() {
                     </div>
                     <span class="drive-pct-badge">C:</span>
                 </div>
-            </div>
+            </button>
         `;
         return;
     }
 
     systemDrives.forEach(drive => {
-        const card = document.createElement('div');
+        const card = document.createElement('button');
+        card.type = 'button';
         const letter = (drive.letter || '').toUpperCase();
         card.setAttribute('data-path', drive.path || '');
         card.setAttribute('data-letter', letter);
@@ -381,7 +380,7 @@ function renderDrivesList() {
         if (percent >= 90) fillClass = 'danger';
         else if (percent >= 75) fillClass = 'warning';
 
-        const freeStr = drive.freeBytes ? `${formatBytes(drive.freeBytes)} free` : '';
+        const freeStr = drive.freeBytes != null ? `${formatBytes(drive.freeBytes)} free` : '';
         const totalStr = drive.totalBytes ? formatBytes(drive.totalBytes) : '';
         const spaceSub = freeStr ? `${freeStr} of ${totalStr}` : (drive.path || '');
 
@@ -418,29 +417,38 @@ function renderDrivesList() {
             ` : ''}
         `;
 
-        card.onclick = () => {
-            document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-            document.querySelectorAll('.drive-bento-card').forEach(b => b.classList.remove('active'));
-            card.classList.add('active');
-            if (pageTitle) pageTitle.innerText = displayName;
-            if (pageEyebrow) pageEyebrow.innerText = 'Storage Volume';
-            navigateTo(drive.path);
-        };
-
+        card.onclick = () => navigateTo(drive.path);
         drivesListEl.appendChild(card);
     });
 
     if (currentPath) {
-        updateDriveActiveState(currentPath);
+        updateLocationState(currentPath);
     }
 }
 
 // ── Navigation & History Stack ─────────────────────────────────────────────
+let directoryRequest = 0;
+function resetFilters() {
+    activeCategory = 'all';
+    fileSearch.value = '';
+    searchClearBtn.style.display = 'none';
+    document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p.dataset.cat === 'all'));
+}
+
 async function navigateTo(targetPath, pushHistory = true) {
     if (!targetPath) return;
     targetPath = targetPath.trim();
     if (/^[a-zA-Z]:$/i.test(targetPath)) targetPath += '\\';
 
+    const request = ++directoryRequest;
+    document.body.classList.remove('nav-open');
+    if (targetPath !== currentPath) {
+        resetFilters();
+        clearSelection();
+
+        document.getElementById('explorer-canvas').scrollTop = 0;
+        currentItems = [];
+    }
     currentPath = targetPath;
 
     // Update History Stack
@@ -454,7 +462,7 @@ async function navigateTo(targetPath, pushHistory = true) {
     // Update Status and Title
     if (currentPathEl) currentPathEl.innerText = targetPath;
     updateBreadcrumbs(targetPath);
-    updateDriveActiveState(targetPath);
+    updateLocationState(targetPath);
 
     fileGrid.innerHTML = `
         <div class="empty-state-card">
@@ -466,11 +474,13 @@ async function navigateTo(targetPath, pushHistory = true) {
     try {
         if (window.electronAPI && window.electronAPI.invoke) {
             const items = await window.electronAPI.invoke('get-directory-entries', targetPath, { showHidden: !cleanMode });
+            if (request !== directoryRequest) return;
             currentItems = Array.isArray(items) ? items : [];
         } else {
             currentItems = [];
         }
     } catch (err) {
+        if (request !== directoryRequest) return;
         console.error('Failed to get directory entries:', err);
         currentItems = [];
     }
@@ -525,18 +535,18 @@ function updateHistoryButtons() {
     if (navForwardBtn) navForwardBtn.disabled = historyIndex >= historyStack.length - 1;
 }
 
-function updateDriveActiveState(targetPath) {
+function updateLocationState(targetPath) {
     if (!targetPath) return;
-    const normTarget = targetPath.toUpperCase();
-    document.querySelectorAll('.drive-bento-card').forEach(card => {
-        const driveLetter = (card.getAttribute('data-letter') || '').toUpperCase();
-        const drivePath = (card.getAttribute('data-path') || '').toUpperCase();
-        if ((driveLetter && normTarget.startsWith(driveLetter + ':')) || (drivePath && normTarget.startsWith(drivePath))) {
-            card.classList.add('active');
-        } else {
-            card.classList.remove('active');
-        }
+    const normalize = path => (path || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+    const target = normalize(targetPath);
+    let title = targetPath.split(/[\\/]/).filter(Boolean).pop() || targetPath;
+    document.querySelectorAll('.nav-item, .drive-bento-card').forEach(entry => {
+        const active = normalize(entry.dataset.path || systemFolders[entry.dataset.folder]) === target;
+        entry.classList.toggle('active', active);
+        if (active) title = entry.querySelector('.nav-label, .drive-title-text')?.textContent || title;
     });
+    pageTitle.textContent = title;
+    pageTitle.title = title;
 }
 
 // ── Breadcrumbs & Omnibar Controls ─────────────────────────────────────────
@@ -601,7 +611,7 @@ function updateBreadcrumbs(pathStr) {
     parts.forEach((part, i) => {
         const sep = document.createElement('span');
         sep.className = 'breadcrumb-sep';
-        sep.innerText = ' / ';
+        sep.classList.add('fas', 'fa-chevron-right');
         breadcrumbs.appendChild(sep);
 
         const item = document.createElement('span');
@@ -627,7 +637,7 @@ function updateCleanModeUi() {
     if (!cleanModePill) return;
     cleanModePill.classList.toggle('active', cleanMode);
     cleanModePill.innerHTML = cleanMode ?
-        '<i class="fas fa-sparkles"></i> <span>Clean Mode</span>' :
+        '<i class="fas fa-broom"></i> <span>Clean Mode</span>' :
         '<i class="fas fa-eye"></i> <span>Show Hidden</span>';
     cleanModePill.title = cleanMode ?
         'Clean Mode: Unwanted system files, dumps, and desktop.ini are hidden (Click to show all)' :
@@ -654,6 +664,9 @@ function setViewMode(mode, save = true) {
     if (viewListBtn) viewListBtn.classList.toggle('active', mode === 'list');
     if (viewCompactBtn) viewCompactBtn.classList.toggle('active', mode === 'compact');
 
+    document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
+    });
     renderCurrentFiles();
 }
 
@@ -668,11 +681,9 @@ function setupSortControls() {
         document.querySelectorAll('.sort-item[data-sort]').forEach(item => {
             item.onclick = (e) => {
                 e.stopPropagation();
-                document.querySelectorAll('.sort-item[data-sort]').forEach(i => i.classList.remove('active'));
-                item.classList.add('active');
                 sortField = item.getAttribute('data-sort');
                 localStorage.setItem('ocal-fm-sort-field', sortField);
-                if (sortCurrentLbl) sortCurrentLbl.innerText = item.innerText.trim();
+                updateSortOrderUi();
                 sortDropdownMenu.classList.remove('open');
                 renderCurrentFiles();
             };
@@ -692,6 +703,11 @@ function setupSortControls() {
 }
 
 function updateSortOrderUi() {
+    document.querySelectorAll('.sort-item[data-sort]').forEach(item => {
+        const selected = item.dataset.sort === sortField;
+        item.classList.toggle('active', selected);
+        if (selected && sortCurrentLbl) sortCurrentLbl.textContent = item.textContent.trim();
+    });
     if (sortOrderIcon) sortOrderIcon.className = sortAsc ? 'fas fa-arrow-up-wide-short' : 'fas fa-arrow-down-wide-short';
     if (sortOrderLbl) sortOrderLbl.innerText = sortAsc ? 'Ascending' : 'Descending';
 }
@@ -785,12 +801,15 @@ function renderCurrentFiles() {
     if (query) {
         visible = visible.filter(item => item.name.toLowerCase().includes(query));
         if (searchCountBadge) {
-            searchCountBadge.innerText = visible.length;
             searchCountBadge.style.display = 'inline-block';
         }
     } else {
         if (searchCountBadge) searchCountBadge.style.display = 'none';
     }
+
+    document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.cat === activeCategory));
+    });
 
     // 3. Category ribbon filter
     if (activeCategory !== 'all') {
@@ -818,27 +837,29 @@ function renderCurrentFiles() {
         });
     }
 
+    const paths = new Set(visible.map(item => item.path));
+    for (const path of selectedItems) if (!paths.has(path)) selectedItems.delete(path);
+    if (currentInspectedItem && !paths.has(currentInspectedItem.path)) resetInspector();
+    if (!paths.has(selectionAnchor)) selectionAnchor = null;
+    if (searchCountBadge) searchCountBadge.textContent = visible.length;
     // Update Counts & Status Summary
     const totalCount = visible.length;
     const foldersCount = visible.filter(i => i.isDirectory).length;
     const filesCount = totalCount - foldersCount;
     
-    if (statItemsCount) statItemsCount.innerText = `${totalCount} item${totalCount === 1 ? '' : 's'}`;
-    if (itemCountEl) itemCountEl.innerText = `${totalCount} items (${foldersCount} folder${foldersCount === 1 ? '' : 's'}, ${filesCount} file${filesCount === 1 ? '' : 's'})`;
+    if (statItemsCount) statItemsCount.innerText = `${foldersCount} folder${foldersCount === 1 ? '' : 's'} · ${filesCount} file${filesCount === 1 ? '' : 's'}`;
+    if (itemCountEl) itemCountEl.innerText = `${totalCount} item${totalCount === 1 ? '' : 's'}`;
     updateSelectedSummary();
 
     // 4. Empty State
     if (visible.length === 0) {
-        fileGrid.innerHTML = `
-            <div class="empty-state-card">
-                <div class="empty-state-icon-wrap">
-                    <i class="fas ${query ? 'fa-magnifying-glass' : 'fa-folder-open'}"></i>
-                </div>
-                <div class="empty-state-title">${query ? 'No matching files found' : 'This folder is clean & empty'}</div>
-                <div class="empty-state-sub">${query ? 'Try checking your spelling or adjusting your category filter.' : 'You can create a new folder or drop files here anytime.'}</div>
-                ${!query ? `<button class="action-btn primary" onclick="promptNewFolder()"><i class="fas fa-plus"></i> New Folder</button>` : ''}
-            </div>
-        `;
+        const filtered = query || activeCategory !== 'all';
+        fileGrid.innerHTML = `<div class="empty-state-card">
+            <i class="empty-state-icon-wrap fas ${filtered ? 'fa-magnifying-glass' : 'fa-folder-open'}"></i>
+            <div class="empty-state-title">${filtered ? 'No matching items' : 'This folder is empty'}</div>
+            <button class="action-btn primary">${filtered ? 'Clear filters' : 'New folder'}</button>
+        </div>`;
+        fileGrid.querySelector('button').onclick = filtered ? () => { resetFilters(); renderCurrentFiles(); } : () => promptNewFolder();
         return;
     }
 
@@ -872,74 +893,88 @@ function renderCurrentFiles() {
     }
 }
 
-// ── Bento Grid View ────────────────────────────────────────────────────────
+const folderStyles = new Map([
+    ['downloads', ['#60cdb7','arrow-down']], ['documents', ['#83b4ff','file-lines']],
+    ['desktop', ['#83b4ff','desktop']], ['pictures', ['#fa94ac','image']],
+    ['videos', ['#bf9aff','film']], ['music', ['#fa94ac','music']],
+    ['games', ['#bf9aff','gamepad']], ['saved games', ['#bf9aff','gamepad']],
+    ['onedrive', ['#83b4ff','cloud']], ['favorites', ['#ffbe54','star']],
+    ['contacts', ['#60cdb7','user']], ['links', ['#83b4ff','link']]
+]);
+
+function folderMark(name) {
+    const [color, glyph] = folderStyles.get(name.toLowerCase()) || ['#ffbf59'];
+    return `<svg class="folder-mark" viewBox="0 0 44 36" aria-hidden="true" fill="${color}">
+        <path d="M1 6Q1 1 6 1H16L22 6H38Q43 6 43 11V28H1Z" opacity=".68"/>
+        <rect x="5" y="9" width="34" height="14" rx="2" fill="#fff" opacity=".85"/>
+        <rect y="12" width="44" height="23" rx="5"/>
+    </svg>${glyph ? `<i class="fas fa-${glyph}"></i>` : ''}`;
+}
+
 function renderGridView(items) {
-    items.forEach(item => {
-        const card = document.createElement('div');
-        card.className = `file-item grid-card ${selectedItems.has(item.path) ? 'selected' : ''}`;
-        card.dataset.path = item.path;
-
-        const iconInfo = getFileIcon(item);
-        const sizeStr = item.isDirectory ? 'Folder' : formatBytes(item.size);
-        const dateStr = item.mtime ? new Date(item.mtime).toLocaleDateString() : '--';
-        const isImg = isImageFile(item.name);
-        const isAudio = ['mp3', 'wav', 'flac', 'ogg', 'm4a'].includes(getExtension(item.name));
-        const ext = getExtension(item.name);
-        const fileUrl = 'file:///' + item.path.replace(/\\/g, '/');
-
-        let visualHtml = '';
-        if (item.isDirectory) {
-            visualHtml = `<i class="fas fa-folder card-icon-emblem" style="color:#F59E0B"></i>`;
-        } else if (showPreviews && isImg) {
-            visualHtml = `
-                <img src="${fileUrl}" class="card-img-preview" alt="" onerror="this.parentElement.innerHTML='<i class=\\'${iconInfo.icon} card-icon-emblem\\' style=\\'color:${iconInfo.color}\\'></i>'">
-                <span class="card-type-chip">${escapeHtml(ext || 'IMG')}</span>
-            `;
-        } else if (isAudio) {
-            visualHtml = `
-                <i class="fas fa-music card-icon-emblem" style="color:#10B981"></i>
-                <button class="card-audio-play-btn" title="Play Track" onclick="event.stopPropagation(); window.handleOpenItem('${escapePath(item.path)}', false)">
-                    <i class="fas fa-play"></i>
-                </button>
-                <span class="card-type-chip">AUDIO</span>
-            `;
-        } else {
-            visualHtml = `
-                <i class="${iconInfo.icon} card-icon-emblem" style="color:${iconInfo.color}"></i>
-                ${ext ? `<span class="card-type-chip">${escapeHtml(ext)}</span>` : ''}
-            `;
-        }
-
-        card.innerHTML = `
-            <div class="card-stage">
-                ${visualHtml}
-            </div>
-            <div class="card-meta-cluster">
-                <div class="card-name-title" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
-                <div class="card-sub-info">
-                    <span>${sizeStr}</span>
-                    <span>${dateStr}</span>
+    const date = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const folders = items.filter(item => item.isDirectory);
+    const files = items.filter(item => !item.isDirectory);
+    for (const [label, group, layout] of [['Folders', folders, 'folder-grid'], ['Files', files, 'document-grid']]) {
+        if (!group.length) continue;
+        const section = document.createElement('section');
+        section.innerHTML = `<h2>${label}<span>${group.length}</span></h2><div class="${layout}"></div>`;
+        const grid = section.lastElementChild;
+        group.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'file-item grid-card';
+            card.classList.toggle('folder-card', item.isDirectory);
+            card.classList.toggle('selected', selectedItems.has(item.path));
+            card.dataset.path = item.path;
+            const ext = getExtension(item.name);
+            const {icon, color} = getFileIcon(item);
+            const modified = item.mtime ? date.format(new Date(item.mtime)) : '';
+            const name = escapeHtml(item.name);
+            const visual = item.isDirectory ? folderMark(item.name) :
+                `<i class="${icon} card-icon-emblem" style="color:${color}"></i>`;
+            card.innerHTML = `
+                <div class="card-stage">${visual}</div>
+                <div class="card-meta-cluster">
+                    <div class="card-name-title" title="${name}">${name}</div>
+                    <div class="card-sub-info">${item.isDirectory ? modified : formatBytes(item.size)}</div>
                 </div>
-            </div>
-            <div class="card-hover-actions">
-                <button class="card-action-mini-btn" title="Open" onclick="event.stopPropagation(); window.handleOpenItem('${escapePath(item.path)}', ${item.isDirectory})">
-                    <i class="fas fa-arrow-up-right-from-square"></i>
-                </button>
-                <button class="card-action-mini-btn" title="Show in Folder" onclick="event.stopPropagation(); window.handleShowFolder('${escapePath(item.path)}')">
-                    <i class="fas fa-folder-open"></i>
-                </button>
-                <button class="card-action-mini-btn" title="Copy Path" onclick="event.stopPropagation(); window.handleCopyPath('${escapePath(item.path)}')">
-                    <i class="fas fa-copy"></i>
-                </button>
-                <button class="card-action-mini-btn danger" title="Delete" onclick="event.stopPropagation(); window.handleDeleteItem('${escapePath(item.path)}')">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </div>
-        `;
-
-        bindItemEvents(card, item);
-        fileGrid.appendChild(card);
-    });
+                <button class="card-menu-btn" aria-label="Actions for ${name}" title="More actions"><i class="fas fa-ellipsis-vertical"></i></button>`;
+            const stage = card.firstElementChild;
+            if (!item.isDirectory && showPreviews && isImageFile(item.name)) {
+                const image = new Image();
+                image.className = 'card-img-preview';
+                image.alt = '';
+                image.loading = 'lazy';
+                image.onerror = () => image.remove();
+                image.onload = () => stage.querySelector('i').hidden = true;
+                image.src = 'file:///' + encodeURI(item.path.replace(/\\/g, '/')).replaceAll('#', '%23');
+                stage.append(image);
+            }
+            if (!item.isDirectory && ext) {
+                const chip = document.createElement('span');
+                chip.className = 'card-type-chip';
+                chip.textContent = ext;
+                stage.append(chip);
+                if (['mp3','wav','flac','ogg','m4a'].includes(ext)) {
+                    const play = document.createElement('button');
+                    play.className = 'card-audio-play-btn';
+                    play.title = 'Play track';
+                    play.innerHTML = '<i class="fas fa-play"></i>';
+                    play.onclick = e => { e.stopPropagation(); openItem(item); };
+                    stage.append(play);
+                }
+            }
+            bindItemEvents(card, item);
+            const menu = card.querySelector('.card-menu-btn');
+            menu.onclick = event => {
+                event.stopPropagation();
+                const {right, bottom} = menu.getBoundingClientRect();
+                card.dispatchEvent(new MouseEvent('contextmenu', { clientX: right, clientY: bottom }));
+            };
+            grid.append(card);
+        });
+        fileGrid.append(section);
+    }
 }
 
 // ── List View ──────────────────────────────────────────────────────────────
@@ -1028,6 +1063,7 @@ function bindItemEvents(el, item) {
     };
 
     el.ondblclick = (e) => {
+        if (e.target.closest('button')) return;
         e.stopPropagation();
         openItem(item);
     };
@@ -1044,13 +1080,31 @@ function bindItemEvents(el, item) {
     };
 }
 
+let selectionAnchor = null;
+function rangeSelection(item) {
+    const rows = [...fileGrid.querySelectorAll('.file-item')];
+    const start = rows.findIndex(row => row.dataset.path === selectionAnchor);
+    const end = rows.findIndex(row => row.dataset.path === item.path);
+    const anchor = start < 0 ? end : start;
+    selectionAnchor = rows[anchor].dataset.path;
+    selectedItems.clear();
+    rows.forEach((row, index) => {
+        const selected = index >= Math.min(anchor, end) && index <= Math.max(anchor, end);
+        row.classList.toggle('selected', selected);
+        if (selected) selectedItems.add(row.dataset.path);
+    });
+    updateSelectedSummary();
+}
+
 function selectItem(item, el) {
+    selectionAnchor = item.path;
     selectedItems.add(item.path);
     el.classList.add('selected');
     updateSelectedSummary();
 }
 
 function toggleSelection(item, el) {
+    selectionAnchor = item.path;
     if (selectedItems.has(item.path)) {
         selectedItems.delete(item.path);
         el.classList.remove('selected');
@@ -1061,7 +1115,14 @@ function toggleSelection(item, el) {
     updateSelectedSummary();
 }
 
+function resetInspector() {
+    currentInspectedItem = null;
+    previewInspector.classList.add('awaiting-selection');
+}
+
 function clearSelection() {
+    resetInspector();
+    selectionAnchor = null;
     selectedItems.clear();
     document.querySelectorAll('.file-item.selected').forEach(el => el.classList.remove('selected'));
     updateSelectedSummary();
@@ -1086,6 +1147,7 @@ function updateSelectedSummary() {
 // ── Inspector Panel Display ────────────────────────────────────────────────
 async function inspectItem(item) {
     currentInspectedItem = item;
+    previewInspector.classList.remove('awaiting-selection');
     if (!previewInspector || !inspectorOpen) return;
 
     if (inspectorFileName) inspectorFileName.innerText = item.name;
@@ -1205,7 +1267,6 @@ async function deleteSystemItem(fullPath) {
 
 // ── New Folder & Rename Modals ─────────────────────────────────────────────
 function setupModalControls() {
-    if (sidebarNewFolderBtn) sidebarNewFolderBtn.onclick = () => promptNewFolder();
     if (topNewFolderBtn) topNewFolderBtn.onclick = () => promptNewFolder();
 
     if (modalCloseBtn) modalCloseBtn.onclick = () => closeInputModal();
@@ -1432,12 +1493,12 @@ function setupGlobalShortcuts() {
         if (sortDropdownMenu && !e.target.closest('.sort-menu-wrap')) {
             sortDropdownMenu.classList.remove('open');
         }
-        if (!e.target.closest('.file-item') && !e.target.closest('#preview-inspector') && !e.target.closest('.content-header') && !e.target.closest('.sidebar') && !e.target.closest('#context-menu')) {
+        if (!e.target.closest('.file-item') && !e.target.closest('#preview-inspector') && e.target.closest('#explorer-canvas') && !e.target.closest('.sidebar') && !e.target.closest('#context-menu')) {
             clearSelection();
         }
     });
 
-    const contentArea = document.querySelector('.content-area') || document.getElementById('files-container');
+    const contentArea = document.getElementById('explorer-canvas');
     if (contentArea) {
         contentArea.addEventListener('contextmenu', (e) => {
             if (e.target.closest('.file-item') || e.target.closest('.card-action-mini-btn') || e.target.closest('.list-action-btn') || e.target.closest('button') || e.target.closest('input')) return;
@@ -1490,7 +1551,7 @@ function setupGlobalShortcuts() {
             if (item) promptRename(item);
         }
         // Enter to Open selected item
-        else if (e.key === 'Enter' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
+        else if (e.key === 'Enter' && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) {
             if (selectedItems.size > 0) {
                 e.preventDefault();
                 const selectedPath = Array.from(selectedItems)[0];
@@ -1499,7 +1560,7 @@ function setupGlobalShortcuts() {
             }
         }
         // Arrow Navigation in File Grid
-        else if (['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.key) && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
+        else if (!e.altKey && ['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.key) && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
             const visibleDoms = Array.from(document.querySelectorAll('.file-item'));
             if (visibleDoms.length > 0) {
                 e.preventDefault();
@@ -1551,16 +1612,17 @@ function setupGlobalShortcuts() {
         // Ctrl+A to Select All
         else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
             e.preventDefault();
-            currentItems.forEach(i => selectedItems.add(i.path));
-            document.querySelectorAll('.file-item').forEach(el => el.classList.add('selected'));
-            updateSelectedSummary();
+            window.handleSelectAll();
         }
         // Escape to dismiss
         else if (e.key === 'Escape') {
-            if (contextMenu && contextMenu.style.display !== 'none') contextMenu.style.display = 'none';
+            if (sortDropdownMenu?.classList.contains('open')) sortDropdownMenu.classList.remove('open');
+            else if (document.body.classList.contains('nav-open')) document.body.classList.remove('nav-open');
+            else if (contextMenu && contextMenu.style.display !== 'none') contextMenu.style.display = 'none';
             else if (inputModal && inputModal.style.display !== 'none') closeInputModal();
             else if (mediaPlayerModal && mediaPlayerModal.style.display !== 'none') closeMediaModal();
             else if (photoEditorModal && photoEditorModal.style.display !== 'none') photoEditorModal.style.display = 'none';
+            else if (inspectorOpen) inspectorCloseBtn.click();
             else clearSelection();
         }
     });
@@ -1619,8 +1681,10 @@ window.handleRenameItem = (pathStr) => {
 window.handlePromptNewFolder = () => promptNewFolder();
 window.handleRefreshCurrent = () => refreshCurrentDirectory();
 window.handleSelectAll = () => {
-    currentItems.forEach(i => selectedItems.add(i.path));
-    document.querySelectorAll('.file-item').forEach(el => el.classList.add('selected'));
+    fileGrid.querySelectorAll('.file-item').forEach(el => {
+        selectedItems.add(el.dataset.path);
+        el.classList.add('selected');
+    });
     updateSelectedSummary();
 };
 

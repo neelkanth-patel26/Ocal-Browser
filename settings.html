@@ -30,6 +30,7 @@
         })();
     </script>
     <link rel="stylesheet" href="settings.css">
+    <link rel="stylesheet" href="settings-about.css">
 </head>
 
 <body data-theme="dark">
@@ -3252,318 +3253,96 @@
 
             <!-- ── ABOUT OCAL (SOLID NATIVE DESKTOP SETTINGS STYLE) ── -->
             <section id="about" class="section">
-                <div class="settings-page-header">
-                    <h1 class="settings-page-title">About Ocal</h1>
-                    <p class="settings-page-subtitle">Software version, runtime diagnostics, and update services.</p>
-                    <span id="current-version-chip" style="display:none;"></span>
-                </div>
+                <div class="ocal-about">
+                    <header class="oa-heading">
+                        <h1>About <strong>Ocal</strong></h1>
+                        <p>Browser version, updates and system information</p>
+                    </header>
 
-                <div class="page-body">
-
-                    <!-- Group 1: Browser Version & Updates -->
-                    <div class="desktop-group-caption">
-                        <span>Browser Version &amp; Updates</span>
-                        <div class="dgc-right" style="display: flex; align-items: center; gap: 8px;">
-                            <span class="engine-active-indicator" id="about-status-indicator">
-                                <span class="status-dot" style="display:none;"></span>
-                                <span id="current-version-display">v10.1.31 Stable</span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="settings-group-card desktop-inset-card about-hero-container">
-                        <div class="about-hero-top">
-                            <div class="about-hero-left">
-                                <div class="about-brand-icon">
-                                    <img src="assets/icon.png" width="40" height="40" alt="Ocal" style="border-radius: 10px; display: block;">
-                                </div>
-                                <div class="about-brand-info">
-                                    <div class="about-brand-title-row">
-                                        <span class="about-brand-name">Ocal Browser</span>
-                                        <span class="desktop-code-badge" id="about-build-line"><i class="fas fa-cube"></i> Production Build</span>
-                                        <span class="desktop-code-badge" id="about-arch-pill"><i class="fas fa-microchip"></i> 64-bit Native</span>
-                                        <span class="desktop-code-badge" id="about-platform-pill" style="display:none;"><i class="fab fa-windows"></i> Windows 64-bit</span>
-                                    </div>
-                                    <span class="about-brand-sub">Independent agentic web browser with local neural execution &bull; Zero telemetry tracking</span>
+                    <div class="oa-overview">
+                        <article class="oa-product">
+                            <div class="oa-brand"><img src="assets/icon.png" width="46" height="46" alt=""> Ocal Browser</div>
+                            <strong id="current-version-display">Loading version…</strong>
+                            <div class="oa-specs">
+                                <span id="about-build-line"></span>
+                                <span id="about-arch-pill"></span>
+                                <span id="about-platform-pill"></span>
+                            </div>
+                        </article>
+                        <article class="oa-updates" id="update-dashboard">
+                            <h2><i class="fas fa-arrows-rotate"></i> Browser Updates</h2>
+                            <div class="oa-status" role="status">
+                                <div id="update-status-icon-box"><i class="fas fa-circle-notch fa-spin" id="update-status-icon"></i></div>
+                                <div>
+                                    <h3 id="update-status-title">Checking for updates…</h3>
+                                    <p id="update-status-desc">Looking for the latest release.</p>
                                 </div>
                             </div>
-                        </div>
-
-                        <!-- Update status strip -->
-                        <div class="about-update-row" id="update-dashboard">
-                            <div class="aur-left">
-                                <div class="ser-icon update-icon-box" id="update-status-icon-box">
-                                    <i class="fas fa-circle-check" id="update-status-icon" style="color: #10B981; font-size: 16px;"></i>
-                                </div>
-                                <div class="aur-text">
-                                    <span class="aur-title" id="update-status-title">Browser is up to date</span>
-                                    <span class="aur-desc" id="update-status-desc">Version is verified and current</span>
-                                </div>
-                            </div>
-                            <div class="aur-right">
-                                <button class="desktop-action-btn desktop-primary-btn" id="update-check-btn" type="button">
-                                    <i class="fas fa-arrows-rotate"></i>
-                                    <span>Check for Updates</span>
-                                </button>
-                                <button class="desktop-action-btn desktop-secondary-btn" onclick="window.electronAPI && window.electronAPI.send('new-tab', 'ocal://whats-new')" type="button">
-                                    <i class="fas fa-gift"></i>
-                                    <span>What's New</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Update Download Progress Bar (Toggled by JS) -->
-                        <div id="update-info-expanded" class="about-progress-row" style="display: none !important;">
-                            <div id="update-progress-wrapper" class="about-dl-wrapper" style="display: none;">
-                                <div class="about-dl-header">
-                                    <span class="about-dl-label">
-                                        <span class="about-dl-pulse-dot"></span>
-                                        <i class="fas fa-arrow-down about-dl-arrow-anim"></i>
-                                        <span>Downloading software update...</span>
-                                    </span>
-                                    <span id="update-progress-percent" class="about-dl-percent">0%</span>
-                                </div>
-                                <div class="about-dl-track">
-                                    <div id="update-progress-fill" class="about-dl-fill" style="width: 0%;"></div>
-                                </div>
-                            </div>
-                            <button class="desktop-action-btn desktop-primary-btn about-dl-cta" id="download-update-btn" style="display: none;" type="button">
-                                <i class="fas fa-download"></i> Download &amp; Install Update
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Group 2: System Architecture & Engine Diagnostics (GRID LAYOUT) -->
-                    <div class="desktop-group-caption">
-                        <span>System Architecture &amp; Diagnostics</span>
-                        <div class="dgc-right" style="display: flex; align-items: center; gap: 8px;">
-                            <span class="engine-active-indicator" id="diag-engine-indicator">
-                                <span class="status-dot" style="display:none;"></span>
-                                <span id="diag-engine-status-text">Hardware Accelerated</span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="about-grid" id="about-diagnostics-grid">
-                        <!-- Tile 1: Chromium Engine -->
-                        <div class="about-grid-card">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fab fa-chrome" style="color: #4285F4; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">Chromium Engine</span>
-                                    <span class="desktop-code-badge agc-tag" id="diag-version-tag">Core Engine</span>
-                                </div>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Web rendering pipeline, Blink DOM parser &amp; network stack</span>
-                                <div class="agc-value-row">
-                                    <span class="agc-label">Engine</span>
-                                    <code class="desktop-code-badge agc-val" id="diag-version">v156.0.8078.80</code>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tile 2: Electron Framework -->
-                        <div class="about-grid-card">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fas fa-atom" style="color: #00D8FF; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">Electron Shell</span>
-                                    <span class="desktop-code-badge agc-tag" id="diag-build-tag">Host Shell</span>
-                                </div>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Cross-platform application runtime &amp; native OS bridge</span>
-                                <div class="agc-value-row">
-                                    <span class="agc-label">Runtime</span>
-                                    <code class="desktop-code-badge agc-val" id="diag-build">Runtime v45.2.3</code>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tile 3: JavaScript Engine (V8) -->
-                        <div class="about-grid-card">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fab fa-js" style="color: #F59E0B; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">V8 JavaScript</span>
-                                    <span class="desktop-code-badge agc-tag" id="diag-v8-tag">JIT Active</span>
-                                </div>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Google V8 WebAssembly runtime &amp; TurboFan compiler</span>
-                                <div class="agc-value-row">
-                                    <span class="agc-label">Compiler</span>
-                                    <code class="desktop-code-badge agc-val" id="diag-v8">V8 v13.6 TurboFan</code>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tile 4: GPU Acceleration -->
-                        <div class="about-grid-card">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fas fa-microchip" style="color: #8B5CF6; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">GPU Acceleration</span>
-                                    <span class="desktop-code-badge agc-tag" id="diag-gpu-tag">Direct3D 11</span>
-                                </div>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Hardware rasterization &amp; zero-copy GPU canvas</span>
-                                <div class="agc-value-row">
-                                    <span class="agc-label">Pipeline</span>
-                                    <code class="desktop-code-badge agc-val" id="diag-gpu">Zero-Copy GPU</code>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tile 5: Neural Privacy Shield -->
-                        <div class="about-grid-card">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fas fa-shield-halved" style="color: #10B981; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">Privacy Engine</span>
-                                    <span class="desktop-code-badge agc-tag" id="diag-privacy-tag">Zero Telemetry</span>
-                                </div>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Deep packet scrubbing, anti-fingerprinting &amp; offline isolation</span>
-                                <div class="agc-value-row">
-                                    <span class="agc-label">Shield</span>
-                                    <code class="desktop-code-badge agc-val" id="diag-privacy">CyberStealth Active</code>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Tile 6: Media & Audio DSP -->
-                        <div class="about-grid-card">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fas fa-sliders" style="color: #EC4899; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">Media &amp; Audio DSP</span>
-                                    <span class="desktop-code-badge agc-tag" id="diag-dsp-tag">DSP 500%</span>
-                                </div>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Dynamic range compression &amp; 500% loudness booster</span>
-                                <div class="agc-value-row">
-                                    <span class="agc-label">DSP Core</span>
-                                    <code class="desktop-code-badge agc-val" id="diag-dsp">Ocal Media Master</code>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Group 3: Release Notes & Changelog -->
-                    <div class="desktop-group-caption">
-                        <span>Latest Release Notes</span>
-                        <div class="dgc-right">
-                            <span class="desktop-code-badge" id="catalog-ver-tag" style="font-size: 11px;">v10.1.31</span>
-                        </div>
-                    </div>
-
-                    <div style="width: 100%;">
-                        <div>
-                            <div class="desktop-notes-box" style="margin: 0; background: transparent; border: none; padding: 0;">
-                                <div class="notes-content" id="update-notes">
-                                    <div class="notes-loading">
-                                        <i class="fas fa-circle-notch fa-spin"></i>
-                                        <span>Loading latest release telemetry...</span>
+                            <div class="oa-actions">
+                                <button id="update-check-btn" type="button"><i class="fas fa-arrows-rotate"></i> Check for Updates</button>
+                                <div id="update-info-expanded">
+                                    <button id="download-update-btn" type="button" style="display:none">Download Update</button>
+                                    <div id="update-progress-wrapper" style="display:none">
+                                        <span id="update-progress-percent" role="status">0%</span>
+                                        <div class="oa-track"><div id="update-progress-fill"></div></div>
                                     </div>
                                 </div>
+                                <button class="oa-secondary" onclick="window.electronAPI?.send('new-tab','ocal://whats-new')" type="button">
+                                    <i class="fas fa-gift"></i> What's New
+                                </button>
                             </div>
-                        </div>
+                        </article>
                     </div>
 
-                    <!-- Group 4: Developer Ecosystem & Project Resources (GRID LAYOUT) -->
-                    <div class="desktop-group-caption">
-                        <span>Developer &amp; Ecosystem Resources</span>
+                    <div class="oa-title">
+                        <h2>System Details</h2>
+                        <span class="oa-chip" id="diag-engine-status-text"></span>
+                    </div>
+                    <div class="oa-diagnostics" id="about-diagnostics-grid">
+                        <article>
+                            <div><h3><i class="fab fa-chrome"></i> Chromium</h3><span class="oa-chip" id="diag-version-tag"></span></div>
+                            <code id="diag-version">—</code>
+                        </article>
+                        <article>
+                            <div><h3><i class="fas fa-atom"></i> Electron</h3><span class="oa-chip" id="diag-build-tag"></span></div>
+                            <code id="diag-build">—</code>
+                        </article>
+                        <article>
+                            <div><h3><i class="fab fa-js"></i> V8 JavaScript</h3><span class="oa-chip" id="diag-v8-tag"></span></div>
+                            <code id="diag-v8">—</code>
+                        </article>
+                        <article>
+                            <div><h3><i class="fas fa-microchip"></i> Graphics</h3><span class="oa-chip" id="diag-gpu-tag"></span></div>
+                            <code id="diag-gpu">—</code>
+                        </article>
+                        <article>
+                            <div><h3><i class="fas fa-shield-halved"></i> Privacy</h3><span class="oa-chip" id="diag-privacy-tag"></span></div>
+                            <code id="diag-privacy">—</code>
+                        </article>
+                        <article>
+                            <div><h3><i class="fas fa-sliders"></i> Media &amp; Audio</h3><span class="oa-chip" id="diag-dsp-tag"></span></div>
+                            <code id="diag-dsp">—</code>
+                        </article>
+                    </div>
+                    <div class="oa-title"><h2>Quick Links</h2></div>
+                    <div class="oa-links" id="about-resources-grid">
+                        <button type="button" onclick="window.electronAPI && window.electronAPI.send('open-external','https://github.com/neelkanth-patel26/Ocal-Browser')"><i class="fab fa-github"></i> GitHub</button>
+                        <button type="button" onclick="window.electronAPI && window.electronAPI.send('open-external','https://discord.gg/RDxmXsecmc')"><i class="fab fa-discord"></i> Discord</button>
+                        <button type="button" onclick="window.electronAPI && window.electronAPI.send('open-external','https://gnstudioxrage.wixstudio.com/gamingnetworkstudio')"><i class="fas fa-globe"></i> GNS Studio</button>
                     </div>
 
-                    <div class="about-grid" id="about-resources-grid">
-                        <!-- GitHub -->
-                        <div class="about-grid-card about-interactive-card" onclick="window.electronAPI && window.electronAPI.send('open-external','https://github.com/neelkanth-patel26/Ocal-Browser')">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fab fa-github" style="font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">GitHub Repository</span>
-                                </div>
-                                <i class="fas fa-arrow-up-right-from-square agc-ext-arrow"></i>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Open-source codebase, issues, roadmap &amp; pull requests</span>
-                            </div>
-                        </div>
-
-                        <!-- Discord -->
-                        <div class="about-grid-card about-interactive-card" onclick="window.electronAPI && window.electronAPI.send('open-external','https://discord.gg/RDxmXsecmc')">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fab fa-discord" style="color: #5865F2; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">Developer Discord</span>
-                                </div>
-                                <i class="fas fa-arrow-up-right-from-square agc-ext-arrow"></i>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Community discussions, beta testing &amp; developer support</span>
-                            </div>
-                        </div>
-
-                        <!-- GNS Studio Hub -->
-                        <div class="about-grid-card about-interactive-card" onclick="window.electronAPI && window.electronAPI.send('open-external','https://gnstudioxrage.wixstudio.com/gamingnetworkstudio')">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fas fa-globe" style="color: #6366F1; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">GNS Studio Hub</span>
-                                </div>
-                                <i class="fas fa-arrow-up-right-from-square agc-ext-arrow"></i>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Gaming Network Studio official portal &amp; web ecosystem</span>
-                            </div>
-                        </div>
-
-                        <!-- What's New Center -->
-                        <div class="about-grid-card about-interactive-card" onclick="window.electronAPI && window.electronAPI.send('new-tab','ocal://whats-new')">
-                            <div class="agc-header">
-                                <div class="ser-icon">
-                                    <i class="fas fa-gift" style="color: #F59E0B; font-size: 16px;"></i>
-                                </div>
-                                <div class="agc-title-group">
-                                    <span class="agc-name">What's New Center</span>
-                                </div>
-                                <i class="fas fa-arrow-up-right-from-square agc-ext-arrow"></i>
-                            </div>
-                            <div class="agc-body">
-                                <span class="agc-desc">Interactive feature showroom, updates &amp; release history</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Footer Legal Notice -->
-                    <div class="about-legal-footer">
-                        <p class="alf-copyright">&copy; 2026 Gaming Network Studio Media Group &middot; The Ocal Project Foundation</p>
-                        <p class="alf-disclaimer">Ocal Browser is built on top of the Chromium open-source project and other open-source software. All agentic AI and rendering features operate 100% locally on your machine with zero remote telemetry data collection.</p>
-                    </div>
-
+                    <details class="oa-release">
+                        <summary>
+                            <i class="fas fa-clipboard-list"></i> Release Notes
+                            <span class="oa-chip" id="catalog-ver-tag"></span>
+                            <i class="fas fa-chevron-down"></i>
+                        </summary>
+                        <div id="update-notes"><p>Loading release notes…</p></div>
+                    </details>
+                    <footer>
+                        <p>&copy; 2026 Gaming Network Studio Media Group &middot; The Ocal Project Foundation</p>
+                        <p>Ocal Browser is built on Chromium and other open-source software.</p>
+                    </footer>
                 </div>
             </section>
 <!-- ─── OCAL CONNECT & MOBILE SYNC (CLEAN DESKTOP NATIVE GRID LAYOUT) ────────────────────────── -->

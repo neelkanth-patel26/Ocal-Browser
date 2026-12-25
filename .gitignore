@@ -20,6 +20,7 @@ dist-builder/
 !page-context.js
 !private-window.js
 !focus.js
+!weather.js
 !download-dislike.js
 !download-ublock.js
 !browser-promo-shield.js

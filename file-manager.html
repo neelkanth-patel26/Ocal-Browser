@@ -15,14 +15,13 @@
             if (t === 'dark') document.documentElement.style.colorScheme = 'dark';
             var a = localStorage.getItem('ocal-settings-accent');
             if (window.OcalColorHarmonizer) {
-                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t);
+                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t, document, false, false, localStorage.getItem('ocal-settings-gradient-style'));
             }
         })();
     </script>
     <link rel="stylesheet" href="assets/fonts/fonts.css">
     <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="file-manager.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body data-theme="dark">
     <script>
@@ -31,86 +30,61 @@
             document.body.setAttribute('data-theme', t);
             var a = localStorage.getItem('ocal-settings-accent');
             if (window.OcalColorHarmonizer) {
-                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t);
+                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t, document, false, false, localStorage.getItem('ocal-settings-gradient-style'));
             }
         })();
     </script>
 
-    <!-- ── Top Fixed Header (Matching Settings Page Header) ── -->
-    <header class="settings-header">
-        <div class="header-left">
-            <div class="header-logo">
-                <img src="assets/Dark.png" class="header-logo-img" id="header-logo-img" alt="Ocal">
-            </div>
-            <div class="header-logo-text">Ocal File Hub</div>
-        </div>
-
-        <div class="header-search">
-            <i class="fas fa-magnifying-glass search-icon"></i>
-            <input type="text" id="file-search" placeholder="Search current folder... (Ctrl+F)" autocomplete="off" spellcheck="false">
-            <span class="search-count-badge" id="search-count-badge" style="display:none;">0</span>
-            <button class="search-clear-btn" id="search-clear-btn" style="display:none;" title="Clear Search">
-                <i class="fas fa-xmark"></i>
-            </button>
-        </div>
-
-        <div class="header-right-tools">
-            <button class="clean-mode-pill active" id="clean-mode-pill" title="Toggle Clean Mode (Suppresses clutter & desktop.ini)">
-                <i class="fas fa-sparkles"></i>
-                <span>Clean Mode</span>
-            </button>
-            <button class="action-btn primary" id="top-new-folder-btn" title="Create New Folder (Ctrl+N)">
-                <i class="fas fa-plus"></i>
-                <span>New Folder</span>
-            </button>
-        </div>
-    </header>
-
     <div class="app-container">
-        <!-- ── Left Sidebar Navigation (Matching Settings Sidebar) ── -->
+
         <aside class="sidebar" id="sidebar">
-            <nav class="sidebar-nav">
+            <div class="hub-brand">
+                <img id="header-logo-img" src="assets/Dark.png" alt="">
+                <span>Ocal <strong>File Hub</strong></span>
+                <button id="dismiss-nav" aria-label="Close navigation"><i class="fas fa-xmark"></i></button>
+            </div>
+            <nav class="sidebar-nav" aria-label="File locations">
                 <!-- Quick Access Section -->
-                <div class="nav-section-label">Quick Access</div>
-                <div class="nav-item active" data-folder="home" id="nav-home">
+                <div class="nav-section-label">Quick access</div>
+                <button class="nav-item active" data-folder="home" id="nav-home">
                     <div class="nav-item-icon"><i class="fas fa-house"></i></div>
                     <span class="nav-label">Home</span>
-                </div>
-                <div class="nav-item" data-folder="desktop" id="nav-desktop">
+                </button>
+                <button class="nav-item" data-folder="desktop" id="nav-desktop">
                     <div class="nav-item-icon"><i class="fas fa-desktop"></i></div>
                     <span class="nav-label">Desktop</span>
-                </div>
-                <div class="nav-item" data-folder="downloads" id="nav-downloads">
+                </button>
+                <button class="nav-item" data-folder="downloads" id="nav-downloads">
                     <div class="nav-item-icon"><i class="fas fa-circle-down"></i></div>
                     <span class="nav-label">Downloads</span>
-                </div>
-                <div class="nav-item" data-folder="documents" id="nav-documents">
+                </button>
+                <button class="nav-item" data-folder="documents" id="nav-documents">
                     <div class="nav-item-icon"><i class="fas fa-file-lines"></i></div>
                     <span class="nav-label">Documents</span>
-                </div>
+                </button>
 
                 <div class="nav-divider"></div>
 
                 <!-- Media Library Section -->
-                <div class="nav-section-label">Media Library</div>
-                <div class="nav-item" data-folder="pictures" id="nav-pictures">
+                <div class="nav-section-label">Media</div>
+                <button class="nav-item" data-folder="pictures" id="nav-pictures">
                     <div class="nav-item-icon"><i class="fas fa-image"></i></div>
                     <span class="nav-label">Pictures</span>
-                </div>
-                <div class="nav-item" data-folder="videos" id="nav-videos">
+                </button>
+                <button class="nav-item" data-folder="videos" id="nav-videos">
                     <div class="nav-item-icon"><i class="fas fa-film"></i></div>
                     <span class="nav-label">Videos</span>
-                </div>
-                <div class="nav-item" data-folder="music" id="nav-music">
+                </button>
+                <button class="nav-item" data-folder="music" id="nav-music">
                     <div class="nav-item-icon"><i class="fas fa-music"></i></div>
-                    <span class="nav-label">Music Studio</span>
-                </div>
+                    <span class="nav-label">Music</span>
+                </button>
 
                 <div class="nav-divider"></div>
 
                 <!-- Drives & Volumes Section -->
                 <div class="nav-section-row">
-                    <span class="nav-section-label">Drives & Storage</span>
+                    <span class="nav-section-label">Storage</span>
                     <button class="section-action-btn" id="refresh-drives-btn" title="Refresh Drives">
                         <i class="fas fa-arrows-rotate"></i>
                     </button>
@@ -120,62 +94,30 @@
                 </div>
             </nav>
 
-            <div class="sidebar-footer">
-                <div class="version-status-card">
-                    <div class="version-status-pill">
-                        <i class="fas fa-shield-halved" style="color: var(--accent); font-size: 13px;"></i>
-                        <span class="version-code">Local File Hub</span>
-                    </div>
-                    <div class="secure-architecture-badge">
-                        <span>100% On-Device & Private</span>
-                    </div>
-                </div>
-            </div>
+            <div class="sidebar-footer"><i class="fas fa-shield-halved"></i> Local files</div>
         </aside>
 
+        <button id="nav-shade" aria-label="Close navigation"></button>
         <!-- ── Main Content Explorer ── -->
         <main class="main-content">
-            <!-- Sleek Top Toolbar & Breadcrumbs Bar -->
-            <div class="content-toolbar">
-                <div class="toolbar-nav-group">
-                    <div class="history-controls">
-                        <button class="hist-btn" id="nav-back-btn" title="Back (Alt+Left)" disabled>
-                            <i class="fas fa-chevron-left"></i>
-                        </button>
-                        <button class="hist-btn" id="nav-forward-btn" title="Forward (Alt+Right)" disabled>
-                            <i class="fas fa-chevron-right"></i>
-                        </button>
-                        <button class="hist-btn" id="nav-up-btn" title="Up to Parent Directory (Alt+Up)">
-                            <i class="fas fa-arrow-up"></i>
-                        </button>
-                        <button class="hist-btn" id="refresh-dir-btn" title="Refresh Directory (Ctrl+R / F5)">
-                            <i class="fas fa-rotate-right"></i>
-                        </button>
-                    </div>
 
-                    <!-- Breadcrumbs & Direct Path Box -->
-                    <div class="omnibar-wrap">
-                        <div class="path-display-box" id="path-display-box">
-                            <i class="fas fa-folder-open path-box-icon"></i>
-                            <div class="breadcrumbs-scroll" id="breadcrumbs">
-                                <span class="breadcrumb-item">This PC</span>
-                            </div>
-                            <input type="text" id="direct-path-input" class="direct-path-input" placeholder="Enter path (e.g. C:\Users\...)" style="display:none;" autocomplete="off" spellcheck="false">
-                            <div class="path-tools">
-                                <button class="path-tool-btn" id="edit-path-btn" title="Edit Path Directly (Ctrl+L)">
-                                    <i class="fas fa-pen-to-square"></i>
-                                </button>
-                                <button class="path-tool-btn" id="copy-path-btn" title="Copy Full Path">
-                                    <i class="fas fa-copy"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+            <div class="folder-heading">
+                <div class="folder-title">
+                    <h1 id="page-title">Home</h1>
+                    <span id="stat-items-count" aria-live="polite"></span>
                 </div>
-
                 <div class="toolbar-right-tools">
+                    <button class="clean-mode-pill active" id="clean-mode-pill" title="Toggle Clean Mode (Suppresses clutter & desktop.ini)">
+                        <i class="fas fa-broom"></i>
+                        <span>Clean Mode</span>
+                    </button>
+                    <button class="action-btn primary" id="top-new-folder-btn" title="Create New Folder (Ctrl+N)">
+                        <i class="fas fa-plus"></i>
+                        <span>New folder</span>
+                    </button>
+
                     <!-- View Switcher (Grid / List / Compact) -->
-                    <div class="view-terminal" id="view-toggles">
+                    <div class="view-terminal" id="view-toggles" role="group" aria-label="Folder view">
                         <button class="view-btn active" id="view-grid" title="Grid View (Ctrl+1)"><i class="fas fa-grip"></i></button>
                         <button class="view-btn" id="view-list" title="List View (Ctrl+2)"><i class="fas fa-list"></i></button>
                         <button class="view-btn" id="view-compact" title="Compact View (Ctrl+3)"><i class="fas fa-table-cells"></i></button>
@@ -213,10 +155,59 @@
             </div>
 
             <!-- Category Filter Ribbon -->
-            <div class="category-ribbon">
+            <div class="content-toolbar">
+                <div class="toolbar-nav-group">
+                    <div class="history-controls">
+                        <button class="hist-btn" id="toggle-nav" title="Toggle navigation" aria-controls="sidebar"><i class="fas fa-bars"></i></button>
+                        <button class="hist-btn" id="nav-back-btn" title="Back (Alt+Left)" disabled>
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button class="hist-btn" id="nav-forward-btn" title="Forward (Alt+Right)" disabled>
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                        <button class="hist-btn" id="nav-up-btn" title="Up to Parent Directory (Alt+Up)">
+                            <i class="fas fa-arrow-up"></i>
+                        </button>
+                        <button class="hist-btn" id="refresh-dir-btn" title="Refresh Directory (Ctrl+R / F5)">
+                            <i class="fas fa-rotate-right"></i>
+                        </button>
+                    </div>
+
+                    <!-- Breadcrumbs & Direct Path Box -->
+                    <div class="omnibar-wrap">
+                        <div class="path-display-box" id="path-display-box">
+                            <div class="breadcrumbs-scroll" id="breadcrumbs">
+                                <span class="breadcrumb-item">This PC</span>
+                            </div>
+                            <input type="text" id="direct-path-input" aria-label="Folder path" class="direct-path-input" placeholder="Enter path (e.g. C:\Users\...)" style="display:none;" autocomplete="off" spellcheck="false">
+                            <div class="path-tools">
+                                <button class="path-tool-btn" id="edit-path-btn" title="Edit Path Directly (Ctrl+L)">
+                                    <i class="fas fa-pen-to-square"></i>
+                                </button>
+                                <button class="path-tool-btn" id="copy-path-btn" title="Copy Full Path">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="header-search">
+                    <i class="fas fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="file-search" aria-label="Search this folder" placeholder="Search this folder" autocomplete="off" spellcheck="false">
+                    <kbd>Ctrl F</kbd>
+                    <span class="search-count-badge" id="search-count-badge" style="display:none;">0</span>
+                    <button class="search-clear-btn" id="search-clear-btn" style="display:none;" title="Clear Search">
+                        <i class="fas fa-xmark"></i>
+                    </button>
+                </div>
+
+            </div>
+
+            <div class="category-ribbon" role="group" aria-label="Filter by file type">
                 <div class="category-pills-wrap">
                     <button class="filter-pill active" data-cat="all">
-                        <i class="fas fa-layer-group"></i> <span>All Items</span>
+                        <i class="fas fa-layer-group"></i> <span>All items</span>
                     </button>
                     <button class="filter-pill" data-cat="folders">
                         <i class="fas fa-folder"></i> <span>Folders</span>
@@ -241,15 +232,11 @@
                     </button>
                 </div>
 
-                <!-- Stats summary badge -->
-                <div class="ribbon-summary" id="ribbon-summary">
-                    <span id="stat-items-count">0 items</span>
-                </div>
             </div>
 
             <!-- ── Main Explorer Content Body ── -->
             <div class="explorer-body">
-                <div class="explorer-canvas" id="explorer-canvas">
+                <div class="explorer-canvas" id="explorer-canvas" tabindex="-1">
                     <div id="file-grid" class="file-grid grid-mode">
                         <div class="loading-state">
                             <i class="fas fa-circle-notch fa-spin"></i>
@@ -345,18 +332,10 @@
                 </div>
                 <div class="status-right">
                     <span class="status-path" id="current-path" title="Current Directory">This PC</span>
-                    <span class="status-divider">•</span>
-                    <span class="status-free-space" id="status-free-space"></span>
+
                 </div>
             </footer>
         </main>
-    </div>
-
-    <!-- Hidden compatibility hooks for JS title binding -->
-    <div style="display:none;">
-        <span id="page-eyebrow">Local Storage</span>
-        <span id="page-title">Home</span>
-        <button id="sidebar-new-folder-btn"></button>
     </div>
 
     <!-- ── Context Menu ── -->

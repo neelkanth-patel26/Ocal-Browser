@@ -492,16 +492,15 @@
     // ─── 4. VOICE GLOW FX (voice-glow) ───────────────────────────────────────────
     const VoiceGlowFX = {
         styleInjected: false,
-        audioContext: null,
-        analyser: null,
-        microphoneStream: null,
-        mediaRecorder: null,
-        audioChunks: [],
-        recognition: null,
-        speechTranscript: '',
-        isRecording: false,
-        activeBeam: null,
-        activeTextarea: null,
+        active: null,
+        cancel() {
+            const session = this.active;
+            if (!session) return;
+            session.finish(true);
+            session.button.disabled = false;
+            session.clear();
+            this.active = null;
+        },
 
         getThemeColor() {
             try {
@@ -591,48 +590,110 @@
             const waveCtx = waveCanvas ? waveCanvas.getContext('2d') : null;
             let animId = null;
 
-            // Optional Web Speech API
-            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (SpeechRec && !this.recognition) {
-                try {
-                    const rec = new SpeechRec();
-                    rec.continuous = true;
-                    rec.interimResults = true;
-                    rec.lang = 'en-US';
-
-                    rec.onresult = (ev) => {
-                        let accumulated = '';
-                        for (let i = 0; i < ev.results.length; ++i) {
-                            accumulated += ev.results[i][0].transcript + ' ';
-                        }
-                        VoiceGlowFX.speechTranscript = accumulated.trim();
-                        const target = VoiceGlowFX.activeTextarea || textareaEl;
-                        if (target && VoiceGlowFX.speechTranscript) {
-                            target.value = VoiceGlowFX.speechTranscript;
-                            target.dispatchEvent(new Event('input', { bubbles: true }));
-                        }
-                    };
-
-                    rec.onerror = (err) => {
-                        console.warn('[VoiceGlowFX] SpeechRec error:', err?.error || err);
-                    };
-                    rec.onend = () => {};
-                    this.recognition = rec;
-                } catch (e) {}
+            const status = document.createElement('div');
+            status.setAttribute('role', 'status');
+            status.style.cssText = 'font-size:12px;color:var(--text);padding:4px 10px;overflow-wrap:anywhere';
+            status.hidden = true;
+            inputContainer.before(status);
+            function announce(message) {
+                status.hidden = !message;
+                status.textContent = message;
             }
 
-            const startAudioGlow = async () => {
-                try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    VoiceGlowFX.microphoneStream = stream;
-                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    VoiceGlowFX.audioContext = new AudioCtx();
-                    const source = VoiceGlowFX.audioContext.createMediaStreamSource(stream);
-                    VoiceGlowFX.analyser = VoiceGlowFX.audioContext.createAnalyser();
-                    VoiceGlowFX.analyser.fftSize = 64;
-                    source.connect(VoiceGlowFX.analyser);
+            const idleTitle = micBtn.title;
+            micBtn.setAttribute('aria-pressed', 'false');
+            micBtn.addEventListener('click', async e => {
+                e.preventDefault();
+                if (this.active?.button === micBtn) {
+                    this.active.finish(false);
+                    return;
+                }
+                this.cancel();
+                const session = { button: micBtn, stopped: false, finish, clear: () => announce('') };
+                this.active = session;
+                const chunks = [];
+                let recorder, stream, context, timer;
+                const draft = textareaEl.value;
+                const start = textareaEl.selectionStart;
+                const end = textareaEl.selectionEnd;
+                function finish(cancelled, error = '') {
+                    if (session.stopped) return;
+                    session.stopped = true;
+                    clearTimeout(timer);
+                    cancelAnimationFrame(animId);
+                    micBtn.classList.remove('voice-btn-active');
+                    micBtn.setAttribute('aria-pressed', 'false');
+                    micBtn.title = idleTitle;
+                    waveOverlay.classList.remove('visible');
+                    if (cancelled || !recorder || recorder.state === 'inactive') {
+                        VoiceGlowFX.active = null;
+                        announce(error);
+                    } else {
+                        announce('Transcribing…');
+                        micBtn.disabled = true;
+                    }
+                    if (recorder?.state === 'recording') recorder.stop();
+                    stream?.getTracks().forEach(track => track.stop());
+                    context?.close().catch(() => {});
+                }
 
-                    const bufferLength = VoiceGlowFX.analyser.frequencyBinCount;
+                async function transcribe() {
+                    if (VoiceGlowFX.active !== session) return;
+                    try {
+                        const audio = await new Blob(chunks).arrayBuffer();
+                        const decoder = new OfflineAudioContext(1, 1, 16000);
+                        const decoded = await decoder.decodeAudioData(audio);
+                        const samples = Int16Array.from(decoded.getChannelData(0),
+                            value => Math.max(-1, Math.min(1, value)) * 32767);
+                        if (VoiceGlowFX.active !== session) return;
+                        const result = await window.electronAPI.invoke('transcribe-audio', samples);
+                        if (VoiceGlowFX.active !== session) return;
+                        if (!result?.text) {
+                            announce(result?.error || 'No speech detected. Please try again.');
+                            return;
+                        }
+                        const unchanged = draft === textareaEl.value;
+                        const from = unchanged ? start : textareaEl.value.length;
+                        const to = unchanged ? end : from;
+                        const before = /\S$/.test(textareaEl.value.slice(0, from)) ? ' ' : '';
+                        const after = /^\S/.test(textareaEl.value.slice(to)) ? ' ' : '';
+                        textareaEl.setRangeText(before + result.text + after, from, to, 'end');
+                        textareaEl.dispatchEvent(new Event('input', { bubbles: true }));
+                        textareaEl.focus();
+                        announce('');
+                    } catch {
+                        if (VoiceGlowFX.active === session) announce('Could not transcribe. Speak for a few seconds and try again.');
+                    } finally {
+                        micBtn.disabled = false;
+                        if (VoiceGlowFX.active === session) VoiceGlowFX.active = null;
+                    }
+                }
+
+                micBtn.classList.add('voice-btn-active');
+                micBtn.setAttribute('aria-pressed', 'true');
+                micBtn.title = 'Stop dictation';
+                announce('Starting microphone…');
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+                    if (session.stopped) {
+                        stream.getTracks().forEach(track => track.stop());
+                        return;
+                    }
+                    recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+                    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+                    recorder.onstop = transcribe;
+                    recorder.onerror = () => finish(true, 'Recording failed. Check your microphone.');
+                    stream.getAudioTracks()[0].onended = () => finish(true, 'Microphone disconnected.');
+                    recorder.start();
+                    timer = setTimeout(() => finish(false), 120000);
+                    announce('Listening… Click the microphone again to finish.');
+                    textareaEl.focus();
+                    waveOverlay.classList.add('visible');
+                    context = new AudioContext();
+                    const analyser = context.createAnalyser();
+                    analyser.fftSize = 64;
+                    context.createMediaStreamSource(stream).connect(analyser);
+                    const bufferLength = analyser.frequencyBinCount;
                     const dataArray = new Uint8Array(bufferLength);
 
                     if (waveCanvas) {
@@ -642,9 +703,9 @@
                         waveCanvas.height = 14 * dpr;
 
                         function drawWave() {
-                            if (!VoiceGlowFX.isRecording) return;
+                            if (session.stopped) return;
                             animId = requestAnimationFrame(drawWave);
-                            VoiceGlowFX.analyser.getByteFrequencyData(dataArray);
+                            analyser.getByteFrequencyData(dataArray);
 
                             const w = waveCanvas.width;
                             const h = waveCanvas.height;
@@ -667,165 +728,15 @@
                         drawWave();
                     }
 
-                    // Start MediaRecorder for audio capture
-                    if (window.MediaRecorder) {
-                        try {
-                            const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-                                ? 'audio/webm;codecs=opus'
-                                : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
-                            const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-                            VoiceGlowFX.mediaRecorder = recorder;
-                            VoiceGlowFX.audioChunks = [];
-                            recorder.ondataavailable = (ev) => {
-                                if (ev.data && ev.data.size > 0) {
-                                    VoiceGlowFX.audioChunks.push(ev.data);
-                                }
-                            };
-                            recorder.start(250);
-                        } catch (recErr) {
-                            console.warn('[VoiceGlowFX] MediaRecorder error:', recErr);
-                        }
-                    }
                 } catch (err) {
-                    console.warn('[VoiceGlowFX] Audio capture error:', err);
-                }
-            };
-
-            micBtn.addEventListener('click', async (e) => {
-                e.preventDefault();
-                if (!VoiceGlowFX.isRecording) {
-                    // START
-                    VoiceGlowFX.isRecording = true;
-                    VoiceGlowFX.activeTextarea = textareaEl;
-                    VoiceGlowFX.speechTranscript = '';
-
-                    micBtn.classList.add('voice-btn-active');
-                    micBtn.setAttribute('title', 'Listening... Speak now (Click to finish)');
-
-                    // Align wave overlay directly under textarea
-                    if (waveOverlay && textareaEl) {
-                        const cRect = inputContainer.getBoundingClientRect();
-                        const tRect = textareaEl.getBoundingClientRect();
-                        const left = Math.max(10, Math.round(tRect.left - cRect.left));
-                        const width = Math.max(80, Math.round(tRect.width));
-                        waveOverlay.style.left = `${left}px`;
-                        waveOverlay.style.width = `${width}px`;
-                        waveOverlay.style.right = 'auto';
-                        waveOverlay.classList.add('visible');
-                    }
-
-                    // Focus target input
-                    if (textareaEl) {
-                        textareaEl.focus();
-                        const len = textareaEl.value ? textareaEl.value.length : 0;
-                        try { textareaEl.setSelectionRange(len, len); } catch(e) {}
-                    }
-
-                    // Attach border beam glow matching theme accent color
-                    VoiceGlowFX.activeBeam = BorderBeamFX.attach(inputContainer, {
-                        preset: 'accent',
-                        duration: '2.5s',
-                        width: '2px',
-                        pulse: true
-                    });
-
-                    if (VoiceGlowFX.recognition) {
-                        try { VoiceGlowFX.recognition.start(); } catch (e) {}
-                    }
-
-                    await startAudioGlow();
-                } else {
-                    // STOP
-                    VoiceGlowFX.stopRecording(micBtn, waveOverlay, waveCanvas, textareaEl);
+                    finish(true, err.name === 'NotAllowedError'
+                        ? 'Microphone blocked. Allow microphone access for desktop apps in Windows Settings.'
+                        : 'Microphone unavailable. Check the input device and try again.');
                 }
             });
-        },
-
-        stopRecording(micBtn, waveOverlay, waveCanvas, textareaEl) {
-            VoiceGlowFX.isRecording = false;
-            const targetEl = textareaEl || VoiceGlowFX.activeTextarea;
-
-            if (micBtn) {
-                micBtn.classList.remove('voice-btn-active');
-                micBtn.setAttribute('title', 'Voice Dictation (Click to speak)');
-            }
-            if (waveOverlay) waveOverlay.classList.remove('visible');
-
-            if (VoiceGlowFX.activeBeam) {
-                VoiceGlowFX.activeBeam.destroy();
-                VoiceGlowFX.activeBeam = null;
-            }
-
-            if (VoiceGlowFX.recognition) {
-                try { VoiceGlowFX.recognition.stop(); } catch (e) {}
-            }
-
-            // Stop MediaRecorder and transcribe collected audio
-            if (VoiceGlowFX.mediaRecorder && VoiceGlowFX.mediaRecorder.state !== 'inactive') {
-                try {
-                    const recorder = VoiceGlowFX.mediaRecorder;
-                    recorder.onstop = async () => {
-                        const chunks = VoiceGlowFX.audioChunks || [];
-                        VoiceGlowFX.audioChunks = [];
-
-                        // If SpeechRecognition already gave live transcript
-                        if (VoiceGlowFX.speechTranscript && targetEl) {
-                            targetEl.value = VoiceGlowFX.speechTranscript;
-                            targetEl.dispatchEvent(new Event('input', { bubbles: true }));
-                        }
-
-                        if (chunks.length > 0 && window.electronAPI && typeof window.electronAPI.transcribeAudio === 'function') {
-                            const mime = recorder.mimeType || 'audio/webm';
-                            const audioBlob = new Blob(chunks, { type: mime });
-
-                            if (audioBlob.size > 800) {
-                                try {
-                                    const reader = new FileReader();
-                                    reader.onloadend = async () => {
-                                        try {
-                                            const base64Data = (reader.result || '').split(',')[1];
-                                            if (base64Data) {
-                                                const res = await window.electronAPI.transcribeAudio({ base64Data, mimeType: mime });
-                                                if (res && res.text && res.text.trim()) {
-                                                    const cleanText = res.text.trim();
-                                                    if (targetEl) {
-                                                        targetEl.value = cleanText;
-                                                        targetEl.dispatchEvent(new Event('input', { bubbles: true }));
-                                                    }
-                                                }
-                                            }
-                                        } catch (e) {
-                                            console.warn('[VoiceGlowFX] transcribeAudio error:', e);
-                                        }
-                                    };
-                                    reader.readAsDataURL(audioBlob);
-                                } catch (e) {}
-                            }
-                        }
-                    };
-                    recorder.stop();
-                } catch (e) {
-                    console.warn('[VoiceGlowFX] Error stopping mediaRecorder:', e);
-                }
-            } else {
-                if (VoiceGlowFX.speechTranscript && targetEl) {
-                    targetEl.value = VoiceGlowFX.speechTranscript;
-                    targetEl.dispatchEvent(new Event('input', { bubbles: true }));
-                }
-            }
-
-            if (VoiceGlowFX.microphoneStream) {
-                VoiceGlowFX.microphoneStream.getTracks().forEach(t => t.stop());
-                VoiceGlowFX.microphoneStream = null;
-            }
-
-            if (VoiceGlowFX.audioContext && VoiceGlowFX.audioContext.state !== 'closed') {
-                VoiceGlowFX.audioContext.close();
-                VoiceGlowFX.audioContext = null;
-            }
+            window.addEventListener('pagehide', () => this.cancel());
         }
     };
-
 
     // ─── 5. AUTHENTIC LIBRARIES.DEV IMAGE GENERATION FX (img-fx) ───────────────────
     // A high-crafted WebGL image-generation loader built on a churning pixel-mosaic
