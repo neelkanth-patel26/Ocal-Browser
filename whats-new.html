@@ -6,7 +6,7 @@
     <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: https: blob:; connect-src 'self' https: http:;">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>What's New in Ocal — v10.1.31</title>
+    <title>What's New in Ocal — v10.1.32</title>
     <script>
         (function () {
             var t = localStorage.getItem('ocal-settings-theme') || 'dark';
@@ -22,489 +22,123 @@
 
     <style>
         :root {
-            --accent: #f87d51;
-            --accent-dim: color-mix(in srgb, var(--accent) 12%, transparent);
-            --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
-
-            --bg: #EDEDF0;
-            --card: #FFFFFF;
-            --card-hover: #F8FAFC;
-            --tile: #F4F5F7;
-            --line: rgba(15, 23, 42, 0.08);
-            --line-strong: rgba(15, 23, 42, 0.16);
-            --text: #111827;
-            --text-dim: #64748B;
+            --bg:#ededf0;
+            --card:#fff;
+            --ink:#15161a;
+            --quiet:#606675;
+            --shadow:0 6px 24px #161c2d0a;
+            --mono:'Geist Mono','Space Mono',monospace;
+            --field:color-mix(in srgb,var(--ink) 5%,var(--card));
+            --line:color-mix(in srgb,var(--ink) 9%,var(--card));
+            --tint:color-mix(in srgb,var(--accent) 13%,var(--card));
+            --accent-ink:color-mix(in srgb,var(--accent) 62%,var(--ink));
         }
-
-        html[data-theme="dark"],
-        body[data-theme="dark"] {
-            --bg: #18181B;
-            --card: #222226;
-            --card-hover: #27272B;
-            --tile: #1C1C20;
-            --line: rgba(255, 255, 255, 0.08);
-            --line-strong: rgba(255, 255, 255, 0.16);
-            --text: #F4F4F5;
-            --text-dim: #A1A1AA;
+        :root[data-theme="dark"] {
+            color-scheme:dark;
+            --bg:#18181b;
+            --card:#222226;
+            --ink:#fafafa;
+            --quiet:#b4b9c5;
+            --shadow:none;
         }
-
-        *, *::before, *::after {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
+        * { box-sizing:border-box; }
+        body { margin:0; background:var(--bg); color:var(--ink); font:600 13px/1.55 'Plus Jakarta Sans',system-ui,sans-serif; }
+        h1,h2,h3,p,dl,dd { margin:0; }
+        h1,h2,h3 { line-height:1.2; letter-spacing:-.035em; font-weight:800; }
+        button,input { font:inherit; background:none; color:inherit; border:none; }
+        button,summary { cursor:pointer; }
+        button { display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:700; border-radius:99px; }
+        :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+        .wrap { max-width:1480px; margin:auto; padding:clamp(34px,5vh,54px) clamp(18px,3vw,46px) 60px; }
+        .in-iframe { background:transparent; }
+        .in-iframe .wrap { padding:14px 4px 36px; }
+        .topbar,.section-head,.actions,.filters,.search-box,.feature-head,.release-meta,.facts div,summary {
+            display:flex; gap:10px; align-items:center;
         }
-
-        html, body {
-            background: var(--bg);
-            color: var(--text);
-            font-family: var(--font-sans);
-            -webkit-font-smoothing: antialiased;
-            overflow-x: hidden;
+        .topbar,.section-head,.facts div { justify-content:space-between; }
+        h1 { font-size:32px; }
+        h1 span { color:var(--quiet); font-weight:600; }
+        .subtitle { margin-top:6px; color:var(--quiet); }
+        .subtitle i,.actions i,.facts i,.summary-card h2 i,.filter.active i,li::marker { color:var(--accent); }
+        .subtitle i,.summary-card h2 i,.facts i { margin-right:6px; }
+        .actions,.filter,.search-box,.card,.feature-card,#changelog-list { background:var(--card); box-shadow:var(--shadow); }
+        .actions { padding:6px; gap:3px; border-radius:99px; }
+        .actions button,.filter,.primary,.empty button { padding:0 16px; min-height:36px; }
+        .actions button:hover,.filter:hover,.empty button:hover { background:var(--tint); }
+        .actions button:last-child,.filter.active { background:var(--ink); color:var(--card); }
+        .actions button:last-child:hover { opacity:.85; }
+        .overview,.features-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+        .overview { margin-top:26px; }
+        .card,.feature-card,#changelog-list { border-radius:28px; }
+        .card,.feature-card { padding:24px; }
+        .highlight {
+            grid-column:span 2; display:flex; align-items:center; gap:18px;
+            color:white; background:linear-gradient(110deg,#0002,#0001),var(--sp-primary-grad,var(--accent));
         }
-
-        body.in-iframe .topbar {
-            display: none !important;
+        .release-meta { font-weight:800; }
+        .release-meta span { background:#0002; border-radius:99px; font:700 12px var(--mono); padding:5px 11px; }
+        .highlight h2 { font-size:clamp(25px,2.1vw,33px); margin:18px 0 8px; }
+        .highlight p { max-width:60ch; font-size:14px; }
+        .primary { background:white; color:#17181c; margin-top:20px; }
+        .primary:hover { background:#eeeef1; }
+        .store-art { flex:none; width:26%; margin-inline:auto; }
+        .summary-card { display:flex; flex-direction:column; gap:16px; }
+        .summary-card h2 { font-size:18px; }
+        .facts { display:grid; flex:1; }
+        .facts div { padding:10px 0; }
+        .facts div+div,details+details { border-top:1px solid var(--line); }
+        dt { color:var(--quiet); }
+        dd { font:700 13px var(--mono); }
+        .section-head { flex-wrap:wrap; margin:30px 0 16px; }
+        .section-head h2 { font-size:21px; }
+        .filters { flex-wrap:wrap; }
+        .filter { height:39px; }
+        .search-box { padding:0 18px; height:42px; border-radius:99px; color:var(--quiet); width:min(330px,100%); }
+        .search-box:focus-within { outline:2px solid var(--accent); }
+        input { width:100%; min-width:0; outline:none!important; color:var(--ink); }
+        .feature-card { display:flex; flex-direction:column; align-items:flex-start; gap:10px; }
+        .feature-head { width:100%; justify-content:space-between; }
+        .feature-head i { color:var(--accent); font-size:19px; }
+        .feature-head span,.version { background:var(--field); padding:3px 11px; border-radius:99px; font-size:11px; font-weight:700; color:var(--quiet); }
+        .feature-card h3 { font-size:18px; margin-top:5px; }
+        .feature-card p,.empty,li,.date { color:var(--quiet); }
+        .feature-card p { margin-bottom:6px; }
+        .feature-card button { background:var(--field); height:34px; padding:0 14px; margin-top:auto; font-size:12px; }
+        .feature-card button i { font-size:10px; color:var(--accent-ink); }
+        .feature-card button:hover { background:var(--tint); }
+        #changelog-list { padding:0 24px; }
+        summary { list-style:none; padding:19px 0; gap:18px; font-weight:700; font-size:14px; }
+        summary:hover { color:var(--accent-ink); }
+        .version { flex:none; font:700 12px var(--mono); }
+        .latest { color:var(--accent-ink); background:var(--tint); }
+        .date { margin-left:auto; font-size:12px; white-space:nowrap; }
+        summary i { font-size:11px; }
+        details[open] summary i { transform:rotate(180deg); }
+        ul { margin:0; padding:0 22px 20px 124px; overflow-wrap:anywhere; }
+        li+li { margin-top:7px; }
+        .empty { padding:24px 0; grid-column:1/-1; text-align:center; }
+        .empty button { color:var(--accent-ink); }
+        @media(max-width:1050px) {
+            .features-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .overview { grid-template-columns:minmax(0,1fr) 300px; }
+            .highlight { grid-column:auto; }
+            .store-art { display:none; }
         }
-
-        .wrap {
-            max-width: 1120px;
-            margin: 0 auto;
-            padding: 0 32px 64px 32px;
+        @media(max-width:780px) {
+            .overview { grid-template-columns:1fr; }
+            .topbar { flex-wrap:wrap; gap:16px; }
+            .search-box { width:100%; }
+            .actions button,.filter { padding:0 12px; }
+            .features-grid,.overview { gap:12px; }
+            .card,.feature-card { padding:20px; }
+            summary { flex-wrap:wrap; gap:10px; }
+            .release-title { order:1; width:100%; }
+            ul { padding-inline:16px 0; }
         }
-
-        /* ── Top Bar ──────────────────────────────────────────────────────── */
-        .topbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 20px 0;
-            border-bottom: 1px solid var(--line);
-            margin-bottom: 36px;
-        }
-
-        .brand {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 16px;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            color: var(--text);
-        }
-
-        .ver-pill {
-            font-family: var(--font-mono);
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--accent);
-            background: var(--accent-dim);
-            padding: 3px 9px;
-            border-radius: 999px;
-        }
-
-        .top-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .btn-ghost {
-            height: 34px;
-            padding: 0 14px;
-            border-radius: 8px;
-            background: var(--card);
-            border: 1px solid var(--line);
-            color: var(--text-dim);
-            font-family: inherit;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: color 0.15s ease, border-color 0.15s ease;
-        }
-
-        .btn-ghost:hover {
-            color: var(--text);
-            border-color: var(--line-strong);
-        }
-
-        .btn-solid {
-            height: 34px;
-            padding: 0 16px;
-            border-radius: 8px;
-            background: var(--accent);
-            border: none;
-            color: #FFFFFF;
-            font-family: inherit;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: opacity 0.15s ease;
-        }
-
-        .btn-solid:hover {
-            opacity: 0.9;
-        }
-
-        /* ── Split Editorial Hero ─────────────────────────────────────────── */
-        .hero-grid {
-            display: grid;
-            grid-template-columns: 1.35fr 1fr;
-            gap: 24px;
-            align-items: stretch;
-            margin-bottom: 40px;
-        }
-
-        @media (max-width: 860px) {
-            .hero-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .hero-left {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 14px;
-            padding: 8px 0;
-        }
-
-        .hero-eyebrow {
-            font-family: var(--font-mono);
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-            color: var(--accent);
-        }
-
-        .hero-title {
-            font-size: 38px;
-            font-weight: 700;
-            letter-spacing: -0.035em;
-            line-height: 1.12;
-            color: var(--text);
-        }
-
-        .hero-sub {
-            font-size: 14.5px;
-            line-height: 1.6;
-            color: var(--text-dim);
-            max-width: 520px;
-        }
-
-        .hero-summary-card {
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: 14px;
-            padding: 20px 22px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            gap: 14px;
-        }
-
-        .hsc-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-dim);
-        }
-
-        .hsc-rows {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .hsc-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 12px;
-            border-radius: 9px;
-            background: var(--tile);
-            border: 1px solid var(--line);
-            font-size: 12.5px;
-        }
-
-        .hsc-row-label {
-            color: var(--text-dim);
-            font-weight: 500;
-        }
-
-        .hsc-row-val {
-            color: var(--text);
-            font-weight: 600;
-            font-family: var(--font-mono);
-            font-size: 11.5px;
-        }
-
-        /* ── Filter & Search Bar ──────────────────────────────────────────── */
-        .controls-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 14px;
-            flex-wrap: wrap;
-            margin-bottom: 20px;
-        }
-
-        .filter-pills {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: wrap;
-        }
-
-        .cat-filter-btn {
-            height: 32px;
-            padding: 0 14px;
-            border-radius: 999px;
-            background: var(--card);
-            border: 1px solid var(--line);
-            color: var(--text-dim);
-            font-family: inherit;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .cat-filter-btn:hover {
-            color: var(--text);
-            border-color: var(--line-strong);
-        }
-
-        .cat-filter-btn.active {
-            background: var(--accent);
-            color: #FFFFFF;
-            border-color: var(--accent);
-        }
-
-        .search-box {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            height: 34px;
-            padding: 0 14px;
-            border-radius: 999px;
-            background: var(--card);
-            border: 1px solid var(--line);
-            width: 250px;
-        }
-
-        .search-box:focus-within {
-            border-color: var(--accent);
-        }
-
-        .search-box i {
-            font-size: 12px;
-            color: var(--text-dim);
-        }
-
-        .search-box input {
-            flex: 1;
-            border: none;
-            background: transparent;
-            color: var(--text);
-            font-family: inherit;
-            font-size: 12.5px;
-            outline: none;
-        }
-
-        /* ── Clean 3-Column Feature Cards ─────────────────────────────────── */
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 14px;
-            margin-bottom: 48px;
-        }
-
-        @media (max-width: 960px) {
-            .features-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-
-        @media (max-width: 620px) {
-            .features-grid {
-                grid-template-columns: 1fr;
-            }
-            .hero-title {
-                font-size: 30px;
-            }
-        }
-
-        .feature-card {
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: 14px;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            gap: 16px;
-            cursor: pointer;
-            transition: border-color 0.15s ease, background-color 0.15s ease;
-        }
-
-        .feature-card:hover {
-            border-color: var(--accent);
-            background: var(--card-hover);
-        }
-
-        .fc-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
-        .fc-icon {
-            width: 34px;
-            height: 34px;
-            border-radius: 9px;
-            background: var(--accent-dim);
-            color: var(--accent);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 14px;
-        }
-
-        .fc-tag {
-            font-family: var(--font-mono);
-            font-size: 10.5px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--text-dim);
-        }
-
-        .fc-title {
-            font-size: 15px;
-            font-weight: 600;
-            letter-spacing: -0.015em;
-            color: var(--text);
-            margin-top: 14px;
-            margin-bottom: 6px;
-        }
-
-        .fc-desc {
-            font-size: 12.5px;
-            line-height: 1.55;
-            color: var(--text-dim);
-        }
-
-        .fc-action {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12.5px;
-            font-weight: 600;
-            color: var(--text);
-            padding-top: 12px;
-            border-top: 1px solid var(--line);
-            transition: color 0.15s ease;
-        }
-
-        .feature-card:hover .fc-action {
-            color: var(--accent);
-        }
-
-        /* ── Clean Changelog Section ──────────────────────────────────────── */
-        .section-heading {
-            font-size: 17px;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            margin-bottom: 14px;
-            color: var(--text);
-        }
-
-        .changelog-list {
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: 14px;
-            overflow: hidden;
-        }
-
-        .cl-row {
-            display: grid;
-            grid-template-columns: 150px 1fr;
-            gap: 20px;
-            padding: 20px 24px;
-            border-bottom: 1px solid var(--line);
-        }
-
-        .cl-row:last-child {
-            border-bottom: none;
-        }
-
-        @media (max-width: 620px) {
-            .cl-row {
-                grid-template-columns: 1fr;
-                gap: 8px;
-            }
-        }
-
-        .cl-ver {
-            font-family: var(--font-mono);
-            font-size: 13px;
-            font-weight: 700;
-            color: var(--text);
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .cl-ver-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: var(--accent);
-        }
-
-        .cl-date {
-            font-size: 12px;
-            color: var(--text-dim);
-            margin-top: 4px;
-            padding-left: 15px;
-        }
-
-        .cl-title {
-            font-size: 14.5px;
-            font-weight: 600;
-            color: var(--text);
-            margin-bottom: 8px;
-        }
-
-        .cl-bullets {
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-        }
-
-        .cl-bullets li {
-            font-size: 12.5px;
-            line-height: 1.5;
-            color: var(--text-dim);
-            padding-left: 14px;
-            position: relative;
-        }
-
-        .cl-bullets li::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 8px;
-            width: 4px;
-            height: 4px;
-            border-radius: 50%;
-            background: var(--accent);
+        @media(max-width:580px) {
+            .features-grid { grid-template-columns:1fr; }
+            .filters { display:grid; grid-template-columns:1fr 1fr; width:100%; }
+            .actions { font-size:12px; }
         }
     </style>
 </head>
@@ -521,68 +155,67 @@
         })();
     </script>
 
-    <div class="wrap">
+    <main class="wrap">
         <header class="topbar">
-            <div class="brand">
-                <span>Ocal</span>
-                <span class="ver-pill">v10.1.31</span>
+            <div>
+                <h1><span>What&rsquo;s</span> New</h1>
+                <p class="subtitle"><i class="fas fa-gift"></i> Ocal release notes</p>
             </div>
-            <div class="top-actions">
-                <button class="btn-ghost" type="button" onclick="navigate('ocal://settings')">Settings</button>
-                <button class="btn-solid" type="button" onclick="navigate('ocal://home?private=true')">Open InPrivate</button>
-            </div>
+            <nav class="actions" aria-label="Browser shortcuts">
+                <button onclick="navigate('ocal://settings')"><i class="fas fa-gear"></i> Settings</button>
+                <button onclick="navigate('ocal://home?private=true')"><i class="fas fa-user-secret"></i> Open InPrivate</button>
+            </nav>
         </header>
 
-        <section class="hero-grid">
-            <div class="hero-left">
-                <span class="hero-eyebrow">Release Notes &bull; v10.1.31</span>
-                <h1 class="hero-title">What’s new in Ocal.</h1>
-                <p class="hero-sub">
-                    Hotfix for Google Account login &amp; sign-up, Chromium &amp; Electron security updates, a dedicated weather view, and a cleaner shadowless dark interface.
-                </p>
-            </div>
-
-            <div class="hero-summary-card">
-                <div class="hsc-head">
-                    <span>Current Milestone</span>
-                    <span class="ver-pill">Stable</span>
+        <section class="overview" aria-label="Current release">
+            <article class="card highlight">
+                <div>
+                    <div class="release-meta"><i class="fas fa-star"></i> Latest release <span id="release-version"></span></div>
+                    <h2>A new look for the Web Store</h2>
+                    <p>Find extensions with one search bar and browse in your chosen theme. The AI sidebar also handles more complex commands reliably.</p>
+                    <button class="primary" onclick="navigate('ocal://store')">Open Web Store <i class="fas fa-arrow-right"></i></button>
                 </div>
-                <div class="hsc-rows">
-                    <div class="hsc-row">
-                        <span class="hsc-row-label">Engine</span>
-                        <span class="hsc-row-val">Electron 45.6.1</span>
-                    </div>
-                    <div class="hsc-row">
-                        <span class="hsc-row-label">Latest Fix</span>
-                        <span class="hsc-row-val">Google Auth &amp; UI Polish</span>
-                    </div>
-                    <div class="hsc-row">
-                        <span class="hsc-row-label">Extensions</span>
-                        <span class="hsc-row-val">uBlock 1.77.4 &bull; RYD 4.1.7</span>
-                    </div>
-                </div>
-            </div>
+                <svg class="store-art" viewBox="0 0 190 160" aria-hidden="true">
+                    <g transform="rotate(7 95 80)" fill="white">
+                        <rect x="33" y="27" width="132" height="111" rx="16" opacity=".18"/>
+                        <rect x="26" y="20" width="132" height="111" rx="16" fill-opacity=".18" stroke="white" stroke-width="2"/>
+                        <circle cx="40" cy="32" r="3"/><circle cx="50" cy="32" r="3"/><circle cx="60" cy="32" r="3"/>
+                        <path d="M40 45h104l13 25H27z" opacity=".4"/>
+                        <path d="M40 45h21l-6 25H27zM81 45h22l3 25H78zM123 45h21l13 25h-28z"/>
+                        <path d="M27 70h28a14 13 0 0 1-28 0M78 70h28a14 13 0 0 1-28 0M129 70h28a14 13 0 0 1-28 0"/>
+                        <path d="M55 70h23a11.5 13 0 0 1-23 0M106 70h23a11.5 13 0 0 1-23 0" opacity=".4"/>
+                        <rect x="44" y="93" width="54" height="24" rx="5" opacity=".8"/>
+                        <path d="M110 131V99q0-6 6-6h18q6 0 6 6v32z"/>
+                    </g>
+                </svg>
+            </article>
+            <aside class="card summary-card">
+                <h2><i class="fas fa-circle-info"></i> Release details</h2>
+                <dl class="facts">
+                    <div><dt>Channel</dt><dd>Stable</dd></div>
+                    <div><dt>Electron</dt><dd>45.6.1</dd></div>
+                    <div><dt>uBlock Origin</dt><dd>1.77.4</dd></div>
+                    <div><dt>Return YouTube Dislike</dt><dd>4.1.7</dd></div>
+                </dl>
+            </aside>
         </section>
 
-        <div class="controls-bar">
-            <div class="filter-pills">
-                <button class="cat-filter-btn active" data-cat="all" onclick="setCategory('all')">All</button>
-                <button class="cat-filter-btn" data-cat="privacy" onclick="setCategory('privacy')">Privacy</button>
-                <button class="cat-filter-btn" data-cat="workspace" onclick="setCategory('workspace')">Workspace</button>
-                <button class="cat-filter-btn" data-cat="performance" onclick="setCategory('performance')">Performance</button>
+        <div class="section-head">
+            <div class="filters" role="group" aria-label="Filter features">
+                <button class="filter active" data-cat="all" aria-pressed="true"><i class="fas fa-layer-group"></i> All features</button>
+                <button class="filter" data-cat="privacy" aria-pressed="false"><i class="fas fa-shield-halved"></i> Privacy</button>
+                <button class="filter" data-cat="workspace" aria-pressed="false"><i class="fas fa-window-restore"></i> Workspace</button>
+                <button class="filter" data-cat="performance" aria-pressed="false"><i class="fas fa-bolt"></i> Performance</button>
             </div>
-
-            <div class="search-box">
+            <label class="search-box">
                 <i class="fas fa-magnifying-glass"></i>
-                <input type="text" id="whatsnew-search" placeholder="Filter updates..." autocomplete="off">
-            </div>
+                <input type="search" aria-label="Search features and releases" id="whatsnew-search" placeholder="Search features and releases..." autocomplete="off">
+            </label>
         </div>
-
-        <section class="features-grid" id="features-grid"></section>
-
-        <h2 class="section-heading">Changelog</h2>
-        <section class="changelog-list" id="changelog-list"></section>
-    </div>
+        <section class="features-grid" id="features-grid" aria-label="Feature highlights"></section>
+        <div class="section-head"><h2>Changelog</h2></div>
+        <section id="changelog-list" aria-label="Release history"></section>
+    </main>
 
     <script>
         function navigate(url) {
@@ -600,8 +233,8 @@
                 cat: 'workspace',
                 tag: 'Workspace',
                 icon: 'fa-cloud-sun',
-                title: 'Dedicated Weather Experience',
-                desc: 'Full-page weather dashboard at ocal://weather with hourly trends, 7-day forecasts, sunrise/sunset arcs, and global city search.',
+                title: 'Weather dashboard',
+                desc: 'Search cities, check hourly conditions and seven-day forecasts, and see sunrise and sunset times.',
                 action: 'Open Weather',
                 url: 'ocal://weather'
             },
@@ -609,8 +242,8 @@
                 cat: 'privacy',
                 tag: 'Privacy',
                 icon: 'fa-shield-halved',
-                title: 'Zero-Barrier InPrivate Mode',
-                desc: 'Redesigned InPrivate home tab and 6-shield privacy dashboard with ephemeral memory cleanup and zero local trace.',
+                title: 'InPrivate browsing',
+                desc: 'Review six privacy controls on the InPrivate home page. Session data clears when you close the private window.',
                 action: 'Open InPrivate',
                 url: 'ocal://home?private=true'
             },
@@ -618,17 +251,17 @@
                 cat: 'workspace',
                 tag: 'Workspace',
                 icon: 'fa-palette',
-                title: 'Unified Accent Harmonization',
-                desc: 'Consistent accent colors and flat dark-mode surfaces across tabs, onboarding previews, and Settings in both light and dark themes.',
+                title: 'Accent colors',
+                desc: 'Your accent color now carries across tabs, setup previews and Settings in both light and dark mode.',
                 action: 'Appearance Settings',
-                url: 'ocal://settings#appearance'
+                url: 'ocal://settings/homepage'
             },
             {
                 cat: 'workspace',
                 tag: 'Workspace',
                 icon: 'fa-folder-open',
-                title: 'Bento File Manager & PDF Reader',
-                desc: 'Clean local file explorer with instant media previews and crisp high-resolution PDF rendering up to 500% zoom.',
+                title: 'File Manager and PDF reader',
+                desc: 'Preview local photos and audio in File Manager and zoom in on PDFs up to 500%.',
                 action: 'Explore Files',
                 url: 'ocal://file-manager'
             },
@@ -636,23 +269,33 @@
                 cat: 'performance',
                 tag: 'Performance',
                 icon: 'fa-robot',
-                title: 'AI Copilot Sidebar',
-                desc: 'Stabilized response streaming, session persistence, and one-click code copy blocks right beside your active tab.',
+                title: 'AI sidebar',
+                desc: 'Stream replies, return to earlier chats and copy code directly from the sidebar.',
                 action: 'Open Settings',
-                url: 'ocal://settings#ai'
+                url: 'ocal://settings/ai'
             },
             {
                 cat: 'performance',
                 tag: 'Performance',
                 icon: 'fa-bolt',
-                title: 'Core Speed & Memory Efficiency',
-                desc: 'Lower idle memory footprint, smoother scrolling across internal pages, and faster fresh-install startup.',
+                title: 'Speed and memory',
+                desc: 'Ocal uses less memory when idle, scrolls more smoothly and starts faster after installation.',
                 action: 'System Settings',
-                url: 'ocal://settings'
+                url: 'ocal://settings/system'
             }
         ];
 
         const changelogs = [
+            {
+                ver: 'v10.1.32',
+                date: 'Dec 2026',
+                title: 'Ocal Music Redesign, Mindful Shield Fix & Partner Site Welcome',
+                bullets: [
+                    'Completely redesigned ocal://music (music-player.html & music-player.css) to match the Ocal Home Page Bento style with light/dark/accent harmony.',
+                    'Fixed blank ocal://mindful-shield rendering by registering the ocal:// protocol handler across all profile sessions, fixing Mindful Shield CSP directives, and guarding localStorage.',
+                    'Added a clean welcome celebration overlay with persistent Don\'t show again option for Gaming Network Studio, Unbound Music, Zero Shift, and Ocal Software sites, and removed the Details button from the Store Spotlight card.'
+                ]
+            },
             {
                 ver: 'v10.1.31',
                 date: 'Dec 2026',
@@ -723,75 +366,66 @@
             }
         ];
 
+        const searchInput = document.getElementById('whatsnew-search');
+        const filters = document.querySelectorAll('.filter');
+        document.getElementById('release-version').textContent = changelogs[0].ver;
         let activeCategory = 'all';
-        let searchQuery = '';
 
         function renderFeatures() {
             const grid = document.getElementById('features-grid');
-            const q = searchQuery.toLowerCase();
-            const list = features.filter(f => {
-                const matchCat = activeCategory === 'all' || f.cat === activeCategory;
-                const matchQ = !q || f.title.toLowerCase().includes(q) || f.desc.toLowerCase().includes(q) || f.tag.toLowerCase().includes(q);
-                return matchCat && matchQ;
-            });
-
-            grid.innerHTML = list.map(f => `
-                <div class="feature-card" onclick="navigate('${f.url}')">
-                    <div>
-                        <div class="fc-top">
-                            <div class="fc-icon"><i class="fas ${f.icon}"></i></div>
-                            <span class="fc-tag">${f.tag}</span>
-                        </div>
-                        <h3 class="fc-title">${f.title}</h3>
-                        <p class="fc-desc">${f.desc}</p>
-                    </div>
-                    <div class="fc-action">
-                        <span>${f.action}</span>
-                        <i class="fas fa-arrow-right" style="font-size:11px;"></i>
-                    </div>
-                </div>
-            `).join('');
+            const query = searchInput.value.trim().toLowerCase();
+            const matches = features.filter(f =>
+                (activeCategory === 'all' || f.cat === activeCategory) &&
+                [f.title, f.desc, f.tag, f.action].some(text => text.toLowerCase().includes(query))
+            );
+            grid.innerHTML = matches.map(f => `
+                <article class="feature-card">
+                    <div class="feature-head"><i class="fas ${f.icon}"></i><span>${f.tag}</span></div>
+                    <h3>${f.title}</h3>
+                    <p>${f.desc}</p>
+                    <button onclick="navigate('${f.url}')">${f.action} <i class="fas fa-arrow-right"></i></button>
+                </article>
+            `).join('') || '<div class="empty">No matching features. <button onclick="resetFilters()">Clear filters</button></div>';
         }
 
         function renderChangelogs() {
-            const listEl = document.getElementById('changelog-list');
-            const q = searchQuery.toLowerCase();
-            const list = changelogs.filter(c => {
-                return !q || c.title.toLowerCase().includes(q) || c.ver.toLowerCase().includes(q) || c.bullets.some(b => b.toLowerCase().includes(q));
-            });
-
-            listEl.innerHTML = list.map((c, idx) => `
-                <div class="cl-row">
-                    <div>
-                        <div class="cl-ver">${idx === 0 ? '<span class="cl-ver-dot"></span>' : ''}${c.ver}</div>
-                        <div class="cl-date" style="${idx === 0 ? '' : 'padding-left:0;'}">${c.date}</div>
-                    </div>
-                    <div>
-                        <div class="cl-title">${c.title}</div>
-                        <ul class="cl-bullets">
-                            ${c.bullets.map(b => `<li>${b}</li>`).join('')}
-                        </ul>
-                    </div>
-                </div>
-            `).join('');
+            const query = searchInput.value.trim().toLowerCase();
+            const releases = changelogs.filter(c =>
+                [c.title, c.ver, c.date, ...c.bullets].some(text => text.toLowerCase().includes(query))
+            );
+            document.getElementById('changelog-list').innerHTML = releases.map(c => `
+                <details ${query || c === changelogs[0] ? 'open' : ''}>
+                    <summary>
+                        <span class="version ${c === changelogs[0] ? 'latest' : ''}">${c.ver}</span>
+                        <span class="release-title">${c.title}</span>
+                        <span class="date">${c.date}</span>
+                        <i class="fas fa-chevron-down"></i>
+                    </summary>
+                    <ul>${c.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+                </details>
+            `).join('') || '<p class="empty">No matching releases.</p>';
         }
 
-        window.setCategory = function (cat) {
-            activeCategory = cat;
-            document.querySelectorAll('.cat-filter-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.getAttribute('data-cat') === cat);
+        filters.forEach(button => button.onclick = () => {
+            activeCategory = button.dataset.cat;
+            filters.forEach(item => {
+                item.classList.toggle('active', item === button);
+                item.setAttribute('aria-pressed', String(item === button));
             });
             renderFeatures();
-        };
+        });
 
-        const searchInput = document.getElementById('whatsnew-search');
-        if (searchInput) {
-            searchInput.oninput = (e) => {
-                searchQuery = e.target.value.trim();
-                renderFeatures();
-                renderChangelogs();
-            };
+        function resetFilters() {
+            searchInput.value = '';
+            filters[0].click();
+            renderChangelogs();
+            searchInput.focus();
         }
+
+        searchInput.oninput = () => {
+            renderFeatures();
+            renderChangelogs();
+        };
 
         function applyBrowserTheme(theme, accent) {
             const t = theme || localStorage.getItem('ocal-settings-theme') || 'dark';
@@ -801,7 +435,7 @@
             document.documentElement.style.setProperty('--accent', a);
             document.documentElement.style.setProperty('--accent-dim', `color-mix(in srgb, ${a} 12%, transparent)`);
             if (window.OcalColorHarmonizer) {
-                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t, document, false, false);
+                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t, document, false, false, localStorage.getItem('ocal-settings-gradient-style'));
             }
         }
 
@@ -809,17 +443,17 @@
 
         if (window.electronAPI?.onSettingsChanged) {
             window.electronAPI.onSettingsChanged(s => {
-                if (s) applyBrowserTheme(s.theme, s.accentColor);
+                if (s) applyBrowserTheme(s.themeMode || s.theme, s.accentColor);
             });
         }
         if (window.electronAPI?.getSettings) {
             window.electronAPI.getSettings().then(s => {
-                if (s) applyBrowserTheme(s.theme, s.accentColor);
+                if (s) applyBrowserTheme(s.themeMode || s.theme, s.accentColor);
             }).catch(() => { });
         }
 
         window.addEventListener('storage', (e) => {
-            if (e.key === 'ocal-settings-theme' || e.key === 'ocal-settings-accent') {
+            if (e.key === 'ocal-settings-theme' || e.key === 'ocal-settings-accent' || e.key === 'ocal-settings-gradient-style') {
                 applyBrowserTheme();
             }
         });

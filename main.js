@@ -1325,7 +1325,7 @@ function applyShieldSettings() {
                     if (wc && !wc.isDestroyed()) {
                         const targetShield = `ocal://mindful-shield?url=${encodeURIComponent(target)}`;
                         setTimeout(() => {
-                            if (!wc.isDestroyed()) wc.loadURL(targetShield);
+                            if (!wc.isDestroyed()) wc.loadURL(resolveInternalURL(targetShield));
                         }, 20);
                     }
                     return callback({ cancel: true });
@@ -3718,7 +3718,7 @@ function setupViewEvents(tabId, view, side = 'left') {
                 event.preventDefault();
                 const targetShield = `ocal://mindful-shield?url=${encodeURIComponent(targetUrl)}`;
                 setImmediate(() => {
-                    if (!webContents.isDestroyed()) webContents.loadURL(targetShield);
+                    if (!webContents.isDestroyed()) webContents.loadURL(resolveInternalURL(targetShield));
                 });
                 return;
             }
@@ -5281,7 +5281,7 @@ ipcMain.on('navigate-to', (e, url) => {
     if (!isSearchEngineUrl && userSettings.contentProtectionEnabled === true && userSettings.adultDomainsBlockEnabled === true && (isAdultOrPornUrl(targetUrl) || isAdultOrPornUrl(cleanUrl))) {
         hideSuggestions();
         const directTarget = targetUrl || cleanUrl;
-        activeView.webContents.loadURL(`ocal://mindful-shield?url=${encodeURIComponent(directTarget)}`);
+        activeView.webContents.loadURL(resolveInternalURL(`ocal://mindful-shield?url=${encodeURIComponent(directTarget)}`));
         return;
     }
 
@@ -5720,6 +5720,19 @@ function registerWindowsDefaultBrowserRegistry() {
         console.warn('[Register Windows Default Browser Error]', err);
     }
 }
+
+ipcMain.handle('select-download-directory', async (event) => {
+    const settingsURL = require('url').pathToFileURL(path.join(__dirname, 'settings.html')).href;
+    if (event.senderFrame !== event.sender.mainFrame ||
+        event.senderFrame.url.split(/[?#]/)[0] !== settingsURL) return null;
+
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'Choose download folder',
+        defaultPath: userSettings.downloadPath || app.getPath('downloads'),
+        properties: ['openDirectory', 'createDirectory']
+    });
+    return result.canceled ? null : result.filePaths[0] || null;
+});
 
 ipcMain.handle('check-default-browser', () => {
     if (app.isDefaultProtocolClient) {
@@ -10023,6 +10036,25 @@ ipcMain.on('ungroup', (e, groupId) => {
     broadcastTabs();
 });
 
+ipcMain.handle('should-show-site-welcome', (e, siteKey) => {
+    if (!siteKey || typeof siteKey !== 'string') return { show: false };
+    const dismissed = userSettings.dismissedSiteWelcomes && userSettings.dismissedSiteWelcomes[siteKey] === true;
+    return {
+        show: !dismissed,
+        themeMode: userSettings.themeMode || 'dark',
+        accentColor: userSettings.accentColor || '#09f0a0'
+    };
+});
+
+ipcMain.on('dismiss-site-welcome', (e, siteKey) => {
+    if (!siteKey || typeof siteKey !== 'string') return;
+    if (!userSettings.dismissedSiteWelcomes || typeof userSettings.dismissedSiteWelcomes !== 'object') {
+        userSettings.dismissedSiteWelcomes = {};
+    }
+    userSettings.dismissedSiteWelcomes[siteKey] = true;
+    saveSettings(userSettings);
+});
+
 ipcMain.on('update-setting', (e, key, val) => {
     // Security check: Private window / private tabs must NEVER mutate persistent userSettings!
     const isFromPrivate = (typeof privateWindow !== 'undefined' && privateWindow && !privateWindow.isDestroyed() && e.sender === privateWindow.webContents) ||
@@ -10188,6 +10220,52 @@ ipcMain.on('toggle-vertical-tabs-collapse', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('trigger-vt-collapse-anim', targetCollapsed);
     }
+});
+
+// Keep local paths out of settings broadcasts. Only the player needs a file URL.
+function isAmbientSettingsFrame(event) {
+    const url = require('url').pathToFileURL(path.join(__dirname, 'settings.html')).href;
+    return event.senderFrame && event.senderFrame === event.sender.mainFrame &&
+        event.senderFrame.url.split(/[?#]/)[0] === url;
+}
+
+function ambientLibraryPath() {
+    return path.join(app.getPath('userData'), 'ambient-library.json');
+}
+
+function readAmbientLibrary() {
+    const file = ambientLibraryPath();
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+}
+
+ipcMain.handle('get-ambient-tracks', event => {
+    if (!isAmbientSettingsFrame(event)) return [];
+    return readAmbientLibrary().map(({ id, name }) => ({ id, name }));
+});
+
+ipcMain.handle('get-ambient-source', (event, id) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return null;
+    const track = readAmbientLibrary().find(item => item.id === id);
+    return track && require('url').pathToFileURL(track.file).href;
+});
+
+ipcMain.handle('select-custom-ambient-file', async event => {
+    if (!isAmbientSettingsFrame(event)) return null;
+    const extensions = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'opus'];
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'Add audio file', properties: ['openFile'], filters: [{ name: 'Audio', extensions }]
+    });
+    const file = result.filePaths[0];
+    if (result.canceled || !file || !isAmbientSettingsFrame(event)) return null;
+    if (!extensions.includes(path.extname(file).slice(1).toLowerCase())) throw new Error('Unsupported audio file');
+    const library = readAmbientLibrary();
+    let track = library.find(item => item.file === file);
+    if (!track) {
+        track = { id: 'local:' + require('crypto').randomUUID(), name: path.parse(file).name, file };
+        library.push(track);
+        fs.writeFileSync(ambientLibraryPath(), JSON.stringify(library));
+    }
+    return { id: track.id, name: track.name };
 });
 
 // ── Smart Media Ducking State Sync ──
@@ -11785,89 +11863,98 @@ app.whenReady().then(async () => {
     // 1. Core Extension Loading (Highest Priority)
     await extensionManager.loadAll();
 
-    // 2. Register ocal:// protocol (Supports loose files & app.asar archives)
-    if (protocol.handle) {
-        protocol.handle('ocal', async (request) => {
-            const reqUrl = request.url;
-            try {
-                const parsed = new URL(reqUrl);
-                if (parsed.hostname === 'mindful-shield' || parsed.pathname.includes('mindful-shield')) {
-                    const subPath = parsed.pathname.replace(/^\/+/, '');
-                    const targetFile = (!subPath || subPath.endsWith('.html') || subPath === 'mindful-shield')
-                        ? path.join(__dirname, 'mindful-shield.html')
-                        : path.join(__dirname, subPath);
+    // 2. Register ocal:// protocol across all active sessions (default + profile partitions)
+    const handleOcalProtocol = async (request) => {
+        const reqUrl = request.url;
+        try {
+            const parsed = new URL(reqUrl);
+            if (parsed.hostname === 'mindful-shield' || parsed.pathname.includes('mindful-shield')) {
+                const subPath = parsed.pathname.replace(/^\/+/, '');
+                const targetFile = (!subPath || subPath.endsWith('.html') || subPath === 'mindful-shield')
+                    ? path.join(__dirname, 'mindful-shield.html')
+                    : path.join(__dirname, subPath);
+                const fileUrl = require('url').pathToFileURL(targetFile).href;
+                return net.fetch(fileUrl).catch(() => new Response('Not found', { status: 404 }));
+            }
+            if (parsed.hostname === 'weather') {
+                const subPath = parsed.pathname.replace(/^\/+/, '');
+                const targetFile = (!subPath || subPath === 'weather' || subPath.endsWith('.html'))
+                    ? path.join(__dirname, 'weather.html')
+                    : path.join(__dirname, subPath);
+                if (fs.existsSync(targetFile)) {
                     const fileUrl = require('url').pathToFileURL(targetFile).href;
                     return net.fetch(fileUrl).catch(() => new Response('Not found', { status: 404 }));
                 }
-                if (parsed.hostname === 'weather') {
-                    const subPath = parsed.pathname.replace(/^\/+/, '');
-                    const targetFile = (!subPath || subPath === 'weather' || subPath.endsWith('.html'))
-                        ? path.join(__dirname, 'weather.html')
-                        : path.join(__dirname, subPath);
-                    if (fs.existsSync(targetFile)) {
-                        const fileUrl = require('url').pathToFileURL(targetFile).href;
-                        return net.fetch(fileUrl).catch(() => new Response('Not found', { status: 404 }));
-                    }
-                }
-                if (parsed.hostname === 'arcade' || parsed.hostname === 'hexgl') {
-                    const asset = require('./arcade-protocol.cjs').resolveArcadeAsset(reqUrl, __dirname);
-                    if (asset) {
-                        return net.fetch(asset).catch(() => new Response('Not found', { status: 404 }));
-                    }
-                }
-            } catch (e) { }
-
-            try {
-                const resolved = resolveInternalURL(reqUrl);
-                let cleanFilePath = resolved.split(/[?#]/)[0];
-                if (cleanFilePath.startsWith('file:///')) {
-                    try {
-                        cleanFilePath = require('url').fileURLToPath(cleanFilePath);
-                    } catch (_) {
-                        cleanFilePath = cleanFilePath.replace(/^file:\/\/\//, '');
-                    }
-                } else if (cleanFilePath.startsWith('file://')) {
-                    try {
-                        cleanFilePath = require('url').fileURLToPath(cleanFilePath);
-                    } catch (_) {
-                        cleanFilePath = cleanFilePath.replace(/^file:\/\//, '');
-                    }
-                }
-
-                if (fs.existsSync(cleanFilePath)) {
-                    const ext = path.extname(cleanFilePath).toLowerCase();
-                    const mimeTypes = {
-                        '.html': 'text/html; charset=utf-8',
-                        '.js': 'application/javascript; charset=utf-8',
-                        '.mjs': 'application/javascript; charset=utf-8',
-                        '.css': 'text/css; charset=utf-8',
-                        '.json': 'application/json; charset=utf-8',
-                        '.png': 'image/png',
-                        '.jpg': 'image/jpeg',
-                        '.jpeg': 'image/jpeg',
-                        '.gif': 'image/gif',
-                        '.webp': 'image/webp',
-                        '.svg': 'image/svg+xml',
-                        '.ico': 'image/x-icon',
-                        '.woff2': 'font/woff2',
-                        '.woff': 'font/woff',
-                        '.ttf': 'font/ttf'
-                    };
-                    const contentType = mimeTypes[ext] || 'application/octet-stream';
-                    const fileData = fs.readFileSync(cleanFilePath);
-                    return new Response(fileData, {
-                        headers: {
-                            'Content-Type': contentType,
-                            'Content-Length': fileData.length.toString()
-                        }
-                    });
-                }
-            } catch (err) {
-                console.error('[protocol:ocal] Error resolving asset:', err);
             }
-            return new Response('Not found', { status: 404 });
-        });
-    }
+            if (parsed.hostname === 'arcade' || parsed.hostname === 'hexgl') {
+                const asset = require('./arcade-protocol.cjs').resolveArcadeAsset(reqUrl, __dirname);
+                if (asset) {
+                    return net.fetch(asset).catch(() => new Response('Not found', { status: 404 }));
+                }
+            }
+        } catch (e) { }
+
+        try {
+            const resolved = resolveInternalURL(reqUrl);
+            let cleanFilePath = resolved.split(/[?#]/)[0];
+            if (cleanFilePath.startsWith('file:///')) {
+                try {
+                    cleanFilePath = require('url').fileURLToPath(cleanFilePath);
+                } catch (_) {
+                    cleanFilePath = cleanFilePath.replace(/^file:\/\/\//, '');
+                }
+            } else if (cleanFilePath.startsWith('file://')) {
+                try {
+                    cleanFilePath = require('url').fileURLToPath(cleanFilePath);
+                } catch (_) {
+                    cleanFilePath = cleanFilePath.replace(/^file:\/\//, '');
+                }
+            }
+
+            if (fs.existsSync(cleanFilePath)) {
+                const ext = path.extname(cleanFilePath).toLowerCase();
+                const mimeTypes = {
+                    '.html': 'text/html; charset=utf-8',
+                    '.js': 'application/javascript; charset=utf-8',
+                    '.mjs': 'application/javascript; charset=utf-8',
+                    '.css': 'text/css; charset=utf-8',
+                    '.json': 'application/json; charset=utf-8',
+                    '.png': 'image/png',
+                    '.jpg': 'image/jpeg',
+                    '.jpeg': 'image/jpeg',
+                    '.gif': 'image/gif',
+                    '.webp': 'image/webp',
+                    '.svg': 'image/svg+xml',
+                    '.ico': 'image/x-icon',
+                    '.woff2': 'font/woff2',
+                    '.woff': 'font/woff',
+                    '.ttf': 'font/ttf'
+                };
+                const contentType = mimeTypes[ext] || 'application/octet-stream';
+                const fileData = fs.readFileSync(cleanFilePath);
+                return new Response(fileData, {
+                    headers: {
+                        'Content-Type': contentType,
+                        'Content-Length': fileData.length.toString()
+                    }
+                });
+            }
+        } catch (err) {
+            console.error('[protocol:ocal] Error resolving asset:', err);
+        }
+        return new Response('Not found', { status: 404 });
+    };
+
+    const ocalTargetSessions = typeof getActiveExtensionSessions === 'function'
+        ? getActiveExtensionSessions()
+        : [session.defaultSession, session.fromPartition(getProfilePartition())];
+    ocalTargetSessions.forEach(ses => {
+        try {
+            if (ses && ses.protocol && ses.protocol.handle) {
+                ses.protocol.handle('ocal', handleOcalProtocol);
+            }
+        } catch (e) { }
+    });
 
     setupGoogleLoginPartition();
 

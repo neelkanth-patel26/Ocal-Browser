@@ -3654,4 +3654,238 @@ window.addEventListener('mousedown', () => {
     }
 })();
 
+// ── Partner / Studio Site Welcome Celebration ─────────────────────────────────
+(function initPartnerSiteWelcome() {
+    try {
+        if (window.top !== window) return;
+        const host = (location.hostname || '').toLowerCase().replace(/^www\./, '');
+        const SITE_MAP = {
+            'gamingnetworkstudio.com': { key: 'gamingnetworkstudio', name: 'Gaming Network Studio' },
+            'unboundmusic.xyz': { key: 'unboundmusic', name: 'Unbound Music' },
+            'zero-shift.vercel.app': { key: 'zeroshift', name: 'Zero Shift' },
+            'ocalsoftware.com': { key: 'ocalsoftware', name: 'Ocal Software' }
+        };
+        const site = SITE_MAP[host];
+        if (!site) return;
+
+        try {
+            if (localStorage.getItem('ocal_welcome_dismissed_' + site.key) === '1') return;
+        } catch (_) {}
+
+        const { ipcRenderer } = require('electron');
+        if (!ipcRenderer || !ipcRenderer.invoke) return;
+
+        const runCelebration = async () => {
+            if (document.getElementById('ocal-site-welcome-host')) return;
+            let cfg = { show: true, themeMode: 'dark', accentColor: '#09f0a0' };
+            try {
+                const res = await ipcRenderer.invoke('should-show-site-welcome', site.key);
+                if (res && typeof res === 'object') cfg = res;
+            } catch (_) {}
+            if (!cfg.show) return;
+
+            const isDark = cfg.themeMode !== 'light';
+            const accent = /^#[0-9a-f]{6}$/i.test(cfg.accentColor || '') ? cfg.accentColor : (isDark ? '#09f0a0' : '#058f60');
+            const hexToRgb = (hex) => {
+                const n = parseInt(hex.slice(1), 16);
+                return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+            };
+            const [r, g, b] = hexToRgb(accent);
+            const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const accentText = luminance > 0.62 ? '#111111' : '#FFFFFF';
+
+            // 1. Clean Canvas Confetti Burst
+            const canvas = document.createElement('canvas');
+            canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483646;';
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.scale(dpr, dpr);
+                const colors = [accent, '#F59E0B', isDark ? '#F4F4F5' : '#111827', '#3B82F6', '#10B981'];
+                const particles = Array.from({ length: 36 }, (_, i) => {
+                    const angle = -Math.PI * 0.65 - Math.random() * Math.PI * 0.25;
+                    const speed = 6.5 + Math.random() * 6;
+                    return {
+                        x: window.innerWidth - 36 - Math.random() * 120,
+                        y: window.innerHeight - 28,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 2.5,
+                        w: 5 + Math.random() * 3.5,
+                        h: 2.5 + Math.random() * 2,
+                        rot: Math.random() * Math.PI * 2,
+                        vrot: (Math.random() - 0.5) * 0.18,
+                        color: colors[i % colors.length],
+                        alpha: 1
+                    };
+                });
+                const start = performance.now();
+                const tick = (now) => {
+                    const elapsed = now - start;
+                    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                    let alive = false;
+                    for (const p of particles) {
+                        p.vy += 0.24;
+                        p.vx *= 0.99;
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.rot += p.vrot;
+                        if (elapsed > 1200) p.alpha = Math.max(0, 1 - (elapsed - 1200) / 800);
+                        if (p.alpha > 0.01 && p.y < window.innerHeight + 30) {
+                            alive = true;
+                            ctx.save();
+                            ctx.globalAlpha = p.alpha;
+                            ctx.translate(p.x, p.y);
+                            ctx.rotate(p.rot);
+                            ctx.fillStyle = p.color;
+                            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                            ctx.restore();
+                        }
+                    }
+                    if (alive && elapsed < 2100) {
+                        requestAnimationFrame(tick);
+                    } else {
+                        canvas.remove();
+                    }
+                };
+                (document.body || document.documentElement).appendChild(canvas);
+                requestAnimationFrame(tick);
+            }
+
+            // 2. Clean Minimal Bottom-Right Welcome Card (Shadow DOM isolated)
+            const hostEl = document.createElement('div');
+            hostEl.id = 'ocal-site-welcome-host';
+            hostEl.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:2147483647;pointer-events:auto;';
+            const shadow = hostEl.attachShadow({ mode: 'closed' });
+            shadow.innerHTML = `
+                <style>
+                    * { box-sizing: border-box; margin: 0; padding: 0; }
+                    .card {
+                        width: 312px;
+                        max-width: calc(100vw - 32px);
+                        padding: 14px 16px;
+                        border-radius: 16px;
+                        background: ${isDark ? '#222226' : '#FFFFFF'};
+                        border: 1px solid ${isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(0, 0, 0, 0.08)'};
+                        color: ${isDark ? '#F4F4F5' : '#111111'};
+                        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+                        box-shadow: none;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 10px;
+                        opacity: 0;
+                        transform: translateY(10px);
+                        transition: opacity 0.2s ease, transform 0.2s ease;
+                    }
+                    .card.visible { opacity: 1; transform: translateY(0); }
+                    .top {
+                        display: flex;
+                        align-items: flex-start;
+                        justify-content: space-between;
+                        gap: 12px;
+                    }
+                    .title {
+                        font-size: 14px;
+                        font-weight: 700;
+                        letter-spacing: -0.2px;
+                        line-height: 1.35;
+                        color: ${isDark ? '#F4F4F5' : '#111111'};
+                    }
+                    .sub {
+                        font-size: 12.5px;
+                        color: ${isDark ? '#A1A1AA' : '#6B7280'};
+                        margin-top: 2px;
+                    }
+                    .close-btn {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 7px;
+                        border: none;
+                        background: transparent;
+                        color: ${isDark ? '#71717A' : '#9CA3AF'};
+                        font-size: 13px;
+                        cursor: pointer;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        flex-shrink: 0;
+                    }
+                    .close-btn:hover {
+                        background: ${isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)'};
+                        color: ${isDark ? '#F4F4F5' : '#111111'};
+                    }
+                    .bottom {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                    }
+                    .site-name {
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        color: ${accent};
+                    }
+                    .btn-dismiss {
+                        padding: 5px 10px;
+                        border-radius: 8px;
+                        border: 1px solid ${isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)'};
+                        background: ${isDark ? '#18181B' : '#F4F5F7'};
+                        color: ${isDark ? '#A1A1AA' : '#4B5563'};
+                        font-family: inherit;
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        cursor: pointer;
+                    }
+                    .btn-dismiss:hover {
+                        color: ${isDark ? '#F4F4F5' : '#111111'};
+                        border-color: ${isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.16)'};
+                    }
+                </style>
+                <div class="card" id="welcomeCard">
+                    <div class="top">
+                        <div>
+                            <div class="title">Welcome to our site</div>
+                            <div class="sub">Thanks for visiting ${site.name}.</div>
+                        </div>
+                        <button class="close-btn" id="closeBtn" type="button" aria-label="Close">✕</button>
+                    </div>
+                    <div class="bottom">
+                        <span class="site-name">${site.name}</span>
+                        <button class="btn-dismiss" id="dontShowBtn" type="button">Don't show again</button>
+                    </div>
+                </div>
+            `;
+
+            (document.body || document.documentElement).appendChild(hostEl);
+            const card = shadow.getElementById('welcomeCard');
+            requestAnimationFrame(() => card.classList.add('visible'));
+
+            let timer = null;
+            const closeCard = () => {
+                clearTimeout(timer);
+                card.classList.remove('visible');
+                setTimeout(() => hostEl.remove(), 220);
+            };
+
+            shadow.getElementById('closeBtn').onclick = closeCard;
+            shadow.getElementById('dontShowBtn').onclick = () => {
+                try { localStorage.setItem('ocal_welcome_dismissed_' + site.key, '1'); } catch (_) {}
+                try { ipcRenderer.send('dismiss-site-welcome', site.key); } catch (_) {}
+                closeCard();
+            };
+
+            timer = setTimeout(closeCard, 9000);
+            card.addEventListener('mouseenter', () => clearTimeout(timer));
+            card.addEventListener('mouseleave', () => { timer = setTimeout(closeCard, 4500); });
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', runCelebration, { once: true });
+        } else {
+            runCelebration();
+        }
+    } catch (_) {}
+})();
+
+
 

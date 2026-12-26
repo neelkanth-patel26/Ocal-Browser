@@ -1,6 +1,6 @@
 ; ============================================================
 ;  Ocal Browser - Inno Setup 6 Installer
-;  Version  : 10.1.31
+;  Version  : 10.1.32
 ;  Builder  : Gaming Network Studio
 ;  Compiler : Inno Setup 6
 ; ============================================================
@@ -8,8 +8,8 @@
 [Setup]
 AppId={{E482C748-0C05-4BE7-B15E-D2C2AEB8718E}
 AppName=Ocal Browser
-AppVersion=10.1.31
-AppVerName=Ocal Browser 10.1.31
+AppVersion=10.1.32
+AppVerName=Ocal Browser 10.1.32
 AppPublisher=Gaming Network Studio
 AppPublisherURL=https://github.com/neelkanth-patel26/Ocal-Browser
 AppSupportURL=https://github.com/neelkanth-patel26/Ocal-Browser/issues
@@ -18,7 +18,7 @@ AppCopyright=Copyright (C) 2026 Gaming Network Studio
 DefaultDirName={autopf}\Ocal
 DefaultGroupName=Ocal
 OutputDir=dist-inno
-OutputBaseFilename=Ocal-10.1.31-Setup
+OutputBaseFilename=Ocal-10.1.32-Setup
 SetupIconFile=icon.ico
 Compression=lzma2/ultra64
 LZMAUseSeparateProcess=yes
@@ -32,12 +32,14 @@ LicenseFile=license.rtf
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\icon.ico
 UninstallDisplayName=Ocal Browser
-VersionInfoVersion=10.1.31.0
+VersionInfoVersion=10.1.32.0
 VersionInfoCompany=Gaming Network Studio
 VersionInfoDescription=Ocal Browser Installer
 VersionInfoProductName=Ocal Browser
-VersionInfoProductVersion=10.1.31
+VersionInfoProductVersion=10.1.32
 WizardStyle=modern
+DisableWelcomePage=no
+WizardResizable=no
 ShowLanguageDialog=no
 CloseApplications=no
 RestartIfNeededByRun=no
@@ -201,7 +203,7 @@ Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\OcalBrowser\Capabilities
 Root: HKCU; Subkey: "Software\RegisteredApplications";                                                       ValueType: string; ValueName: "OcalBrowser";          ValueData: "Software\Clients\StartMenuInternet\OcalBrowser\Capabilities";                                Flags: uninsdeletevalue
 
 ; App registration for Add/Remove Programs detail
-Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "Version";      ValueData: "10.1.31"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "Version";      ValueData: "10.1.32"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "InstallPath";  ValueData: "{app}";  Flags: uninsdeletekey
 
 ; ── Post-Install Run ────────────────────────────────────────
@@ -211,7 +213,7 @@ Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""Root"" ""{app}\Gamin
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""TrustedPeople"" ""{app}\GamingNetworkStudioMediaGroup.cer"""; Flags: runhidden waituntilterminated
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""TrustedPublisher"" ""{app}\GamingNetworkStudioMediaGroup.cer"""; Flags: runhidden waituntilterminated
 Filename: "{app}\Ocal Browser.exe"; Parameters: "--install";      Description: "{cm:LaunchAfterInstall}";  Flags: nowait postinstall skipifsilent
-Filename: "https://github.com/neelkanth-patel26/Ocal-Browser/releases/tag/v10.1.31"; Description: "{cm:ReleaseNotes}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "https://github.com/neelkanth-patel26/Ocal-Browser/releases/tag/v10.1.32"; Description: "{cm:ReleaseNotes}"; Flags: shellexec postinstall skipifsilent unchecked
 
 ; ── Complete Cleanup on Uninstall ───────────────────────────
 [UninstallDelete]
@@ -241,12 +243,17 @@ const
   DWMWA_CAPTION_COLOR            = 35;
   DWMWA_TEXT_COLOR               = 36;
 
-  COLOR_TEXT    = $2A170F; // #0F172A (Deep slate typography)
-  COLOR_MUTED   = $8B7464; // #64748B (Slate muted)
-  COLOR_HINT    = $B8A394; // #94A3B8 (Light slate hint)
-  COLOR_ACCENT  = $E5464F; // #4F46E5 (Ocal Indigo)
-  COLOR_BOX_BG  = $FCFAF8; // #F8FAFC (Soft modern panel surface)
-  COLOR_HEADER  = $695547; // #475569 (Label text)
+  COLOR_TEXT     = $1A1615;
+  COLOR_MUTED    = $70645E;
+  COLOR_HINT     = $70645E;
+  COLOR_ACCENT   = $2935BC;
+  COLOR_BOX_BG   = $FFFFFF;
+  COLOR_HEADER   = $1A1615;
+  COLOR_PAGE     = $F0EDED;
+  WELCOME_HEIGHT = 280;
+  OPTIONS_HEIGHT = 496;
+  TERMS_HEIGHT = 502;
+  COLOR_DISABLED = $E4E2E0;
 
 var
   PnlMain: TPanel;
@@ -257,35 +264,29 @@ var
   PnlFinished: TPanel;
   PnlTerms: TPanel;
 
-  ImgLogo: TBitmapImage;
-  LblBrandTitle: TLabel;
-  LblBrandSub: TLabel;
-  LblVersion: TLabel;
-  BtnInstall: TNewButton;
-  LblLegal: TLabel;
-  LblLegal2: TLabel;
-  BtnToggleOptions: TLabel;
+  BtnToggleOptions: TBitmapButton;
+  BtnInstall: TBitmapButton;
+  BtnViewTermsTopLink: TBitmapButton;
 
   LblTermsTitle: TLabel;
   LblTermsSub: TLabel;
-  BtnTabHighlights: TNewButton;
-  BtnTabPrivacy: TNewButton;
-  BtnTabFullEula: TNewButton;
+  BtnTabHighlights: TBitmapButton;
+  BtnTabPrivacy: TBitmapButton;
+  BtnTabFullEula: TBitmapButton;
   PnlViewHighlights: TPanel;
   PnlViewPrivacy: TPanel;
   PnlViewFullEula: TPanel;
   PnlTermsBorder: TPanel;
   PnlTermsInner: TPanel;
   ChkAcceptTerms: TNewCheckBox;
-  BtnBackFromTerms: TNewButton;
-  BtnAcceptFromTerms: TNewButton;
+  BtnBackFromTerms: TBitmapButton;
+  BtnAcceptFromTerms: TBitmapButton;
   BtnOpenLicenseExternal: TLabel;
-  BtnViewTermsTopLink: TLabel;
+
   
   LblPathTitle: TLabel;
   EditPath: TNewEdit;
-  BtnBrowse: TNewButton;
-  Sep1: TBevel;
+  BtnBrowse: TBitmapButton;
   ChkDefaultBrowser: TNewCheckBox;
   LblDefBrowserSub: TLabel;
   ChkDesktopIcon: TNewCheckBox;
@@ -295,28 +296,142 @@ var
   ChkAllUsers: TNewCheckBox;
   LblAllUsersSub: TLabel;
   
-  ImgInstallLogo: TBitmapImage;
-  LblInstallTitle: TLabel;
   LblInstallStatus: TLabel;
   LblProgressPct: TLabel;
   PnlProgressTrack: TPanel;
   PnlProgressFill: TPanel;
   
-  ImgFinishLogo: TBitmapImage;
-  LblFinishedTitle: TLabel;
-  LblFinishedSub: TLabel;
-  BtnFinishLaunch: TNewButton;
+  BtnFinishLaunch: TBitmapButton;
 
   OptionsVisible: Boolean;
+
+function CreateRoundRectRgn(L, T, R, B, W, H: Integer): THandle;
+  external 'CreateRoundRectRgn@gdi32.dll stdcall';
+function SetWindowRgn(Wnd: HWND; Region: THandle; Redraw: Boolean): Integer;
+  external 'SetWindowRgn@user32.dll stdcall';
+
+procedure RoundCard(Panel: TPanel; Radius: Integer);
+begin
+  SetWindowRgn(Panel.Handle, CreateRoundRectRgn(0, 0, Panel.Width + 1, Panel.Height + 1,
+    ScaleX(2 * Radius), ScaleY(2 * Radius)), True);
+end;
+
+// TBitmapButton retains keyboard navigation, a focus ring and an accessible caption.
+procedure PaintPill(B: TBitmapButton; Text: String; Active: Boolean; Background: TColor);
+var
+  W, H: Integer;
+  C: TCanvas;
+  Fill, Ink: TColor;
+begin
+  B.Caption := Text;
+  B.Cursor := crHand;
+  B.BackColor := Background;
+  W := B.Width - 4;
+  H := B.Height - 4;
+  B.Bitmap.Width := W;
+  B.Bitmap.Height := H;
+  C := B.Bitmap.Canvas;
+  C.Brush.Color := Background;
+  C.Pen.Color := Background;
+  C.Rectangle(0, 0, W, H);
+  if Active then begin
+    Fill := COLOR_TEXT;
+    Ink := clWhite;
+  end else begin
+    Fill := clWhite;
+    if Background = clWhite then Fill := COLOR_PAGE;
+    Ink := COLOR_TEXT;
+  end;
+  if not B.Enabled then begin
+    Fill := COLOR_DISABLED;
+    Ink := COLOR_MUTED;
+  end;
+  C.Brush.Color := Fill;
+  C.Pen.Color := Fill;
+  C.RoundRect(0, 0, W, H, H, H);
+  C.Font.Name := 'Segoe UI';
+  C.Font.Height := -ScaleY(13);
+  C.Font.Style := [fsBold];
+  C.Font.Color := Ink;
+  C.TextOut((W - C.TextWidth(Text)) div 2, (H - C.TextHeight(Text)) div 2, Text);
+  B.Invalidate;
+end;
+
+function Pill(Parent: TPanel; X, Y, W, H: Integer; Text: String; Active: Boolean; Click: TNotifyEvent): TBitmapButton;
+begin
+  Result := TBitmapButton.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.SetBounds(ScaleX(X), ScaleY(Y), ScaleX(W), ScaleY(H));
+  Result.OnClick := Click;
+  PaintPill(Result, Text, Active, Parent.Color);
+end;
+
+function Card(Parent: TPanel; X, Y, W, H: Integer): TPanel;
+begin
+  Result := TPanel.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.BevelOuter := bvNone;
+  Result.SetBounds(ScaleX(X), ScaleY(Y), ScaleX(W), ScaleY(H));
+  Result.Color := clWhite;
+  RoundCard(Result, 20);
+end;
+
+function CopyLabel(Parent: TPanel; X, Y, Size: Integer; Text: String; Ink: TColor; Bold: Boolean): TLabel;
+begin
+  Result := TLabel.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.ShowAccelChar := False;
+  Result.Transparent := True;
+  Result.Font.Name := 'Segoe UI';
+  Result.Font.Height := -ScaleY(Size);
+  Result.Font.Color := Ink;
+  if Bold then Result.Font.Style := [fsBold];
+  Result.Caption := Text;
+  Result.Left := ScaleX(X);
+  Result.Top := ScaleY(Y);
+end;
+
+// Render once at the wizard DPI, with a darker base behind the white title.
+procedure BrandCard(Parent: TPanel; LogoPath, Title, Subtitle: String);
+var
+  Panel: TPanel;
+  Art, Logo: TBitmapImage;
+  X, W, H: Integer;
+begin
+  Panel := Card(Parent, 20, 16, 520, 112);
+  Art := TBitmapImage.Create(WizardForm);
+  Art.Parent := Panel;
+  W := Panel.Width;
+  H := Panel.Height;
+  Art.SetBounds(0, 0, W, H);
+  Art.Bitmap.Width := W;
+  Art.Bitmap.Height := H;
+  for X := 0 to W - 1 do begin
+    Art.Bitmap.Canvas.Pen.Color := (192 + 44 * X div W) +
+      (42 + 62 * X div W) * 256 + (36 + 60 * X div W) * 65536;
+    Art.Bitmap.Canvas.MoveTo(X, 0);
+    Art.Bitmap.Canvas.LineTo(X, H);
+  end;
+  if FileExists(LogoPath) then begin
+    Logo := TBitmapImage.Create(WizardForm);
+    Logo.Parent := Panel;
+    Logo.SetBounds(ScaleX(22), ScaleY(26), ScaleX(60), ScaleY(60));
+    Logo.Stretch := True;
+    Logo.Bitmap.LoadFromFile(LogoPath);
+  end;
+  CopyLabel(Panel, 102, 17, 12, 'OCAL   /   {#SetupSetting("AppVersion")}', clWhite, True);
+  CopyLabel(Panel, 101, 34, 26, Title, clWhite, True);
+  CopyLabel(Panel, 102, 72, 13, Subtitle, clWhite, False);
+end;
 
 procedure ApplyModernTitleBar(FormHandle: HWND);
 var
   CaptionColor, TextColor, CornerPref: DWORD;
 begin
-  CaptionColor := $00FFFFFF; // Seamless pure white titlebar
+  CaptionColor := COLOR_PAGE;
   DwmSetWindowAttribute(FormHandle, DWMWA_CAPTION_COLOR, CaptionColor, 4);
 
-  TextColor := $002A170F; // Dark charcoal text
+  TextColor := COLOR_TEXT;
   DwmSetWindowAttribute(FormHandle, DWMWA_TEXT_COLOR, TextColor, 4);
 
   CornerPref := DWMWCP_ROUND;
@@ -331,24 +446,34 @@ begin
     EditPath.Text := ExpandConstant('{autopf}\Ocal');
 end;
 
+procedure ShowPage(Panel: TPanel; PageHeight: Integer);
+var
+  NewHeight: Integer;
+begin
+  NewHeight := ScaleY(PageHeight);
+  WizardForm.Top := WizardForm.Top + (WizardForm.ClientHeight - NewHeight) div 2;
+  WizardForm.ClientHeight := NewHeight;
+  PnlMain.Height := NewHeight;
+  Panel.Height := NewHeight;
+  Panel.Show;
+end;
+
+procedure ShowWelcome();
+begin
+  PnlOptionsBorder.Visible := OptionsVisible;
+  if OptionsVisible then begin
+    ShowPage(PnlWelcome, OPTIONS_HEIGHT);
+    PaintPill(BtnToggleOptions, 'Hide options', False, COLOR_PAGE);
+  end else begin
+    ShowPage(PnlWelcome, WELCOME_HEIGHT);
+    PaintPill(BtnToggleOptions, 'Installation options', False, COLOR_PAGE);
+  end;
+end;
+
 procedure BtnToggleOptionsClick(Sender: TObject);
 begin
   OptionsVisible := not OptionsVisible;
-  PnlOptionsBorder.Visible := OptionsVisible;
-  if OptionsVisible then
-  begin
-    BtnToggleOptions.Caption := 'Hide options ▴';
-    WizardForm.ClientHeight := ScaleY(464);
-    PnlMain.Height := WizardForm.ClientHeight;
-    PnlWelcome.Height := WizardForm.ClientHeight;
-  end
-  else
-  begin
-    BtnToggleOptions.Caption := 'Installation options ▾';
-    WizardForm.ClientHeight := ScaleY(256);
-    PnlMain.Height := WizardForm.ClientHeight;
-    PnlWelcome.Height := WizardForm.ClientHeight;
-  end;
+  ShowWelcome();
 end;
 
 procedure BtnBrowseClick(Sender: TObject);
@@ -364,39 +489,9 @@ end;
 
 procedure SetTermsTabState(TabIdx: Integer);
 begin
-  // Update button visual states
-  if TabIdx = 0 then
-  begin
-    BtnTabHighlights.Caption := '✓  Key Highlights';
-    BtnTabHighlights.Font.Style := [fsBold];
-  end
-  else
-  begin
-    BtnTabHighlights.Caption := 'Key Highlights';
-    BtnTabHighlights.Font.Style := [];
-  end;
-
-  if TabIdx = 1 then
-  begin
-    BtnTabPrivacy.Caption := '✓  Privacy & Sync';
-    BtnTabPrivacy.Font.Style := [fsBold];
-  end
-  else
-  begin
-    BtnTabPrivacy.Caption := 'Privacy & Sync';
-    BtnTabPrivacy.Font.Style := [];
-  end;
-
-  if TabIdx = 2 then
-  begin
-    BtnTabFullEula.Caption := '✓  Full Legal Text';
-    BtnTabFullEula.Font.Style := [fsBold];
-  end
-  else
-  begin
-    BtnTabFullEula.Caption := 'Full Legal Text';
-    BtnTabFullEula.Font.Style := [];
-  end;
+  PaintPill(BtnTabHighlights, 'Highlights', TabIdx = 0, COLOR_PAGE);
+  PaintPill(BtnTabPrivacy, 'Privacy and sync', TabIdx = 1, COLOR_PAGE);
+  PaintPill(BtnTabFullEula, 'Full license', TabIdx = 2, COLOR_PAGE);
 
   PnlViewHighlights.Visible := (TabIdx = 0);
   PnlViewPrivacy.Visible    := (TabIdx = 1);
@@ -431,6 +526,7 @@ end;
 procedure ChkAcceptTermsClick(Sender: TObject);
 begin
   BtnAcceptFromTerms.Enabled := ChkAcceptTerms.Checked;
+  PaintPill(BtnAcceptFromTerms, 'Accept and install', True, COLOR_PAGE);
 end;
 
 procedure CreateFeatureCard(ParentPnl: TPanel; LeftPx, TopPx, WidthPx, HeightPx: Integer; BadgeTxt, TitleTxt, DescTxt: string);
@@ -441,7 +537,8 @@ begin
   BorderPnl := TPanel.Create(WizardForm);
   BorderPnl.Parent := ParentPnl;
   BorderPnl.SetBounds(LeftPx, TopPx, WidthPx, HeightPx);
-  BorderPnl.Color := $E2E8F0;
+  BorderPnl.Color := clWhite;
+  RoundCard(BorderPnl, 16);
   BorderPnl.BevelOuter := bvNone;
 
   InnerPnl := TPanel.Create(WizardForm);
@@ -479,6 +576,8 @@ begin
   LblDesc.Font.Name := 'Segoe UI';
   LblDesc.Font.Size := 8;
   LblDesc.Font.Color := COLOR_MUTED;
+  LblDesc.AutoSize := False;
+  LblDesc.Height := InnerPnl.Height - ScaleY(50);
   LblDesc.WordWrap := True;
   LblDesc.Left := ScaleX(12);
   LblDesc.Top := ScaleY(45);
@@ -488,23 +587,14 @@ end;
 procedure BtnViewTermsClick(Sender: TObject);
 begin
   PnlWelcome.Hide;
-  PnlTerms.Show;
-  WizardForm.ClientHeight := ScaleY(500);
-  PnlMain.Height := WizardForm.ClientHeight;
-  PnlTerms.Height := WizardForm.ClientHeight;
+  ShowPage(PnlTerms, TERMS_HEIGHT);
   SetTermsTabState(0);
 end;
 
 procedure BtnBackFromTermsClick(Sender: TObject);
 begin
   PnlTerms.Hide;
-  PnlWelcome.Show;
-  if OptionsVisible then
-    WizardForm.ClientHeight := ScaleY(464)
-  else
-    WizardForm.ClientHeight := ScaleY(256);
-  PnlMain.Height := WizardForm.ClientHeight;
-  PnlWelcome.Height := WizardForm.ClientHeight;
+  ShowWelcome();
 end;
 
 procedure BtnOpenLicenseExternalClick(Sender: TObject);
@@ -571,8 +661,8 @@ var
 begin
   if MaxProgress > 0 then
   begin
-    Pct := (CurProgress * 100) div MaxProgress;
-    NewW := (PnlProgressTrack.Width * CurProgress) div MaxProgress;
+    Pct := Round((CurProgress / MaxProgress) * 100);
+    NewW := Round((CurProgress / MaxProgress) * PnlProgressTrack.Width);
     if NewW > PnlProgressTrack.Width then
       NewW := PnlProgressTrack.Width;
     PnlProgressFill.Width := NewW;
@@ -583,31 +673,20 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if CurPageID = wpWelcome then
-  begin
-    PnlWelcome.Show;
+  if CurPageID = wpWelcome then begin
     PnlInstalling.Hide;
     PnlFinished.Hide;
-  end
-  else if CurPageID = wpInstalling then
-  begin
+    ShowWelcome();
+  end else if CurPageID = wpInstalling then begin
     PnlWelcome.Hide;
-    PnlOptionsBorder.Hide;
-    PnlInstalling.Show;
+    PnlTerms.Hide;
     PnlFinished.Hide;
-    WizardForm.ClientHeight := ScaleY(140);
-    PnlMain.Height := WizardForm.ClientHeight;
-    PnlInstalling.Height := WizardForm.ClientHeight;
-  end
-  else if CurPageID = wpFinished then
-  begin
+    ShowPage(PnlInstalling, 232);
+  end else if CurPageID = wpFinished then begin
     PnlWelcome.Hide;
-    PnlOptionsBorder.Hide;
+    PnlTerms.Hide;
     PnlInstalling.Hide;
-    PnlFinished.Show;
-    WizardForm.ClientHeight := ScaleY(160);
-    PnlMain.Height := WizardForm.ClientHeight;
-    PnlFinished.Height := WizardForm.ClientHeight;
+    ShowPage(PnlFinished, 210);
   end;
 end;
 
@@ -637,15 +716,15 @@ var
   LogoPath: string;
   BannerBorder, BannerInner: TPanel;
   LblBanner: TLabel;
-  PnlSeparator: TPanel;
+  Notice: TPanel;
 begin
   OptionsVisible := False;
 
   WizardForm.Caption := 'Ocal Browser Setup';
   WizardForm.ClientWidth := ScaleX(560);
-  WizardForm.ClientHeight := ScaleY(256);
+  WizardForm.ClientHeight := ScaleY(WELCOME_HEIGHT);
   WizardForm.Position := poScreenCenter;
-  WizardForm.Color := clWhite;
+  WizardForm.Color := COLOR_PAGE;
 
   ApplyModernTitleBar(WizardForm.Handle);
 
@@ -664,7 +743,7 @@ begin
   PnlMain := TPanel.Create(WizardForm);
   PnlMain.Parent := WizardForm;
   PnlMain.SetBounds(0, 0, WizardForm.ClientWidth, WizardForm.ClientHeight);
-  PnlMain.Color := clWhite;
+  PnlMain.Color := COLOR_PAGE;
   PnlMain.BevelOuter := bvNone;
 
   // ─────────────────────────────────────────────────────────
@@ -673,132 +752,24 @@ begin
   PnlWelcome := TPanel.Create(WizardForm);
   PnlWelcome.Parent := PnlMain;
   PnlWelcome.SetBounds(0, 0, PnlMain.Width, PnlMain.Height);
-  PnlWelcome.Color := clWhite;
+  PnlWelcome.Color := COLOR_PAGE;
   PnlWelcome.BevelOuter := bvNone;
 
   ExtractTemporaryFile('installer_logo.bmp');
   LogoPath := ExpandConstant('{tmp}\installer_logo.bmp');
 
-  // Logo — left-aligned hero mark
-  if FileExists(LogoPath) then
-  begin
-    ImgLogo := TBitmapImage.Create(WizardForm);
-    ImgLogo.Parent := PnlWelcome;
-    ImgLogo.SetBounds(ScaleX(32), ScaleY(24), ScaleX(56), ScaleY(56));
-    ImgLogo.Stretch := True;
-    ImgLogo.Bitmap.LoadFromFile(LogoPath);
-  end;
+  BrandCard(PnlWelcome, LogoPath, 'Ocal Browser', 'Choose your installation settings to get started.');
 
-  // Brand Title — large, bold
-  LblBrandTitle := TLabel.Create(WizardForm);
-  LblBrandTitle.Parent := PnlWelcome;
-  LblBrandTitle.Caption := 'Ocal Browser';
-  LblBrandTitle.Font.Name := 'Segoe UI';
-  LblBrandTitle.Font.Size := 22;
-  LblBrandTitle.Font.Color := COLOR_TEXT;
-  LblBrandTitle.Font.Style := [fsBold];
-  LblBrandTitle.Left := ScaleX(104);
-  LblBrandTitle.Top := ScaleY(18);
+  Notice := Card(PnlWelcome, 20, 140, 520, 66);
+  CopyLabel(Notice, 18, 13, 13, 'By selecting Accept and install, you agree to the Ocal Browser', COLOR_MUTED, False);
+  CopyLabel(Notice, 18, 32, 13, 'Terms of Service, End User License Agreement and Privacy Policy.', COLOR_MUTED, False);
 
-  // Tagline
-  LblBrandSub := TLabel.Create(WizardForm);
-  LblBrandSub.Parent := PnlWelcome;
-  LblBrandSub.Caption := 'Fast, Secure, and Intelligent Browsing';
-  LblBrandSub.Font.Name := 'Segoe UI';
-  LblBrandSub.Font.Size := 10;
-  LblBrandSub.Font.Color := COLOR_MUTED;
-  LblBrandSub.Left := ScaleX(106);
-  LblBrandSub.Top := ScaleY(50);
+  BtnToggleOptions := Pill(PnlWelcome, 18, 218, 164, 44, 'Installation options', False, @BtnToggleOptionsClick);
+  BtnViewTermsTopLink := Pill(PnlWelcome, 188, 218, 148, 44, 'Review terms', False, @BtnViewTermsClick);
+  BtnInstall := Pill(PnlWelcome, 342, 218, 200, 44, 'Accept and install', True, @BtnInstallClick);
 
-  // Version badge
-  LblVersion := TLabel.Create(WizardForm);
-  LblVersion.Parent := PnlWelcome;
-  LblVersion.Caption := 'Stable Version  •  By: Ocal Software';
-  LblVersion.Font.Name := 'Segoe UI';
-  LblVersion.Font.Size := 8;
-  LblVersion.Font.Color := COLOR_ACCENT;
-  LblVersion.Font.Style := [fsBold];
-  LblVersion.Left := ScaleX(106);
-  LblVersion.Top := ScaleY(72);
-
-  // Horizontal Separator
-  PnlSeparator := TPanel.Create(WizardForm);
-  PnlSeparator.Parent := PnlWelcome;
-  PnlSeparator.SetBounds(ScaleX(32), ScaleY(98), ScaleX(496), ScaleY(1));
-  PnlSeparator.Color := $E2E8F0;
-  PnlSeparator.BevelOuter := bvNone;
-
-  // Primary CTA Button — "Accept and Install"
-  BtnInstall := TNewButton.Create(WizardForm);
-  BtnInstall.Parent := PnlWelcome;
-  BtnInstall.Caption := 'Accept and Install';
-  BtnInstall.Font.Name := 'Segoe UI';
-  BtnInstall.Font.Size := 11;
-  BtnInstall.Font.Style := [fsBold];
-  BtnInstall.SetBounds(ScaleX(32), ScaleY(114), ScaleX(496), ScaleY(42));
-  BtnInstall.OnClick := @BtnInstallClick;
-
-  // Legal Section — 2 clear, readable lines covering Terms, EULA, and Privacy
-  LblLegal := TLabel.Create(WizardForm);
-  LblLegal.Parent := PnlWelcome;
-  LblLegal.Caption := 'By clicking "Accept and Install", you agree to the Ocal Browser Terms of Service,';
-  LblLegal.Font.Name := 'Segoe UI';
-  LblLegal.Font.Size := 8;
-  LblLegal.Font.Color := COLOR_MUTED;
-  LblLegal.Left := ScaleX(32);
-  LblLegal.Top := ScaleY(166);
-  LblLegal.AutoSize := True;
-  LblLegal.Cursor := crHand;
-  LblLegal.OnClick := @BtnViewTermsClick;
-
-  LblLegal2 := TLabel.Create(WizardForm);
-  LblLegal2.Parent := PnlWelcome;
-  LblLegal2.Caption := 'End User License Agreement (EULA), and Zero-Telemetry Privacy Policy.';
-  LblLegal2.Font.Name := 'Segoe UI';
-  LblLegal2.Font.Size := 8;
-  LblLegal2.Font.Color := COLOR_MUTED;
-  LblLegal2.Left := ScaleX(32);
-  LblLegal2.Top := ScaleY(184);
-  LblLegal2.AutoSize := True;
-  LblLegal2.Cursor := crHand;
-  LblLegal2.OnClick := @BtnViewTermsClick;
-
-  // Bottom Links Row — Options + View Terms
-  BtnToggleOptions := TLabel.Create(WizardForm);
-  BtnToggleOptions.Parent := PnlWelcome;
-  BtnToggleOptions.Caption := 'Installation options ▾';
-  BtnToggleOptions.Font.Name := 'Segoe UI';
-  BtnToggleOptions.Font.Size := 8;
-  BtnToggleOptions.Font.Color := COLOR_ACCENT;
-  BtnToggleOptions.Font.Style := [fsBold];
-  BtnToggleOptions.Cursor := crHand;
-  BtnToggleOptions.Left := ScaleX(32);
-  BtnToggleOptions.Top := ScaleY(208);
-  BtnToggleOptions.OnClick := @BtnToggleOptionsClick;
-
-  BtnViewTermsTopLink := TLabel.Create(WizardForm);
-  BtnViewTermsTopLink.Parent := PnlWelcome;
-  BtnViewTermsTopLink.ShowAccelChar := False;
-  BtnViewTermsTopLink.Caption := 'Read Full License & Privacy Terms ↗';
-  BtnViewTermsTopLink.Font.Name := 'Segoe UI';
-  BtnViewTermsTopLink.Font.Size := 8;
-  BtnViewTermsTopLink.Font.Color := COLOR_ACCENT;
-  BtnViewTermsTopLink.Font.Style := [fsBold, fsUnderline];
-  BtnViewTermsTopLink.Cursor := crHand;
-  BtnViewTermsTopLink.Left := ScaleX(308);
-  BtnViewTermsTopLink.Top := ScaleY(208);
-  BtnViewTermsTopLink.OnClick := @BtnViewTermsClick;
-
-  // ─────────────────────────────────────────────────────────
-  //  OPTIONS PANEL (Expandable Card)
-  // ─────────────────────────────────────────────────────────
-  PnlOptionsBorder := TPanel.Create(WizardForm);
-  PnlOptionsBorder.Parent := PnlWelcome;
-  PnlOptionsBorder.SetBounds(ScaleX(24), ScaleY(234), ScaleX(512), ScaleY(210));
-  PnlOptionsBorder.Color := $E2E8F0;
-  PnlOptionsBorder.BevelOuter := bvNone;
+  PnlOptionsBorder := Card(PnlWelcome, 20, 274, 520, 202);
   PnlOptionsBorder.Visible := False;
-
   PnlOptions := TPanel.Create(WizardForm);
   PnlOptions.Parent := PnlOptionsBorder;
   PnlOptions.SetBounds(ScaleX(1), ScaleY(1), PnlOptionsBorder.Width - ScaleX(2), PnlOptionsBorder.Height - ScaleY(2));
@@ -808,7 +779,7 @@ begin
   // Section: Folder Selection
   LblPathTitle := TLabel.Create(WizardForm);
   LblPathTitle.Parent := PnlOptions;
-  LblPathTitle.Caption := 'INSTALLATION LOCATION';
+  LblPathTitle.Caption := 'Installation folder';
   LblPathTitle.Font.Name := 'Segoe UI';
   LblPathTitle.Font.Color := COLOR_HEADER;
   LblPathTitle.Font.Size := 8;
@@ -823,20 +794,7 @@ begin
   EditPath.Font.Size := 9;
   EditPath.SetBounds(ScaleX(16), ScaleY(34), ScaleX(388), ScaleY(26));
 
-  BtnBrowse := TNewButton.Create(WizardForm);
-  BtnBrowse.Parent := PnlOptions;
-  BtnBrowse.Caption := 'Browse...';
-  BtnBrowse.Font.Name := 'Segoe UI';
-  BtnBrowse.Font.Size := 8;
-  BtnBrowse.Font.Style := [fsBold];
-  BtnBrowse.SetBounds(ScaleX(414), ScaleY(33), ScaleX(86), ScaleY(28));
-  BtnBrowse.OnClick := @BtnBrowseClick;
-
-  // Divider
-  Sep1 := TBevel.Create(WizardForm);
-  Sep1.Parent := PnlOptions;
-  Sep1.Shape := bsTopLine;
-  Sep1.SetBounds(ScaleX(16), ScaleY(72), PnlOptions.Width - ScaleX(32), ScaleY(2));
+  BtnBrowse := Pill(PnlOptions, 412, 29, 92, 36, 'Browse...', False, @BtnBrowseClick);
 
   // Option Row 1
   ChkDefaultBrowser := TNewCheckBox.Create(WizardForm);
@@ -852,7 +810,7 @@ begin
 
   LblDefBrowserSub := TLabel.Create(WizardForm);
   LblDefBrowserSub.Parent := PnlOptions;
-  LblDefBrowserSub.Caption := 'Open web links & HTML files with Ocal';
+  LblDefBrowserSub.Caption := 'Open web links and HTML files';
   LblDefBrowserSub.Font.Name := 'Segoe UI';
   LblDefBrowserSub.Font.Size := 8;
   LblDefBrowserSub.Font.Color := COLOR_HINT;
@@ -889,11 +847,11 @@ begin
   ChkPDFViewer.Font.Style := [fsBold];
   ChkPDFViewer.Left := ScaleX(16);
   ChkPDFViewer.Top := ScaleY(134);
-  ChkPDFViewer.Width := ScaleX(260);
+  ChkPDFViewer.Width := ScaleX(238);
 
   LblPDFSub := TLabel.Create(WizardForm);
   LblPDFSub.Parent := PnlOptions;
-  LblPDFSub.Caption := 'Fast viewing & AI document tools for PDF files';
+  LblPDFSub.Caption := 'Open PDF files with Ocal';
   LblPDFSub.Font.Name := 'Segoe UI';
   LblPDFSub.Font.Size := 8;
   LblPDFSub.Font.Color := COLOR_HINT;
@@ -914,7 +872,7 @@ begin
 
   LblAllUsersSub := TLabel.Create(WizardForm);
   LblAllUsersSub.Parent := PnlOptions;
-  LblAllUsersSub.Caption := 'System-wide install (Program Files)';
+  LblAllUsersSub.Caption := 'Use the Program Files folder';
   LblAllUsersSub.Font.Name := 'Segoe UI';
   LblAllUsersSub.Font.Size := 8;
   LblAllUsersSub.Font.Color := COLOR_HINT;
@@ -927,7 +885,7 @@ begin
   PnlTerms := TPanel.Create(WizardForm);
   PnlTerms.Parent := PnlMain;
   PnlTerms.SetBounds(0, 0, PnlMain.Width, ScaleY(496));
-  PnlTerms.Color := clWhite;
+  PnlTerms.Color := COLOR_PAGE;
   PnlTerms.BevelOuter := bvNone;
   PnlTerms.Visible := False;
 
@@ -964,36 +922,14 @@ begin
   BtnOpenLicenseExternal.Top := ScaleY(16);
   BtnOpenLicenseExternal.OnClick := @BtnOpenLicenseExternalClick;
 
-  // Tab Bar Buttons (Authentic Windows Button Controls)
-  BtnTabHighlights := TNewButton.Create(WizardForm);
-  BtnTabHighlights.Parent := PnlTerms;
-  BtnTabHighlights.Caption := 'Key Highlights';
-  BtnTabHighlights.Font.Name := 'Segoe UI';
-  BtnTabHighlights.Font.Size := 9;
-  BtnTabHighlights.SetBounds(ScaleX(28), ScaleY(56), ScaleX(160), ScaleY(32));
-  BtnTabHighlights.OnClick := @TabHighlightsClick;
+  BtnTabHighlights := Pill(PnlTerms, 26, 56, 164, 36, 'Highlights', True, @TabHighlightsClick);
+  BtnTabPrivacy := Pill(PnlTerms, 198, 56, 164, 36, 'Privacy and sync', False, @TabPrivacyClick);
+  BtnTabFullEula := Pill(PnlTerms, 370, 56, 164, 36, 'Full license', False, @TabFullEulaClick);
 
-  BtnTabPrivacy := TNewButton.Create(WizardForm);
-  BtnTabPrivacy.Parent := PnlTerms;
-  BtnTabPrivacy.Caption := 'Privacy & Sync';
-  BtnTabPrivacy.Font.Name := 'Segoe UI';
-  BtnTabPrivacy.Font.Size := 9;
-  BtnTabPrivacy.SetBounds(ScaleX(200), ScaleY(56), ScaleX(160), ScaleY(32));
-  BtnTabPrivacy.OnClick := @TabPrivacyClick;
-
-  BtnTabFullEula := TNewButton.Create(WizardForm);
-  BtnTabFullEula.Parent := PnlTerms;
-  BtnTabFullEula.Caption := 'Full Legal Text';
-  BtnTabFullEula.Font.Name := 'Segoe UI';
-  BtnTabFullEula.Font.Size := 9;
-  BtnTabFullEula.SetBounds(ScaleX(372), ScaleY(56), ScaleX(160), ScaleY(32));
-  BtnTabFullEula.OnClick := @TabFullEulaClick;
-
-  // View 1: Highlights (Bento Card Grid)
   PnlViewHighlights := TPanel.Create(WizardForm);
   PnlViewHighlights.Parent := PnlTerms;
   PnlViewHighlights.SetBounds(ScaleX(28), ScaleY(96), ScaleX(504), ScaleY(310));
-  PnlViewHighlights.Color := clWhite;
+  PnlViewHighlights.Color := COLOR_PAGE;
   PnlViewHighlights.BevelOuter := bvNone;
 
   CreateFeatureCard(PnlViewHighlights, 0, 0, ScaleX(247), ScaleY(120),
@@ -1016,13 +952,14 @@ begin
   BannerBorder := TPanel.Create(WizardForm);
   BannerBorder.Parent := PnlViewHighlights;
   BannerBorder.SetBounds(0, ScaleY(258), ScaleX(504), ScaleY(44));
-  BannerBorder.Color := $E2E8F0;
+  BannerBorder.Color := clWhite;
+  RoundCard(BannerBorder, 14);
   BannerBorder.BevelOuter := bvNone;
 
   BannerInner := TPanel.Create(WizardForm);
   BannerInner.Parent := BannerBorder;
   BannerInner.SetBounds(ScaleX(1), ScaleY(1), BannerBorder.Width - ScaleX(2), BannerBorder.Height - ScaleY(2));
-  BannerInner.Color := $ECFDF5;
+  BannerInner.Color := clWhite;
   BannerInner.BevelOuter := bvNone;
 
   LblBanner := TLabel.Create(WizardForm);
@@ -1032,7 +969,7 @@ begin
   LblBanner.Font.Name := 'Segoe UI';
   LblBanner.Font.Size := 8;
   LblBanner.Font.Style := [fsBold];
-  LblBanner.Font.Color := $047857;
+  LblBanner.Font.Color := COLOR_MUTED;
   LblBanner.Left := ScaleX(12);
   LblBanner.Top := ScaleY(13);
 
@@ -1040,7 +977,7 @@ begin
   PnlViewPrivacy := TPanel.Create(WizardForm);
   PnlViewPrivacy.Parent := PnlTerms;
   PnlViewPrivacy.SetBounds(ScaleX(28), ScaleY(96), ScaleX(504), ScaleY(310));
-  PnlViewPrivacy.Color := clWhite;
+  PnlViewPrivacy.Color := COLOR_PAGE;
   PnlViewPrivacy.BevelOuter := bvNone;
   PnlViewPrivacy.Visible := False;
 
@@ -1060,14 +997,15 @@ begin
   PnlViewFullEula := TPanel.Create(WizardForm);
   PnlViewFullEula.Parent := PnlTerms;
   PnlViewFullEula.SetBounds(ScaleX(28), ScaleY(96), ScaleX(504), ScaleY(310));
-  PnlViewFullEula.Color := clWhite;
+  PnlViewFullEula.Color := COLOR_PAGE;
   PnlViewFullEula.BevelOuter := bvNone;
   PnlViewFullEula.Visible := False;
 
   PnlTermsBorder := TPanel.Create(WizardForm);
   PnlTermsBorder.Parent := PnlViewFullEula;
   PnlTermsBorder.SetBounds(0, 0, ScaleX(504), ScaleY(310));
-  PnlTermsBorder.Color := $E2E8F0;
+  PnlTermsBorder.Color := clWhite;
+  RoundCard(PnlTermsBorder, 16);
   PnlTermsBorder.BevelOuter := bvNone;
 
   PnlTermsInner := TPanel.Create(WizardForm);
@@ -1094,131 +1032,40 @@ begin
   ChkAcceptTerms.SetBounds(ScaleX(28), ScaleY(414), ScaleX(504), ScaleY(20));
   ChkAcceptTerms.OnClick := @ChkAcceptTermsClick;
 
-  BtnBackFromTerms := TNewButton.Create(WizardForm);
-  BtnBackFromTerms.Parent := PnlTerms;
-  BtnBackFromTerms.Caption := '← Back';
-  BtnBackFromTerms.Font.Name := 'Segoe UI';
-  BtnBackFromTerms.Font.Size := 9;
-  BtnBackFromTerms.SetBounds(ScaleX(28), ScaleY(444), ScaleX(120), ScaleY(38));
-  BtnBackFromTerms.OnClick := @BtnBackFromTermsClick;
+  BtnBackFromTerms := Pill(PnlTerms, 26, 444, 116, 40, 'Back', False, @BtnBackFromTermsClick);
+  BtnAcceptFromTerms := Pill(PnlTerms, 354, 444, 180, 40, 'Accept and install', True, @BtnInstallClick);
 
-  BtnAcceptFromTerms := TNewButton.Create(WizardForm);
-  BtnAcceptFromTerms.Parent := PnlTerms;
-  BtnAcceptFromTerms.Caption := 'Accept and Install';
-  BtnAcceptFromTerms.Font.Name := 'Segoe UI';
-  BtnAcceptFromTerms.Font.Size := 10;
-  BtnAcceptFromTerms.Font.Style := [fsBold];
-  BtnAcceptFromTerms.SetBounds(ScaleX(372), ScaleY(444), ScaleX(160), ScaleY(38));
-  BtnAcceptFromTerms.OnClick := @BtnInstallClick;
-
-  // ─────────────────────────────────────────────────────────
-  //  2. INSTALLING SCREEN
-  // ─────────────────────────────────────────────────────────
   PnlInstalling := TPanel.Create(WizardForm);
   PnlInstalling.Parent := PnlMain;
   PnlInstalling.SetBounds(0, 0, PnlMain.Width, PnlMain.Height);
-  PnlInstalling.Color := clWhite;
+  PnlInstalling.Color := COLOR_PAGE;
   PnlInstalling.BevelOuter := bvNone;
   PnlInstalling.Visible := False;
 
-  if FileExists(LogoPath) then
-  begin
-    ImgInstallLogo := TBitmapImage.Create(WizardForm);
-    ImgInstallLogo.Parent := PnlInstalling;
-    ImgInstallLogo.SetBounds(ScaleX(32), ScaleY(28), ScaleX(48), ScaleY(48));
-    ImgInstallLogo.Stretch := True;
-    ImgInstallLogo.Bitmap.LoadFromFile(LogoPath);
-  end;
-
-  LblInstallTitle := TLabel.Create(WizardForm);
-  LblInstallTitle.Parent := PnlInstalling;
-  LblInstallTitle.Caption := 'Installing Ocal Browser...';
-  LblInstallTitle.Font.Name := 'Segoe UI';
-  LblInstallTitle.Font.Size := 16;
-  LblInstallTitle.Font.Color := COLOR_TEXT;
-  LblInstallTitle.Font.Style := [fsBold];
-  LblInstallTitle.Left := ScaleX(96);
-  LblInstallTitle.Top := ScaleY(26);
-
-  LblInstallStatus := TLabel.Create(WizardForm);
-  LblInstallStatus.Parent := PnlInstalling;
-  LblInstallStatus.Caption := 'Extracting browser files and configuring features...';
-  LblInstallStatus.Font.Name := 'Segoe UI';
-  LblInstallStatus.Font.Color := COLOR_MUTED;
-  LblInstallStatus.Font.Size := 9;
-  LblInstallStatus.Left := ScaleX(98);
-  LblInstallStatus.Top := ScaleY(54);
-  LblInstallStatus.Width := ScaleX(360);
-
-  LblProgressPct := TLabel.Create(WizardForm);
-  LblProgressPct.Parent := PnlInstalling;
-  LblProgressPct.Caption := '0%';
-  LblProgressPct.Font.Name := 'Segoe UI';
-  LblProgressPct.Font.Color := COLOR_ACCENT;
-  LblProgressPct.Font.Size := 9;
-  LblProgressPct.Font.Style := [fsBold];
+  BrandCard(PnlInstalling, LogoPath, 'Installing Ocal', 'Setup will let you know when the browser is ready.');
+  Notice := Card(PnlInstalling, 20, 140, 520, 72);
+  LblInstallStatus := CopyLabel(Notice, 20, 13, 13, 'Preparing files...', COLOR_TEXT, True);
+  LblProgressPct := CopyLabel(Notice, 440, 13, 13, '0%', COLOR_ACCENT, True);
+  LblProgressPct.AutoSize := False;
+  LblProgressPct.Width := ScaleX(60);
   LblProgressPct.Alignment := taRightJustify;
-  LblProgressPct.SetBounds(ScaleX(468), ScaleY(54), ScaleX(60), ScaleY(18));
-
-  // Modern Progress Bar
-  PnlProgressTrack := TPanel.Create(WizardForm);
-  PnlProgressTrack.Parent := PnlInstalling;
-  PnlProgressTrack.SetBounds(ScaleX(32), ScaleY(92), ScaleX(496), ScaleY(6));
-  PnlProgressTrack.Color := $00E2E8F0;
-  PnlProgressTrack.BevelOuter := bvNone;
-
+  PnlProgressTrack := Card(Notice, 20, 43, 480, 9);
+  PnlProgressTrack.Color := COLOR_PAGE;
+  RoundCard(PnlProgressTrack, 5);
   PnlProgressFill := TPanel.Create(WizardForm);
   PnlProgressFill.Parent := PnlProgressTrack;
   PnlProgressFill.SetBounds(0, 0, 0, PnlProgressTrack.Height);
-  PnlProgressFill.Color := COLOR_ACCENT;
   PnlProgressFill.BevelOuter := bvNone;
+  PnlProgressFill.Color := $4955EE;
 
-  // ─────────────────────────────────────────────────────────
-  //  3. FINISHED SCREEN
-  // ─────────────────────────────────────────────────────────
   PnlFinished := TPanel.Create(WizardForm);
   PnlFinished.Parent := PnlMain;
   PnlFinished.SetBounds(0, 0, PnlMain.Width, PnlMain.Height);
-  PnlFinished.Color := clWhite;
+  PnlFinished.Color := COLOR_PAGE;
   PnlFinished.BevelOuter := bvNone;
   PnlFinished.Visible := False;
-
-  if FileExists(LogoPath) then
-  begin
-    ImgFinishLogo := TBitmapImage.Create(WizardForm);
-    ImgFinishLogo.Parent := PnlFinished;
-    ImgFinishLogo.SetBounds(ScaleX(32), ScaleY(24), ScaleX(52), ScaleY(52));
-    ImgFinishLogo.Stretch := True;
-    ImgFinishLogo.Bitmap.LoadFromFile(LogoPath);
-  end;
-
-  LblFinishedTitle := TLabel.Create(WizardForm);
-  LblFinishedTitle.Parent := PnlFinished;
-  LblFinishedTitle.Caption := 'Installation Complete';
-  LblFinishedTitle.Font.Name := 'Segoe UI';
-  LblFinishedTitle.Font.Size := 18;
-  LblFinishedTitle.Font.Color := COLOR_TEXT;
-  LblFinishedTitle.Font.Style := [fsBold];
-  LblFinishedTitle.Left := ScaleX(100);
-  LblFinishedTitle.Top := ScaleY(22);
-
-  LblFinishedSub := TLabel.Create(WizardForm);
-  LblFinishedSub.Parent := PnlFinished;
-  LblFinishedSub.Caption := 'Ocal Browser has been successfully installed and is ready to explore.';
-  LblFinishedSub.Font.Name := 'Segoe UI';
-  LblFinishedSub.Font.Color := COLOR_MUTED;
-  LblFinishedSub.Font.Size := 9;
-  LblFinishedSub.Left := ScaleX(100);
-  LblFinishedSub.Top := ScaleY(52);
-
-  BtnFinishLaunch := TNewButton.Create(WizardForm);
-  BtnFinishLaunch.Parent := PnlFinished;
-  BtnFinishLaunch.Caption := 'Launch Ocal Browser';
-  BtnFinishLaunch.Font.Name := 'Segoe UI';
-  BtnFinishLaunch.Font.Size := 11;
-  BtnFinishLaunch.Font.Style := [fsBold];
-  BtnFinishLaunch.SetBounds(ScaleX(100), ScaleY(88), ScaleX(240), ScaleY(40));
-  BtnFinishLaunch.OnClick := @BtnFinishLaunchClick;
+  BrandCard(PnlFinished, LogoPath, 'Ocal is ready', 'Installation is complete.');
+  BtnFinishLaunch := Pill(PnlFinished, 18, 144, 524, 46, 'Launch Ocal Browser', True, @BtnFinishLaunchClick);
 end;
 
 procedure OpenFeedbackMail(Sender: TObject);
@@ -1253,7 +1100,7 @@ begin
   try
     UninstConfirmForm.Caption := 'Ocal Browser Uninstall';
     UninstConfirmForm.Position := poScreenCenter;
-    UninstConfirmForm.Color := clWhite;
+    UninstConfirmForm.Color := COLOR_PAGE;
 
     ApplyModernTitleBar(UninstConfirmForm.Handle);
 
@@ -1289,7 +1136,8 @@ begin
     PnlFeedbackBorder := TPanel.Create(UninstConfirmForm);
     PnlFeedbackBorder.Parent := UninstConfirmForm;
     PnlFeedbackBorder.SetBounds(ScaleX(32), ScaleY(98), ScaleX(476), ScaleY(86));
-    PnlFeedbackBorder.Color := $E2E8F0;
+    PnlFeedbackBorder.Color := clWhite;
+    RoundCard(PnlFeedbackBorder, 18);
     PnlFeedbackBorder.BevelOuter := bvNone;
 
     PnlFeedbackCard := TPanel.Create(UninstConfirmForm);
@@ -1369,7 +1217,7 @@ begin
   UninstallProgressForm.ClientWidth := ScaleX(560);
   UninstallProgressForm.ClientHeight := ScaleY(154);
   UninstallProgressForm.Position := poScreenCenter;
-  UninstallProgressForm.Color := clWhite;
+  UninstallProgressForm.Color := COLOR_PAGE;
   UninstallProgressForm.Bevel.Hide;
 
   // Apply seamless white titlebar styling matching light theme

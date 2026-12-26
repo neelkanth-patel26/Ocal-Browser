@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' ocal: file:; script-src 'self' 'unsafe-inline' ocal: file:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: https: blob: ocal: file:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' ocal: file:; script-src 'self' 'unsafe-inline' ocal: file:; style-src 'self' 'unsafe-inline' ocal: file: https://cdn.jsdelivr.net; font-src 'self' ocal: file: https://cdn.jsdelivr.net; img-src 'self' data: https: blob: ocal: file:;">
     <title>Mindful Shield | Ocal</title>
     <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="assets/fonts/geist-fonts.css">
@@ -11,7 +11,12 @@
     <script src="color-harmonizer.js"></script>
     <script>
         (function() {
-            var t = localStorage.getItem('ocal-settings-theme') || 'dark';
+            var t = 'dark';
+            var a = '#10B981';
+            try {
+                t = localStorage.getItem('ocal-settings-theme') || 'dark';
+                a = localStorage.getItem('ocal-settings-accent') || '#10B981';
+            } catch (_) {}
             document.documentElement.setAttribute('data-theme', t);
             if (t === 'dark') {
                 document.documentElement.style.background = '#0E1015';
@@ -20,7 +25,6 @@
                 document.documentElement.style.background = '#FFFFFF';
                 document.documentElement.style.colorScheme = 'light';
             }
-            var a = localStorage.getItem('ocal-settings-accent') || '#10B981';
             if (window.OcalColorHarmonizer) {
                 window.OcalColorHarmonizer.applyHarmonizedTheme(a, t);
             }
@@ -75,12 +79,14 @@
             -webkit-user-select: none;
         }
 
-        body {
+        html, body {
             background-color: var(--right-bg);
             color: var(--right-text-main);
             font-family: var(--font-main);
-            height: 100vh;
-            width: 100vw;
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
             overflow: hidden;
             display: flex;
             position: relative;
@@ -1828,10 +1834,17 @@
         let currentMessageIndex = 0;
         let filteredIndices = [];
 
+        function safeGetStorage(k, fallback) {
+            try { return localStorage.getItem(k) || fallback; } catch (_) { return fallback; }
+        }
+        function safeSetStorage(k, v) {
+            try { localStorage.setItem(k, v); } catch (_) {}
+        }
+
         // Apply active theme color and mode dynamically
         function applyActiveTheme(customTheme, customAccent) {
-            const t = customTheme || localStorage.getItem('ocal-settings-theme') || 'dark';
-            const a = customAccent || localStorage.getItem('ocal-settings-accent') || '#10B981';
+            const t = customTheme || safeGetStorage('ocal-settings-theme', 'dark');
+            const a = customAccent || safeGetStorage('ocal-settings-accent', '#10B981');
 
             document.documentElement.setAttribute('data-theme', t);
             if (t === 'dark') {
@@ -2060,7 +2073,7 @@
         document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
             const current = document.documentElement.getAttribute('data-theme') || 'dark';
             const next = current === 'dark' ? 'light' : 'dark';
-            localStorage.setItem('ocal-settings-theme', next);
+            safeSetStorage('ocal-settings-theme', next);
             applyActiveTheme(next);
         });
 
