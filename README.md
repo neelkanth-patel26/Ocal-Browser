@@ -12,13 +12,13 @@
 
   <p align="center">
     <a href="https://github.com/neelkanth-patel26/Ocal-Browser/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v9.1.05%20Stable-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Version">
+      <img src="https://img.shields.io/badge/Release-v10.1.33%20Stable-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Version">
     </a>
-    <a href="https://github.com/neelkanth-patel26/Ocal-Browser/releases/download/v9.1.05/Ocal-9.1.05-Setup.exe">
+    <a href="https://github.com/neelkanth-patel26/Ocal-Browser/releases/download/v10.1.33/Ocal-10.1.33-Setup.exe">
       <img src="https://img.shields.io/badge/Download-Windows%20Installer%20(.exe)-0284c7?style=for-the-badge&logo=windows&logoColor=white" alt="Direct Download">
     </a>
     <a href="LICENSE">
-      <img src="https://img.shields.io/badge/License-ISC-6366f1?style=for-the-badge" alt="License">
+      <img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-ef4444?style=for-the-badge" alt="License: All Rights Reserved">
     </a>
     <a href="https://github.com/neelkanth-patel26/Ocal-Browser/stargazers">
       <img src="https://img.shields.io/github/stars/neelkanth-patel26/Ocal-Browser?style=for-the-badge&color=f59e0b" alt="Stars">
@@ -29,10 +29,10 @@
 
 ---
 
-## ⚡ Highlights: v9.1.05 Stable
+## ⚡ Highlights: v10.1.33 Stable
 
 > [!TIP]
-> **Production-Ready & Microsoft Store Testable**: v9.1.05 brings full compatibility for Windows 10 & 11 (including Snapdragon ARM64 via Prism emulation and native x64), complete Chrome Web Store 1-click extension installation, real-time color harmonizer, and refined system status indicators.
+> **Production-Ready & Modern Desktop Architecture**: v10.1.33 delivers Chromium/Electron 45 performance on Windows 10 & 11 (x64 and ARM64 Prism), redesigned Ocal Web Store & Ocal Music interfaces, built-in Ocal AI Web Search, Chrome Web Store 1-click extension installation, and real-time color harmonization.
 
 <div align="center">
 
@@ -81,7 +81,7 @@
 
 ```mermaid
 graph TD
-    A[Ocal Desktop Client] --> B[Electron 43 + Chromium Engine]
+    A[Ocal Desktop Client] --> B[Electron 45 + Chromium Engine]
     A --> C[Extension Engine & Polyfills]
     A --> D[AI Sidebar & Copilot]
     A --> E[CyberShield & Proxy Core]
@@ -95,7 +95,7 @@ graph TD
 
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
-| **Framework** | **Electron 43** | Multi-process desktop application shell |
+| **Framework** | **Electron 45** | Multi-process desktop application shell |
 | **Runtime** | **Node.js + Chromium Engine** | Fast, secure web standards execution |
 | **Interface** | **Vanilla CSS + Glassmorphic Design** | High-performance styling without heavy framework overhead |
 | **Packaging** | **Inno Setup 6.7 + Electron Forge** | Silent user installation (`PrivilegesRequired=lowest`) & auto-updater |
@@ -121,14 +121,14 @@ graph TD
 
 ### Method 1: Official Windows Installer (Recommended)
 1. Head to the **[Latest Releases](https://github.com/neelkanth-patel26/Ocal-Browser/releases/latest)**.
-2. Download **`Ocal-9.1.05-Setup.exe`**.
+2. Download **`Ocal-10.1.33-Setup.exe`**.
 3. Run the installer. Ocal installs silently to your local user directory without requiring Administrator / UAC elevation.
 
 ### Method 2: Silent / Unattended CLI Installation
 For enterprise deployments, scripts, or Microsoft Store ingestion:
 ```powershell
 # Silent installation
-.\Ocal-9.1.05-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+.\Ocal-10.1.33-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
 
 # Silent uninstallation
 "%LOCALAPPDATA%\Programs\Ocal\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -136,16 +136,16 @@ For enterprise deployments, scripts, or Microsoft Store ingestion:
 
 ---
 
-## 🛠️ Building from Source
+## 🛠️ Source Inspection (For Reference Only)
 
 ### Prerequisites
 - **Node.js**: v18.0 or higher
 - **npm**: v9.0 or higher
-- **Inno Setup 6**: For compiling the Win32 installer (optional, for builds)
+- **Inno Setup 6**: For official studio builds
 
-### Setup & Development
+### Local Verification
 ```bash
-# Clone the repository
+# Clone the repository to inspect the code
 git clone https://github.com/neelkanth-patel26/Ocal-Browser.git
 
 # Enter the project directory
@@ -154,27 +154,24 @@ cd Ocal-Browser
 # Install project dependencies
 npm install
 
-# Start development instance
+# Run locally for evaluation
 npm start
-```
-
-### Compiling Distributables
-```bash
-# Compile packed Electron application
-npm run package
-
-# Build the Inno Setup standalone installer (.exe)
-npm run build-inno
 ```
 
 ---
 
-## 📜 License & Acknowledgments
+## 📜 License — All Rights Reserved
 
-- **Author**: Gaming Network Studio Media Group
-- **License**: Distributed under the **ISC License**. See [`LICENSE`](file:///c:/Project/Gaming%20Network/Software/Brower/LICENSE) for details.
-- **Built for**: The global community of creators, power users, and developers.
+- **Copyright Holder**: **Gaming Network Studio Media Group**
+- **License**: **Proprietary — All Rights Reserved** (Source-Available for Viewing Only). See [`LICENSE`](LICENSE) for full terms.
+
+| Can View Code? | Can Modify? | Can Sell? | True "Open Source"? |
+| :---: | :---: | :---: | :---: |
+| **Yes** | **No** | **No** | **No** |
+
+> [!IMPORTANT]
+> Ocal Browser is **not** open-source software. You may view the source code in this repository for educational or security inspection, but you may **not** modify, redistribute, or sell the source code, assets, or compiled builds without prior written authorization from **Gaming Network Studio Media Group**.
 
 <div align="center">
-  <sub>Crafted with passion for speed, privacy, and the agentic future.</sub>
+  <sub>© 2026 Gaming Network Studio Media Group. All Rights Reserved.</sub>
 </div>

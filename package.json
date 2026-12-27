@@ -17,7 +17,7 @@
     "build-store": "powershell -ExecutionPolicy Bypass -File build-store.ps1"
   },
   "keywords": [],
-  "license": "ISC",
+  "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",
     "@electron-forge/maker-deb": "^8.0.1",

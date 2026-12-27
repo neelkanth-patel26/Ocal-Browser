@@ -1,0 +1,62 @@
+Ocal Browser — Proprietary Source-Available License (All Rights Reserved)
+Copyright (c) 2026 Gaming Network Studio Media Group. All Rights Reserved.
+
+Official Publisher: Gaming Network Studio Media Group
+Contact: gaming.network.studio.mg@gmail.com
+Repository: https://github.com/neelkanth-patel26/Ocal-Browser
+
+================================================================================
+SUMMARY OF RIGHTS
+================================================================================
+
+  Can View Code?       Yes  (Public source viewing & security inspection only)
+  Can Modify?          No   (No modifications or derivative works permitted)
+  Can Sell?            No   (No commercial sale, licensing, or distribution)
+  True "Open Source"?  No   (Proprietary, All Rights Reserved)
+
+================================================================================
+TERMS AND CONDITIONS
+================================================================================
+
+1. OWNERSHIP & RESERVATION OF RIGHTS
+   Ocal Browser, including all source code, user interface designs, custom
+   protocols (ocal://), graphics, icons, branding, documentation, and compiled
+   binaries (collectively, the "Software"), is the exclusive intellectual property
+   of Gaming Network Studio Media Group. All rights not expressly granted herein
+   are strictly reserved.
+
+2. PERMITTED SOURCE VIEWING
+   You are granted a limited, non-exclusive, revocable permission to view and
+   read the publicly available source code in this repository solely for personal
+   evaluation, educational inspection, and security verification.
+
+3. PROHIBITED ACTIONS (NO MODIFICATION, REDISTRIBUTION, OR SALE)
+   Without prior explicit written authorization from Gaming Network Studio Media
+   Group, you may NOT:
+   (a) Modify, adapt, translate, alter, or create derivative works based on the
+       Software or any part of its source code, assets, or binaries;
+   (b) Redistribute, publish, mirror, or host copies of the source code or
+       compiled builds (modified or unmodified);
+   (c) Sell, rent, lease, sublicense, monetize, or commercially distribute the
+       Software or any portion thereof;
+   (d) Remove, obscure, or alter any copyright, trademark, or proprietary notice
+       contained in the Software;
+   (e) Use the "Ocal", "Ocal Browser", or "Gaming Network Studio" names, logos,
+       or trademarks to endorse or promote any third-party product.
+
+4. NOT OPEN-SOURCE SOFTWARE
+   Although the source code may be visible on GitHub, Ocal Browser is
+   proprietary software and is NOT licensed under an Open Source Initiative (OSI)
+   approved license.
+
+5. THIRD-PARTY COMPONENTS
+   Ocal Browser bundles third-party open-source dependencies (such as Electron,
+   Chromium, Node.js, and npm packages listed in package.json). Each third-party
+   component remains governed by its own respective license terms.
+
+6. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL
+   GAMING NETWORK STUDIO MEDIA GROUP BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+   LIABILITY ARISING FROM OR IN CONNECTION WITH THE SOFTWARE.
