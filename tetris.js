@@ -26,7 +26,7 @@ function getThemePalette() {
     return {
         isLight,
         accent,
-        bg: isLight ? '#FFFFFF' : '#14161F',
+        bg: isLight ? '#FFFFFF' : '#222226',
         grid: isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.05)',
         colors: [
             null,

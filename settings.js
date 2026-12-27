@@ -2,7 +2,8 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
 
 // Navigation
 const sections = document.querySelectorAll('.section');
-const navItems = document.querySelectorAll('.nav-item');
+const navItems = document.querySelectorAll('.prefs-nav button');
+document.querySelector('.prefs-version').onclick = () => document.querySelector('.prefs-nav [data-section="about"]').click();
 
 // View sections
 function showSection(id) {
@@ -12,7 +13,10 @@ function showSection(id) {
     });
     
     navItems.forEach(item => {
-        item.classList.toggle('active', item.dataset.section === id);
+        if (item.dataset.section === id) {
+            item.setAttribute('aria-current', 'page');
+            item.scrollIntoView({ block: 'nearest' });
+        } else item.removeAttribute('aria-current');
     });
 
     // Update title for browser tab
@@ -24,6 +28,9 @@ function showSection(id) {
         history.replaceState(null, null, `#${id}`);
     }
 
+    if (id === 'ai' && currentProvider) showAssistantProvider(currentProvider);
+    if (id !== 'ai') maskAssistantKeys();
+    setConnectVisible(id === 'sync');
     if (id === 'extensions' && typeof window.renderExtensions === 'function') {
         window.renderExtensions();
     }
@@ -48,40 +55,13 @@ function showSection(id) {
 }
 
 navItems.forEach(item => {
-    item.onclick = async () => {
-        if (item.dataset.section === 'whatsnew') {
-            window.electronAPI.newTab('ocal://whats-new');
-            return;
-        }
-        if (item.dataset.section === 'store') {
-            openExtensionStore();
-            return;
-        }
-        if (item.classList.contains('active')) return;
-        
-        const current = document.querySelector('.section.active');
-        const target = document.getElementById(item.dataset.section);
-        
-        if (current) {
-            current.style.opacity = '0';
-            current.style.transform = 'translateY(10px) scale(0.98)';
-            await sleep(200);
-            current.classList.remove('active');
-            current.style.opacity = '';
-            current.style.transform = '';
-        }
-
-        if (target) {
-            showSection(item.dataset.section);
-            target.classList.add('active');
-            target.style.opacity = '0';
-            target.style.transform = 'translateY(-10px) scale(1.02)';
-            // Trigger reflow
-            target.offsetHeight; 
-            target.style.transition = 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
-            target.style.opacity = '1';
-            target.style.transform = 'translateY(0) scale(1)';
-        }
+    item.onclick = () => {
+        const id = item.dataset.section;
+        if (id === 'whatsnew') return window.electronAPI.newTab('ocal://whats-new');
+        if (id === 'store') return openExtensionStore();
+        if (item.hasAttribute('aria-current') || !document.getElementById(id)) return;
+        showSection(id);
+        document.querySelector('.prefs-shell .content').scrollTop = 0;
     };
 });
 
@@ -111,43 +91,7 @@ const initToggle = (id, settingKey, initialValue) => {
     };
 };
 
-// ── AI Engine Dynamic Visibility & Live Switcher ──────────────────────────
-window.updateAISettingsVisibility = function(engine) {
-    if (!engine) engine = 'local';
-    const geminiRow = document.getElementById('gemini-key-row');
-    const openaiKeyRow = document.getElementById('openai-key-row');
-    const customEndpointRow = document.getElementById('custom-endpoint-row');
-    const customModelRow = document.getElementById('custom-model-row');
-    const customKeyRow = document.getElementById('custom-key-row');
-    const localModelRow = document.getElementById('local-model-row');
-    const localEndpointRow = document.getElementById('local-endpoint-row');
 
-    const isGemini = (engine === 'gemini');
-    const isOpenAI = (engine === 'openai');
-    const isCustom = (engine === 'custom');
-    const isLocal  = (engine === 'local');
-
-    const setRowVis = (row, show) => {
-        if (!row) return;
-        if (show) {
-            row.style.setProperty('display', 'flex', 'important');
-            row.classList.remove('hidden');
-            row.classList.remove('is-hidden');
-        } else {
-            row.style.setProperty('display', 'none', 'important');
-            row.classList.add('hidden');
-            row.classList.add('is-hidden');
-        }
-    };
-
-    setRowVis(geminiRow, isGemini);
-    setRowVis(openaiKeyRow, isOpenAI);
-    setRowVis(customEndpointRow, isCustom);
-    setRowVis(customModelRow, isCustom);
-    setRowVis(customKeyRow, isCustom);
-    setRowVis(localModelRow, isLocal);
-    setRowVis(localEndpointRow, isLocal);
-};
 
 // Grid Selectors — works with both .grid-item, .choice-item, and .settings-engine-row
 function initGridSelector(gridId, settingsKey, transform = null) {
@@ -182,14 +126,7 @@ function initGridSelector(gridId, settingsKey, transform = null) {
                 if (typeof applyTheme === 'function') applyTheme(val);
             }
 
-            // Real-time AI engine switching and dynamic subrows visibility
-            if (gridId === 'ai-engine-grid' || settingsKey === 'aiEngine') {
-                if (typeof window.selectAIEngine === 'function') {
-                    window.selectAIEngine(val);
-                } else if (typeof window.updateAISettingsVisibility === 'function') {
-                    window.updateAISettingsVisibility(val);
-                }
-            }
+
 
             // Real-time search engine switching
             if (gridId === 'search-grid' || gridId === 'search-engine-grid' || settingsKey === 'searchEngine') {
@@ -217,19 +154,6 @@ function initGridSelector(gridId, settingsKey, transform = null) {
 }
 
 
-// Extension Interactions
-document.querySelectorAll('.extension-card .btn.secondary, .extension-card .btn.primary').forEach(btn => {
-    btn.addEventListener('click', () => {
-        if (btn.innerText === 'INSTALL') {
-            btn.innerText = 'INSTALLING...';
-            setTimeout(() => {
-                btn.innerText = 'ACTIVE';
-                btn.className = 'btn primary';
-                btn.style.boxShadow = 'none';
-            }, 1000);
-        }
-    });
-});
 function setGridValue(gridId, value) {
     const grid = document.getElementById(gridId);
     if (!grid) return;
@@ -446,125 +370,143 @@ window.updateHomeSetting = function(key, val, skipUpdate = false) {
     if (!skipUpdate) window.electronAPI.updateSetting(key, value);
 }
 
-// Shortcut Filtering
+// Shortcut guide. Keep the displayed combinations aligned with handleShortcuts in main.js.
 const shortcutSearch = document.getElementById('shortcut-search');
-const categoryPills  = document.querySelectorAll('.category-pills .pill, .cat-pills .cat-pill');
-const shortcutList   = document.getElementById('shortcut-list');
+const shortcutPage = document.querySelector('.keys-page');
+const shortcutGroups = shortcutPage.querySelectorAll('article');
+const shortcutFilters = shortcutPage.querySelectorAll('.keys-filters button');
+const shortcutPrimary = /Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl';
+
+function normalizeShortcut(value) {
+    return value.toLowerCase().trim()
+        .replace(/\b(control|command|cmd)\b|⌘/g, 'ctrl')
+        .replace(/\bescape\b/g, 'esc')
+        .replace(/\s*\+\s*|\s+/g, ' ');
+}
+
+for (const row of shortcutPage.querySelectorAll('.keys-row')) {
+    const set = row.querySelector('.keys-set');
+    const combinations = row.dataset.combo.split('|');
+    const prefix = combinations[0].slice(0, combinations[0].lastIndexOf('+') + 1);
+    for (const combo of combinations) {
+        const shared = set.childElementCount && combo.slice(0, combo.lastIndexOf('+') + 1) === prefix;
+        if (set.childElementCount) set.append('or');
+        const chord = document.createElement('span');
+        const keys = shared ? combo.slice(prefix.length) : combo;
+        for (const key of keys.split('+')) {
+            if (chord.childElementCount) chord.append('+');
+            const cap = document.createElement('kbd');
+            cap.textContent = key === 'Ctrl' ? shortcutPrimary : key;
+            chord.append(cap);
+        }
+        set.append(chord);
+    }
+    row.dataset.search = normalizeShortcut([row.firstElementChild.textContent, row.dataset.tags, ...combinations].join(' '));
+}
+shortcutSearch.placeholder = 'Search shortcuts, e.g. ' + shortcutPrimary + ' + T';
 
 function filterShortcuts() {
-    if (!shortcutList) return;
-    const query = (shortcutSearch ? shortcutSearch.value : '').toLowerCase();
-    const activePill = document.querySelector('.category-pills .pill.active, .cat-pills .cat-pill.active');
-    const activeCat  = activePill ? activePill.dataset.cat : 'all';
-
-    // Handle both old shortcut-card and new shortcut-row
-    const cards  = shortcutList.querySelectorAll('[data-keywords]');
-    const groups = shortcutList.querySelectorAll('[data-category]');
-
-    cards.forEach(card => {
-        const keywords = (card.dataset.keywords || '').toLowerCase();
-        const group    = card.closest('[data-category]');
-        const catMatch = activeCat === 'all' || (group && group.dataset.category.includes(activeCat));
-        const queryMatch = !query || keywords.includes(query);
-        card.style.display = (catMatch && queryMatch) ? '' : 'none';
-    });
-
-    groups.forEach(group => {
-        const visibleCards = Array.from(group.querySelectorAll('[data-keywords]')).some(c => c.style.display !== 'none');
-        group.style.display = visibleCards ? '' : 'none';
-    });
+    const queries = [shortcutSearch.value, document.getElementById('settings-global-search').value]
+        .map(normalizeShortcut).filter(Boolean);
+    const selected = shortcutPage.querySelector('.keys-filters [aria-pressed=true]').textContent;
+    let visible = 0;
+    for (const group of shortcutGroups) {
+        const category = group.querySelector('h2').textContent.trim();
+        const inCategory = selected === 'All' || selected === category;
+        const heading = normalizeShortcut('keyboard shortcuts ' + category);
+        for (const row of group.querySelectorAll('.keys-row')) {
+            row.hidden = !inCategory || !queries.every(q => heading.includes(q) || row.dataset.search.includes(q));
+            if (!row.hidden) visible++;
+        }
+        group.hidden = !group.querySelector('.keys-row:not([hidden])');
+    }
+    document.getElementById('keys-count').textContent = visible + (visible === 1 ? ' command' : ' commands');
+    document.getElementById('keys-empty').hidden = visible !== 0;
 }
 
-if (shortcutSearch) shortcutSearch.addEventListener('input', filterShortcuts);
-categoryPills.forEach(pill => {
-    pill.onclick = () => {
-        categoryPills.forEach(p => p.classList.remove('active'));
-        pill.classList.add('active');
+shortcutSearch.oninput = filterShortcuts;
+for (const button of shortcutFilters) {
+    button.onclick = () => {
+        for (const choice of shortcutFilters) choice.setAttribute('aria-pressed', String(choice === button));
         filterShortcuts();
     };
-});
+}
+shortcutPage.querySelector('#keys-empty button').onclick = () => {
+    shortcutSearch.value = '';
+    document.getElementById('settings-global-search').value = '';
+    shortcutFilters[0].click();
+    shortcutSearch.focus();
+};
+filterShortcuts();
 
-// Extension install button handling
-document.querySelectorAll('.ext-card .btn').forEach(btn => {
-    btn.onclick = () => {
-        const txt = btn.innerText.trim().toUpperCase();
-        if (txt === 'INSTALL') {
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Installing...';
-            btn.classList.add('loading');
-            setTimeout(() => {
-                btn.innerHTML = 'Active';
-                btn.classList.remove('loading', 'secondary');
-                btn.classList.add('primary');
-                btn.style.boxShadow = 'none';
-                const card = btn.closest('.ext-card');
-                if (card) card.classList.add('active');
-                const status = card?.querySelector('.ext-status');
-                if (status) {
-                    status.classList.remove('off');
-                    status.classList.add('on');
-                    status.innerHTML = '<i class="fas fa-circle"></i> Active';
-                }
-            }, 1500);
-        }
-    };
-});
+const addPage = document.querySelector('#extensions .add-page');
+const addList = document.getElementById('add-list');
+const addSearch = document.getElementById('ext-search-input');
 
 function filterExtSettings() {
-    const query = document.getElementById('ext-search-input')?.value.toLowerCase().trim() || '';
-    const cards = document.querySelectorAll('#ext-settings-grid .ext-card-row, #builtin-modules-grid .ext-card-row');
+    const query = addSearch.value.toLowerCase().trim();
+    const globalQuery = document.getElementById('settings-global-search').value.toLowerCase().trim();
+    const kind = addPage.querySelector('[data-kind][aria-pressed="true"]').dataset.kind;
     let visible = 0;
-    cards.forEach(card => {
-        const name = (card.dataset.extname || card.querySelector('.str-title, .ext-card-name')?.innerText || '').toLowerCase();
-        const matches = !query || name.includes(query);
-        card.style.display = matches ? 'flex' : 'none';
-        if (matches) visible++;
-    });
-    const statBadge = document.getElementById('ext-search-stat-count');
-    if (statBadge) {
-        statBadge.textContent = query ? `${visible} found` : 'All modules';
+    for (const card of addList.children) {
+        card.hidden = (kind !== 'all' && card.dataset.kind !== kind)
+            || !card.dataset.search.includes(query) || !card.dataset.search.includes(globalQuery);
+        if (!card.hidden) visible++;
     }
+    const empty = document.getElementById('add-empty');
+    empty.hidden = visible > 0;
+    empty.textContent = query || globalQuery ? 'No matching extensions.' : 'No extensions installed yet. Open the store or load an unpacked folder to get started.';
+    for (const panel of addPage.querySelectorAll('.add-top article')) {
+        const keywords = panel.id === 'add-install' ? 'install id url chrome developer folder' : 'extension policies';
+        panel.hidden = !(panel.textContent.toLowerCase() + ' ' + keywords).includes(globalQuery);
+    }
+    addPage.querySelector('.add-top').hidden = !addPage.querySelector('.add-top article:not([hidden])');
 }
-window.filterExtSettings = filterExtSettings;
-
-function filterExtensions() {
-    filterExtSettings();
+addSearch.oninput = filterExtSettings;
+for (const tab of addPage.querySelectorAll('.add-tabs button')) {
+    tab.onclick = () => {
+        for (const option of tab.parentNode.children) option.setAttribute('aria-pressed', String(option === tab));
+        filterExtSettings();
+    };
 }
 
-const extSearchInput = document.getElementById('ext-search-input');
-if (extSearchInput) extSearchInput.addEventListener('input', filterExtSettings);
+function extensionMessage(id, text) {
+    const target = document.getElementById(id);
+    target.textContent = text;
+    target.hidden = !text;
+}
 
-document.querySelectorAll('.filter-pill').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        filterExtensions();
-    });
-});
-
-filterExtSettings();
-filterExtensions();
-
-// CWS Install from Settings
-window.installExtFromSettings = async function() {
+async function addExtension(local) {
     const input = document.getElementById('ext-cws-input');
-    const id = input?.value.trim();
-    if (!id) return;
-    if (id.toLowerCase().includes('/category/themes') || id.toLowerCase().includes('/theme/')) {
-        alert('Chrome Themes cannot be installed as extensions. You can customize colors and appearance under the Appearance section above.');
-        return;
-    }
-    const loader = document.getElementById('ext-install-loader');
-    if (loader) loader.style.display = 'flex';
+    const id = input.value.trim();
+    if (!local && !id) return input.focus();
+    const submit = document.querySelector('#add-form button');
+    const folder = document.getElementById('add-folder');
+    if (submit.disabled) return;
+    submit.disabled = folder.disabled = input.disabled = true;
+    extensionMessage('add-feedback', local ? 'Choose an extension folder…' : 'Installing…');
     try {
-        const result = await window.electronAPI.invoke('install-extension', id);
-        if (input) input.value = '';
-        window.electronAPI.getSettings().then(s => renderExtensions(s));
-        alert(`Successfully installed ${result.name}!`);
-    } catch (err) {
-        alert(`Failed to install: ${err.message || 'Please check the ID or URL.'}`);
+        const result = local ? await window.electronAPI.loadUnpackedExtension()
+            : await window.electronAPI.invoke('install-extension', id);
+        if (!result) return extensionMessage('add-feedback', '');
+        if (!local) input.value = '';
+        document.getElementById('settings-global-search').value = '';
+        addSearch.value = '';
+        addPage.querySelector('button[data-kind="installed"]').click();
+        await renderExtensions();
+        extensionMessage('add-feedback', (result.name || 'Extension') + ' added.');
+    } catch (error) {
+        extensionMessage('add-feedback', local ? 'Could not load this folder. Check its manifest.json file.'
+            : 'Could not install the extension. Check the Web Store link or ID and try again.');
     } finally {
-        if (loader) loader.style.display = 'none';
+        submit.disabled = folder.disabled = input.disabled = false;
     }
+}
+window.loadUnpackedExtension = () => addExtension(true);
+window.installExtFromSettings = () => addExtension(false);
+document.getElementById('add-form').onsubmit = event => {
+    event.preventDefault();
+    installExtFromSettings();
 };
 
 // Security Pulse Trigger
@@ -579,194 +521,6 @@ if (shieldCard) {
         }
     };
 }
-
-const PROFILE_PALETTE = [
-    { name: 'Indigo', color: '#4F46E5' },
-    { name: 'Emerald', color: '#10B981' },
-    { name: 'Cyan', color: '#06B6D4' },
-    { name: 'Violet', color: '#8B5CF6' },
-    { name: 'Rose', color: '#F43F5E' },
-    { name: 'Amber', color: '#F59E0B' },
-    { name: 'Crimson', color: '#EF4444' },
-    { name: 'Slate', color: '#64748B' }
-];
-
-function renderProfiles(s) {
-    if (!s) return;
-    window.currentSettings = s;
-    const grid = document.getElementById('profile-grid');
-    const spotlight = document.getElementById('profile-active-spotlight');
-    if (!grid) return;
-
-    const profiles = s.profiles || [];
-    const profilesData = s.profilesData || {};
-    const curId = s.currentProfileId || 'default';
-    const activeProf = profiles.find(p => p.id === curId) || profiles[0] || { id: 'default', name: 'Personal', icon: 'fa-user', color: '#4F46E5' };
-
-    const activeBookmarks = (s.bookmarks || []);
-    const activeHistory = (s.history || []);
-    const activeColor = activeProf.color || s.accentColor || '#4F46E5';
-
-    // 1. Update Stats Bar & Badges
-    const statCount = document.getElementById('profile-stat-count');
-    const statPartition = document.getElementById('profile-stat-partition');
-    const statBookmarks = document.getElementById('profile-stat-bookmarks');
-    const countBadge = document.getElementById('profiles-count-badge');
-
-    if (statCount) statCount.textContent = profiles.length.toString();
-    if (statPartition) statPartition.textContent = `persist:profile_${curId}`;
-    if (countBadge) countBadge.textContent = `${profiles.length} Profile${profiles.length === 1 ? '' : 's'}`;
-
-    if (statBookmarks) {
-        let totalBm = 0;
-        profiles.forEach(p => {
-            const pData = profilesData[p.id];
-            if (p.id === curId) totalBm += activeBookmarks.length;
-            else if (pData && Array.isArray(pData.bookmarks)) totalBm += pData.bookmarks.length;
-        });
-        statBookmarks.textContent = totalBm.toString();
-    }
-
-    // 2. Render Active Profile Hero Spotlight Card (Clean Native Desktop Card)
-    if (spotlight) {
-        spotlight.style.background = '';
-        const safeActiveName = (activeProf.name || 'Personal').replace(/'/g, "\\'");
-        const spotlightHtml = `
-            <div class="settings-engine-row profile-active-row" style="cursor: default;">
-                <div class="ser-left" style="gap: 14px;">
-                    <div class="ser-icon" style="background: ${activeColor} !important; color: #FFFFFF !important; width: 36px; height: 36px; border-radius: 8px; font-size: 15px;">
-                        <i class="fas ${activeProf.icon || 'fa-user'}"></i>
-                    </div>
-                    <div class="ser-info">
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <span class="ser-name">${activeProf.name}</span>
-                            <span class="engine-active-indicator"><span class="status-dot"></span><span>Active Profile</span></span>
-                            <span class="profile-partition-code">persist:${activeProf.id}</span>
-                        </div>
-                        <span class="ser-sub" style="margin-top: 2px;">Sandboxed session envelope with isolated cookies, localStorage, and scoped bookmarks</span>
-                    </div>
-                </div>
-
-                <div class="ser-right" style="gap: 10px;">
-                    <div class="profile-meta-pills-row" style="display: flex; align-items: center; gap: 6px;">
-                        <span class="profile-meta-pill"><i class="fas fa-bookmark"></i> <span><strong>${activeBookmarks.length}</strong> Bookmarks</span></span>
-                        <span class="profile-meta-pill"><i class="fas fa-clock-rotate-left"></i> <span><strong>${activeHistory.length}</strong> History Logs</span></span>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                        <button type="button" class="desktop-action-btn desktop-primary-btn" onclick="event.stopPropagation(); window.editProfilePrompt('${activeProf.id}')">
-                            <i class="fas fa-pen"></i> <span>Edit Profile</span>
-                        </button>
-                        <button type="button" class="desktop-action-btn desktop-secondary-btn" onclick="event.stopPropagation(); window.clearProfilePrompt('${activeProf.id}', '${safeActiveName}')">
-                            <i class="fas fa-broom"></i> <span>Clear Cache</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
-        if (spotlight.dataset.lastProfId !== activeProf.id || spotlight.innerHTML.length < 50) {
-            spotlight.innerHTML = spotlightHtml;
-            spotlight.dataset.lastProfId = activeProf.id;
-        }
-    }
-
-    // 3. Render Profiles Desktop List (Clean Native Desktop List matching Search Engines)
-    let html = profiles.map((p) => {
-        const isActive = curId === p.id;
-        const pData = profilesData[p.id] || {};
-        const pBookmarks = isActive ? activeBookmarks : (pData.bookmarks || []);
-        const pHistory = isActive ? activeHistory : (pData.history || []);
-        const pColor = p.color || (isActive ? activeColor : '#4F46E5');
-        const safeName = (p.name || 'Profile').replace(/'/g, "\\'");
-
-        return `
-        <div class="settings-engine-row profile-item-row ${isActive ? 'active' : ''}" 
-             data-profile-id="${p.id}"
-             style="cursor: ${isActive ? 'default' : 'pointer'};"
-             ${isActive ? '' : `onclick="window.switchProfile('${p.id}')"`}>
-            
-            <div class="ser-left" style="gap: 14px;">
-                <div class="ser-icon" style="background: ${pColor}; color: #FFFFFF; width: 34px; height: 34px; border-radius: 8px; font-size: 14px;">
-                    <i class="fas ${p.icon || 'fa-user'}"></i>
-                </div>
-                <div class="ser-info">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <span class="ser-name">${p.name}</span>
-                        ${isActive ? '<span class="engine-active-indicator"><span class="status-dot"></span><span>Active</span></span>' : '<span class="spc-status"><span class="status-dot"></span><span>Ready</span></span>'}
-                        <span class="profile-partition-code">persist:${p.id}</span>
-                    </div>
-                    <div class="ser-sub" style="display: flex; align-items: center; gap: 8px; margin-top: 2px;">
-                        <span><i class="fas fa-bookmark" style="font-size: 10.5px; margin-right: 4px; opacity: 0.7;"></i>${pBookmarks.length} Bookmarks</span>
-                        <span style="opacity: 0.3;">&bull;</span>
-                        <span><i class="fas fa-clock-rotate-left" style="font-size: 10.5px; margin-right: 4px; opacity: 0.7;"></i>${pHistory.length} History Logs</span>
-                        <span style="opacity: 0.3;">&bull;</span>
-                        <span>Sandboxed partition</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="ser-right" style="gap: 8px;">
-                ${isActive ? `
-                <span class="spc-status active"><span class="status-dot"></span><span>Current Profile</span></span>
-                ` : `
-                <button type="button" class="spc-action-btn" onclick="event.stopPropagation(); window.switchProfile('${p.id}')" title="Switch to this profile">
-                    <i class="fas fa-arrow-right-to-bracket" style="font-size: 11px;"></i> <span>Switch</span>
-                </button>
-                `}
-                <div style="display: flex; align-items: center; gap: 4px; margin-left: 4px;">
-                    <button type="button" class="desktop-action-btn desktop-secondary-btn" style="padding: 0 8px; height: 28px;" onclick="event.stopPropagation(); window.editProfilePrompt('${p.id}')" title="Edit Profile Details">
-                        <i class="fas fa-pen" style="font-size: 11px;"></i>
-                    </button>
-                    <button type="button" class="desktop-action-btn desktop-secondary-btn" style="padding: 0 8px; height: 28px;" onclick="event.stopPropagation(); window.clearProfilePrompt('${p.id}', '${safeName}')" title="Clear Cookies & Cache">
-                        <i class="fas fa-broom" style="font-size: 11px;"></i>
-                    </button>
-                    ${p.id !== 'default' ? `
-                    <button type="button" class="desktop-action-btn desktop-secondary-btn danger" style="padding: 0 8px; height: 28px;" onclick="event.stopPropagation(); window.deleteProfile('${p.id}', '${safeName}')" title="Delete Profile">
-                        <i class="fas fa-trash" style="font-size: 11px;"></i>
-                    </button>` : ''}
-                </div>
-            </div>
-        </div>
-        `;
-    }).join('');
-
-    // Append clean desktop "+ Add New Profile..." row at the bottom of the list
-    html += `
-        <div class="settings-engine-row add-profile-action-row" onclick="window.createProfilePrompt()" style="cursor: pointer;">
-            <div class="ser-left" style="gap: 14px;">
-                <div class="ser-icon" style="background: rgba(0, 0, 0, 0.04); color: var(--accent); width: 34px; height: 34px; border-radius: 8px; font-size: 14px;">
-                    <i class="fas fa-plus"></i>
-                </div>
-                <div class="ser-info">
-                    <span class="ser-name" style="color: var(--accent); font-weight: 500;">Add New Profile...</span>
-                    <span class="ser-sub">Create an isolated workspace partition with independent credentials and bookmarks</span>
-                </div>
-            </div>
-            <div class="ser-right">
-                <button type="button" class="desktop-action-btn desktop-secondary-btn" onclick="event.stopPropagation(); window.createProfilePrompt()">
-                    <i class="fas fa-plus"></i> <span>Add Profile</span>
-                </button>
-            </div>
-        </div>
-    `;
-
-    const profileStateKey = `${curId}_${profiles.map(p => `${p.id}:${p.name}:${p.icon}:${p.color}`).join('|')}`;
-    if (grid.dataset.stateKey !== profileStateKey || grid.innerHTML.length < 50) {
-        grid.innerHTML = html;
-        grid.dataset.stateKey = profileStateKey;
-    }
-}
-
-window.switchProfile = function(id) {
-    if (window.electronAPI && window.electronAPI.switchProfile) {
-        window.electronAPI.switchProfile(id);
-        if (window.currentSettings) {
-            window.currentSettings.currentProfileId = id;
-            renderProfiles(window.currentSettings);
-        }
-    } else {
-        console.log('Switch profile to:', id);
-    }
-};
 
 function showModal(contentHtml) {
     const overlay = document.getElementById('studio-modal-overlay');
@@ -795,372 +549,14 @@ document.getElementById('studio-modal-overlay')?.addEventListener('click', (e) =
     if (e.target.id === 'studio-modal-overlay') closeModal();
 });
 
-const PROFILE_ICONS = ['fa-user', 'fa-user-ninja', 'fa-user-astronaut', 'fa-user-secret', 'fa-user-tie', 'fa-ghost', 'fa-robot', 'fa-skull', 'fa-crown', 'fa-eye'];
-
-// Live Preview Helper for Profile Modals (Solid Icon Preview)
-window.updateProfileModalPreview = function() {
-    const nameInput = document.getElementById('new-profile-name') || document.getElementById('edit-profile-name');
-    const titleEl = document.getElementById('sm-preview-profile-title');
-    const iconWrapperEl = document.getElementById('sm-preview-profile-icon');
-    const color = window._selectedProfileColor || '#4F46E5';
-    const icon = window._selectedProfileIcon || 'fa-user';
-
-    if (titleEl && nameInput) {
-        titleEl.textContent = nameInput.value.trim() || 'New Profile';
-    }
-    if (iconWrapperEl) {
-        iconWrapperEl.innerHTML = `<i class="fas ${icon}"></i>`;
-        iconWrapperEl.style.background = color;
-        iconWrapperEl.style.color = '#FFFFFF';
-        iconWrapperEl.style.border = 'none';
-        iconWrapperEl.style.boxShadow = `0 4px 12px color-mix(in srgb, ${color} 30%, transparent)`;
-    }
-};
-
-window.selectProfileColor = (el, color) => {
-    document.querySelectorAll('.profile-color-chip').forEach(c => c.classList.remove('active'));
-    el.classList.add('active');
-    window._selectedProfileColor = color;
-    window.updateProfileModalPreview();
-};
-
-window.selectProfileIcon = (el, icon) => {
-    document.querySelectorAll('.icon-chip').forEach(c => c.classList.remove('active'));
-    el.classList.add('active');
-    window._selectedProfileIcon = icon;
-    window.updateProfileModalPreview();
-};
-
-function createProfilePrompt() {
-    window._selectedProfileIcon = 'fa-user';
-    window._selectedProfileColor = '#4F46E5';
-
-    const content = `
-        <div class="sm-modal-wrap">
-            <div class="sm-header">
-                <div class="sm-title">
-                    <div class="sm-icon-badge"><i class="fas fa-user-plus"></i></div>
-                    <div class="sm-text-group">
-                        <h3>Create User Profile</h3>
-                        <span>Isolated sandbox session & scoped bookmarks</span>
-                    </div>
-                </div>
-                <button type="button" class="sm-close-btn" onclick="window.closeModal()" title="Close"><i class="fas fa-times"></i></button>
-            </div>
-
-            <div class="sm-body">
-                <!-- Live Interactive Preview Card matching Home Page -->
-                <div class="sm-preview-card">
-                    <div class="sm-preview-left">
-                        <div class="sm-preview-tile-icon" id="sm-preview-profile-icon" style="background: #4F46E5; color: #FFFFFF; border: none; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);">
-                            <i class="fas fa-user"></i>
-                        </div>
-                        <div class="sm-preview-details">
-                            <h4 id="sm-preview-profile-title">New Profile</h4>
-                            <span>persist:profile_[auto]</span>
-                        </div>
-                    </div>
-                    <div class="sm-preview-badge">
-                        <i class="fas fa-shield-halved"></i>
-                        <span>SANDBOXED</span>
-                    </div>
-                </div>
-
-                <!-- Profile Name Input -->
-                <div class="sm-field-group">
-                    <label for="new-profile-name">Profile Name</label>
-                    <div class="sm-input-wrap">
-                        <i class="fas fa-pen-to-square sm-input-icon"></i>
-                        <input type="text" id="new-profile-name" placeholder="e.g. Work, Personal, Gaming..." autocomplete="off" spellcheck="false" oninput="window.updateProfileModalPreview()">
-                    </div>
-                </div>
-
-                <!-- Accent Color Swatches -->
-                <div class="sm-field-group">
-                    <label>Accent Color</label>
-                    <div class="profile-color-selector-grid" id="profile-color-selector">
-                        ${PROFILE_PALETTE.map(pal => `
-                            <div class="profile-color-chip ${pal.color === '#4F46E5' ? 'active' : ''}" 
-                                 onclick="window.selectProfileColor(this, '${pal.color}')" 
-                                 style="background:${pal.color};" 
-                                 title="${pal.name}"></div>
-                        `).join('')}
-                    </div>
-                </div>
-
-                <!-- Profile Avatar Icon Grid -->
-                <div class="sm-field-group">
-                    <label>Profile Avatar Icon</label>
-                    <div class="icon-selector-grid" id="icon-selector">
-                        ${PROFILE_ICONS.map(icon => `
-                            <div class="icon-chip ${icon === 'fa-user' ? 'active' : ''}" onclick="window.selectProfileIcon(this, '${icon}')">
-                                <i class="fas ${icon}"></i>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-            </div>
-
-            <div class="sm-footer">
-                <button type="button" class="sm-cancel-btn" onclick="window.closeModal()">Cancel</button>
-                <button type="button" class="sm-save-btn" onclick="window.confirmCreateProfile()">
-                    <i class="fas fa-plus"></i>
-                    <span>Create Profile</span>
-                </button>
-            </div>
-        </div>
-    `;
-    
-    showModal(content);
-}
-
-async function confirmCreateProfile() {
-    const nameInput = document.getElementById('new-profile-name');
-    const name = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : 'New Profile';
-    const icon = window._selectedProfileIcon || 'fa-user';
-    const color = window._selectedProfileColor || '#4F46E5';
-    
-    closeModal();
-    if (window.electronAPI && window.electronAPI.createProfile) {
-        await window.electronAPI.createProfile({ name, icon, color });
-        if (window.electronAPI.getSettings) {
-            const s = await window.electronAPI.getSettings();
-            if (s) {
-                window.currentSettings = s;
-                renderProfiles(s);
-            }
-        }
-    }
-}
-
-async function editProfilePrompt(id) {
-    if (!window.currentSettings) {
-        if (window.electronAPI && window.electronAPI.getSettings) {
-            window.currentSettings = await window.electronAPI.getSettings();
-        }
-    }
-    const profiles = (window.currentSettings && window.currentSettings.profiles) || [{ id: 'default', name: 'Personal', icon: 'fa-user', color: '#4F46E5' }];
-    const profile = profiles.find(p => p.id === id) || profiles[0] || { id, name: 'Personal', icon: 'fa-user', color: '#4F46E5' };
-    
-    window._selectedProfileIcon = profile.icon || 'fa-user';
-    window._selectedProfileColor = profile.color || '#4F46E5';
-    
-    const content = `
-        <div class="sm-modal-wrap">
-            <div class="sm-header">
-                <div class="sm-title">
-                    <div class="sm-icon-badge"><i class="fas fa-user-pen"></i></div>
-                    <div class="sm-text-group">
-                        <h3>Edit Profile</h3>
-                        <span>Customize profile name, accent color, and icon</span>
-                    </div>
-                </div>
-                <button type="button" class="sm-close-btn" onclick="window.closeModal()" title="Close"><i class="fas fa-times"></i></button>
-            </div>
-
-            <div class="sm-body">
-                <!-- Live Interactive Preview Card matching Home Page -->
-                <div class="sm-preview-card">
-                    <div class="sm-preview-left">
-                        <div class="sm-preview-tile-icon" id="sm-preview-profile-icon" style="background: ${window._selectedProfileColor}; color: #FFFFFF; border: none; ">
-                            <i class="fas ${window._selectedProfileIcon}"></i>
-                        </div>
-                        <div class="sm-preview-details">
-                            <h4 id="sm-preview-profile-title">${profile.name}</h4>
-                            <span>persist:profile_${id}</span>
-                        </div>
-                    </div>
-                    <div class="sm-preview-badge">
-                        <i class="fas fa-cube"></i>
-                        <span>${id === "default" ? "Default" : "Isolated"}</span>
-                    </div>
-                </div>
-
-                <!-- Profile Name Input -->
-                <div class="sm-field-group">
-                    <label for="edit-profile-name">Profile Name</label>
-                    <div class="sm-input-wrap">
-                        <i class="fas fa-pen-to-square sm-input-icon"></i>
-                        <input type="text" id="edit-profile-name" value="${profile.name}" autocomplete="off" spellcheck="false" oninput="window.updateProfileModalPreview()">
-                    </div>
-                </div>
-
-                <!-- Accent Color Swatches -->
-                <div class="sm-field-group">
-                    <label>Accent Color</label>
-                    <div class="profile-color-selector-grid" id="profile-color-selector">
-                        ${PROFILE_PALETTE.map(pal => `
-                            <div class="profile-color-chip ${pal.color === (profile.color || '#09f0a0') ? 'active' : ''}" 
-                                 onclick="window.selectProfileColor(this, '${pal.color}')" 
-                                 style="background:${pal.color};" 
-                                 title="${pal.name}"></div>
-                        `).join('')}
-                    </div>
-                </div>
-
-                <!-- Profile Avatar Icon Grid -->
-                <div class="sm-field-group">
-                    <label>Profile Avatar Icon</label>
-                    <div class="icon-selector-grid" id="icon-selector">
-                        ${PROFILE_ICONS.map(icon => `
-                            <div class="icon-chip ${icon === window._selectedProfileIcon ? 'active' : ''}" onclick="window.selectProfileIcon(this, '${icon}')">
-                                <i class="fas ${icon}"></i>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-            </div>
-
-            <div class="sm-footer">
-                <button type="button" class="sm-cancel-btn" onclick="window.closeModal()">Cancel</button>
-                <button type="button" class="sm-save-btn" onclick="window.confirmEditProfile('${id}')">
-                    <i class="fas fa-check"></i>
-                    <span>Save Changes</span>
-                </button>
-            </div>
-        </div>
-    `;
-    
-    showModal(content);
-}
-
-async function confirmEditProfile(id) {
-    const nameInput = document.getElementById('edit-profile-name');
-    const name = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : 'Profile';
-    const icon = window._selectedProfileIcon || 'fa-user';
-    const color = window._selectedProfileColor || '#4F46E5';
-    
-    closeModal();
-    if (window.electronAPI && window.electronAPI.editProfile) {
-        window.electronAPI.editProfile({ id, name, icon, color });
-        if (window.currentSettings && window.currentSettings.profiles) {
-            const p = window.currentSettings.profiles.find(x => x.id === id);
-            if (p) {
-                p.name = name;
-                p.icon = icon;
-                p.color = color;
-                renderProfiles(window.currentSettings);
-            }
-        }
-    }
-}
-
-async function clearProfilePrompt(id, name) {
-    const content = `
-        <div class="sm-modal-wrap">
-            <div class="sm-header">
-                <div class="sm-title">
-                    <div class="sm-icon-badge warning"><i class="fas fa-broom"></i></div>
-                    <div class="sm-text-group">
-                        <h3>Clear Profile Storage</h3>
-                        <span>Flush isolated cache and session cookies</span>
-                    </div>
-                </div>
-                <button type="button" class="sm-close-btn" onclick="window.closeModal()" title="Close"><i class="fas fa-times"></i></button>
-            </div>
-
-            <div class="sm-body">
-                <p style="color:var(--text-dim); font-size:13px; line-height:1.5; margin:0;">
-                    This will clear all session tokens, cookies, and browsing logs for <strong>${name}</strong> (partition: <code>persist:profile_${id}</code>). Saved bookmarks and node configurations will be preserved.
-                </p>
-            </div>
-
-            <div class="sm-footer">
-                <button type="button" class="sm-cancel-btn" onclick="window.closeModal()">Cancel</button>
-                <button type="button" class="sm-save-btn" onclick="window.confirmClearProfile('${id}')">
-                    <i class="fas fa-broom"></i>
-                    <span>Clear Storage</span>
-                </button>
-            </div>
-        </div>
-    `;
-    
-    showModal(content);
-}
-
-async function confirmClearProfile(id) {
-    closeModal();
-    if (window.electronAPI && window.electronAPI.clearProfileData) {
-        window.electronAPI.clearProfileData(id);
-    }
-}
-
-async function deleteProfile(id, name) {
-    const content = `
-        <div class="sm-modal-wrap">
-            <div class="sm-header">
-                <div class="sm-title">
-                    <div class="sm-icon-badge danger"><i class="fas fa-triangle-exclamation"></i></div>
-                    <div class="sm-text-group">
-                        <h3>Terminate Profile Node?</h3>
-                        <span>Permanent identity & partition deletion</span>
-                    </div>
-                </div>
-                <button type="button" class="sm-close-btn" onclick="window.closeModal()" title="Close"><i class="fas fa-times"></i></button>
-            </div>
-
-            <div class="sm-body">
-                <p style="color:var(--text-dim); font-size:13px; line-height:1.5; margin:0;">
-                    This action is irreversible. It will permanently delete the <strong>${name}</strong> workspace and wipe all localized cookies, history, and profile bookmarks.
-                </p>
-            </div>
-
-            <div class="sm-footer">
-                <button type="button" class="sm-cancel-btn" onclick="window.closeModal()">Cancel</button>
-                <button type="button" class="sm-save-btn danger" onclick="window.confirmDeleteProfile('${id}')">
-                    <i class="fas fa-trash"></i>
-                    <span>Delete Permanently</span>
-                </button>
-            </div>
-        </div>
-    `;
-    
-    showModal(content);
-}
-
-function confirmDeleteProfile(id) {
-    closeModal();
-    if (window.electronAPI && window.electronAPI.deleteProfile) {
-        window.electronAPI.deleteProfile(id);
-        if (window.currentSettings && window.currentSettings.profiles) {
-            window.currentSettings.profiles = window.currentSettings.profiles.filter(x => x.id !== id);
-            renderProfiles(window.currentSettings);
-        }
-    }
-}
-
-// Explicitly bind all modal and action functions to window
-window.showModal = showModal;
-window.closeModal = closeModal;
-window.createProfilePrompt = createProfilePrompt;
-window.confirmCreateProfile = confirmCreateProfile;
-window.editProfilePrompt = editProfilePrompt;
-window.confirmEditProfile = confirmEditProfile;
-window.clearProfilePrompt = clearProfilePrompt;
-window.confirmClearProfile = confirmClearProfile;
-window.deleteProfile = deleteProfile;
-window.confirmDeleteProfile = confirmDeleteProfile;
-
 // History Clear
-const clearBtn = document.getElementById('clear-data-btn');
-if (clearBtn) {
-    clearBtn.onclick = () => {
-        clearBtn.innerText = 'Clearing...';
-        window.electronAPI.send('clear-history');
-        setTimeout(() => clearBtn.innerText = 'History Cleared', 800);
-        setTimeout(() => { if (clearBtn) clearBtn.innerHTML = '<i class="fas fa-trash-can"></i> Clear History'; }, 2500);
-    };
-}
+document.getElementById('clear-data-btn').onclick = () => {
+    if (confirm('Clear all browsing history? This cannot be undone.')) window.electronAPI.send('clear-history');
+};
 
-const clearBmsBtn = document.getElementById('clear-bookmarks-btn');
-if (clearBmsBtn) {
-    clearBmsBtn.onclick = () => {
-        clearBmsBtn.innerText = 'Blowing up...';
-        window.electronAPI.clearBookmarks();
-        setTimeout(() => clearBmsBtn.innerText = 'Wiped!', 800);
-        setTimeout(() => { if (clearBmsBtn) clearBmsBtn.innerHTML = '<i class="fas fa-bookmark"></i> Clear Bookmarks'; }, 2500);
-    };
-}
+document.getElementById('clear-bookmarks-btn').onclick = () => {
+    if (confirm('Delete all bookmarks and bookmark folders? This cannot be undone.')) window.electronAPI.clearBookmarks();
+};
 
 // Current Version & Updates
 let currentVer = '0.0.0';
@@ -1457,6 +853,12 @@ async function initAboutDiagnostics() {
         }
     } catch (e) {
         console.warn('Could not fetch diagnostics via IPC:', e);
+    }
+
+    if (diag?.platform && diag.v8) {
+        document.getElementById('sys-platform').textContent = diag.platform;
+        document.getElementById('system-stat-engine').textContent = 'V8 ' + diag.v8;
+        document.getElementById('sys-diagnostics').hidden = false;
     }
 
     if (!diag) {
@@ -1797,8 +1199,7 @@ window.electronAPI.getSettings().then(s => {
     renderAISettings(s);
     renderSystemSettings(s);
     setGridValue('search-grid', s.searchEngine || 'google');
-    setGridValue('search-engine-grid', s.searchEngine || 'google');
-    setGridValue('dns-grid', s.dns || 'default');
+
     
     // 1. Compact Workspace Density Toggle
     const compactToggle = document.getElementById('compact-toggle');
@@ -1911,8 +1312,7 @@ window.electronAPI.getSettings().then(s => {
     }
 
     initGridSelector('search-grid', 'searchEngine');
-    initGridSelector('search-engine-grid', 'searchEngine');
-    initGridSelector('dns-grid', 'dns');
+
     initGridSelector('sidebar-mode-grid', 'sidebarMode');
     initGridSelector('sidebar-app-width-grid', 'sidebarAppWidth');
     initGridSelector('tile-style-grid', 'homeTileStyle');
@@ -1947,52 +1347,6 @@ window.electronAPI.getSettings().then(s => {
     if (s.homeTileSize) window.updateHomeSetting('homeTileSize', s.homeTileSize, true);
     if (s.homeTileSpacing) window.updateHomeSetting('homeTileSpacing', s.homeTileSpacing, true);
     
-    // Weather Location Setting Handler
-    const weatherCityInput = document.getElementById('settings-weather-city-input');
-    const saveWeatherBtn = document.getElementById('save-weather-city-btn');
-    const autoWeatherBtn = document.getElementById('auto-weather-city-btn');
-
-    if (weatherCityInput) {
-        const savedLoc = localStorage.getItem('ocal-weather-loc') || s.weatherLocation || '';
-        weatherCityInput.value = savedLoc;
-
-        const saveLoc = () => {
-            const newLoc = weatherCityInput.value.trim();
-            if (newLoc) {
-                localStorage.setItem('ocal-weather-loc', newLoc);
-                if (window.electronAPI && window.electronAPI.updateSetting) {
-                    window.electronAPI.updateSetting('weatherLocation', newLoc);
-                }
-                if (saveWeatherBtn) {
-                    const originalText = saveWeatherBtn.innerHTML;
-                    saveWeatherBtn.innerHTML = `<i class="fas fa-check" style="margin-right: 6px; color: var(--accent);"></i> Saved!`;
-                    setTimeout(() => { saveWeatherBtn.innerHTML = originalText; }, 1800);
-                }
-            } else {
-                localStorage.removeItem('ocal-weather-loc');
-                if (window.electronAPI && window.electronAPI.updateSetting) {
-                    window.electronAPI.updateSetting('weatherLocation', '');
-                }
-            }
-        };
-
-        if (saveWeatherBtn) saveWeatherBtn.onclick = saveLoc;
-        weatherCityInput.onkeydown = (e) => { if (e.key === 'Enter') saveLoc(); };
-
-        if (autoWeatherBtn) {
-            autoWeatherBtn.onclick = () => {
-                localStorage.removeItem('ocal-weather-loc');
-                weatherCityInput.value = '';
-                if (window.electronAPI && window.electronAPI.updateSetting) {
-                    window.electronAPI.updateSetting('weatherLocation', '');
-                }
-                const originalText = autoWeatherBtn.innerHTML;
-                autoWeatherBtn.innerHTML = `<i class="fas fa-check" style="margin-right: 6px; color: var(--accent);"></i> Auto GPS!`;
-                setTimeout(() => { autoWeatherBtn.innerHTML = originalText; }, 1800);
-            };
-        }
-    }
-    
     initToggle('show-news-toggle', 'showNewsHub', s.showNewsHub !== false);
     
     renderSecuritySettings(s);
@@ -2005,235 +1359,7 @@ window.electronAPI.getSettings().then(s => {
     renderSearchSettings(s);
     setupSearchEngineCardListeners();
     
-    // AI Assistant Settings Helper: Real-time sync on input, paste, change, blur
-    function bindLiveSettingInput(inputEl, settingKey) {
-        if (!inputEl) return;
-        if (inputEl._boundLiveSetting) return;
-        inputEl._boundLiveSetting = true;
 
-        const save = () => {
-            const val = (inputEl.value || '').trim();
-            if (window.currentSettings) {
-                window.currentSettings[settingKey] = val;
-            }
-            if (window.electronAPI && window.electronAPI.updateSetting) {
-                window.electronAPI.updateSetting(settingKey, val);
-            }
-            const pill = inputEl.closest('.ai-secure-pill') || inputEl.closest('.ai-input-pill');
-            if (pill) {
-                pill.style.borderColor = 'var(--accent-color, #09f0a0)';
-                pill.style.boxShadow = '0 0 8px rgba(9, 240, 160, 0.35)';
-                clearTimeout(pill._glowTimer);
-                pill._glowTimer = setTimeout(() => {
-                    pill.style.borderColor = '';
-                    pill.style.boxShadow = '';
-                }, 1200);
-            }
-        };
-
-        inputEl.addEventListener('input', save);
-        inputEl.addEventListener('change', save);
-        inputEl.addEventListener('paste', () => {
-            setTimeout(save, 20);
-        });
-        inputEl.addEventListener('blur', save);
-        inputEl.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                save();
-                inputEl.blur();
-            }
-        });
-    }
-
-    const aiKeyInp = document.getElementById('ai-api-key-input');
-    if (aiKeyInp) {
-        aiKeyInp.value = s.aiApiKey || '';
-        bindLiveSettingInput(aiKeyInp, 'aiApiKey');
-    }
-
-    const openaiKeyInp = document.getElementById('openai-api-key-input');
-    if (openaiKeyInp) {
-        openaiKeyInp.value = s.openaiApiKey || '';
-        bindLiveSettingInput(openaiKeyInp, 'openaiApiKey');
-    }
-
-    const customEndpointInp = document.getElementById('custom-endpoint-input');
-    if (customEndpointInp) {
-        customEndpointInp.value = s.customEndpoint || '';
-        bindLiveSettingInput(customEndpointInp, 'customEndpoint');
-    }
-
-    const customModelInp = document.getElementById('custom-model-input');
-    if (customModelInp) {
-        customModelInp.value = s.customModel || '';
-        bindLiveSettingInput(customModelInp, 'customModel');
-    }
-
-    const customKeyInp = document.getElementById('custom-key-input');
-    if (customKeyInp) {
-        customKeyInp.value = s.customApiKey || '';
-        bindLiveSettingInput(customKeyInp, 'customApiKey');
-    }
-
-    window.updateAISettingsVisibility = function(engine) {
-        const geminiRow = document.getElementById('gemini-key-row');
-        const openaiKeyRow = document.getElementById('openai-key-row');
-        const customEndpointRow = document.getElementById('custom-endpoint-row');
-        const customModelRow = document.getElementById('custom-model-row');
-        const customKeyRow = document.getElementById('custom-key-row');
-        const localModelRow = document.getElementById('local-model-row');
-        const localEndpointRow = document.getElementById('local-endpoint-row');
-
-        const isGemini = engine === 'gemini';
-        const isOpenAI = engine === 'openai';
-        const isCustom = engine === 'custom';
-        const isLocal  = engine === 'local';
-
-        const setRowVis = (row, show) => {
-            if (!row) return;
-            if (show) {
-                row.style.setProperty('display', 'flex', 'important');
-                row.classList.remove('hidden');
-                row.classList.remove('is-hidden');
-            } else {
-                row.style.setProperty('display', 'none', 'important');
-                row.classList.add('hidden');
-                row.classList.add('is-hidden');
-            }
-        };
-
-        setRowVis(geminiRow, isGemini);
-        setRowVis(openaiKeyRow, isOpenAI);
-        setRowVis(customEndpointRow, isCustom);
-        setRowVis(customModelRow, isCustom);
-        setRowVis(customKeyRow, isCustom);
-        setRowVis(localModelRow, isLocal);
-        setRowVis(localEndpointRow, isLocal);
-    };
-
-    const activeEngine = s.aiEngine || 'local';
-    setGridValue('ai-engine-grid', activeEngine);
-    initGridSelector('ai-engine-grid', 'aiEngine');
-    window.updateAISettingsVisibility(activeEngine);
-
-    const aiEngineGrid = document.getElementById('ai-engine-grid');
-    if (aiEngineGrid) {
-        aiEngineGrid.querySelectorAll('.settings-engine-row, .ai-provider-row, .ai-provider-card, .choice-item').forEach(item => {
-            item.addEventListener('click', () => {
-                const eng = item.dataset.value || item.dataset.aiEngine;
-                if (eng) {
-                    if (typeof window.selectAIEngine === 'function') {
-                        window.selectAIEngine(eng);
-                    } else if (typeof window.updateAISettingsVisibility === 'function') {
-                        window.updateAISettingsVisibility(eng);
-                    }
-                }
-            });
-        });
-    }
-
-    // Local Model and Endpoint Settings bindings
-    const localModelSelect = document.getElementById('local-model-select');
-    const localEndpointInp = document.getElementById('local-endpoint-input');
-
-    const STANDARD_MODELS = [
-        { id: 'deepseek-r1:latest', label: 'DeepSeek R1 Reasoning (Latest)' },
-        { id: 'llama3.3:latest', label: 'Meta Llama 3.3 70B / 8B' },
-        { id: 'llama3.2:latest', label: 'Meta Llama 3.2 (Vision & Fast)' },
-        { id: 'qwen2.5:latest', label: 'Qwen 2.5 (Alibaba Open Weight)' },
-        { id: 'gemma-4:latest', label: 'Google DeepMind Gemma 4' },
-        { id: 'gemma2:latest', label: 'Google Gemma 2 (9B / 27B)' },
-        { id: 'mistral:latest', label: 'Mistral 7B / NeMo (Mistral AI)' },
-        { id: 'phi4:latest', label: 'Microsoft Phi-4 (14B Reasoning)' }
-    ];
-
-    async function fetchOllamaModels(endpoint) {
-        if (!localModelSelect) return;
-        localModelSelect.innerHTML = '<option value="auto">Auto-detect (Active Local Server)</option>';
-
-        const addedModelIds = new Set();
-
-        // 1. First probe live local endpoint(s) for installed models
-        try {
-            if (window.electronAPI?.invoke) {
-                const res = await window.electronAPI.invoke('get-local-models');
-                if (res && res.models && res.models.length > 0) {
-                    res.models.forEach(m => {
-                        const opt = document.createElement('option');
-                        opt.value = m.name;
-                        opt.textContent = `[Installed] ${m.name} (${m.source} - ${m.size})`;
-                        localModelSelect.appendChild(opt);
-                        addedModelIds.add(m.name);
-                    });
-                }
-            } else {
-                const url = `${endpoint.replace(/\/$/, '')}/api/tags`;
-                const res = await fetch(url, { signal: AbortSignal.timeout(1500) });
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.models && Array.isArray(data.models)) {
-                        data.models.forEach(model => {
-                            const opt = document.createElement('option');
-                            opt.value = model.name;
-                            opt.textContent = `[Installed] ${model.name}`;
-                            localModelSelect.appendChild(opt);
-                            addedModelIds.add(model.name);
-                        });
-                    }
-                }
-            }
-        } catch (e) {}
-
-        // 2. Add standard modern model suite options
-        STANDARD_MODELS.forEach(m => {
-            if (!addedModelIds.has(m.id)) {
-                const opt = document.createElement('option');
-                opt.value = m.id;
-                opt.textContent = m.label;
-                localModelSelect.appendChild(opt);
-            }
-        });
-
-        localModelSelect.value = s.localModel || 'auto';
-    }
-
-    if (localModelSelect) {
-        localModelSelect.value = s.localModel || 'gemma-4';
-        localModelSelect.onchange = () => window.electronAPI.updateSetting('localModel', localModelSelect.value);
-    }
-    if (localEndpointInp) {
-        localEndpointInp.value = s.localEndpoint || 'http://localhost:11434';
-        localEndpointInp.onchange = () => {
-            window.electronAPI.updateSetting('localEndpoint', localEndpointInp.value);
-            fetchOllamaModels(localEndpointInp.value);
-        };
-        fetchOllamaModels(localEndpointInp.value);
-    }
-
-    initToggle('ai-deep-scrape-toggle', 'aiDeepScrape', s.aiDeepScrape !== false);
-    initToggle('ai-show-reasoning-toggle', 'aiShowReasoning', s.aiShowReasoning !== false);
-    initToggle('ai-agency-toggle', 'aiAgencyEnabled', s.aiAgencyEnabled !== false);
-    initToggle('ai-heuristic-toggle', 'aiHeuristicEnabled', s.aiHeuristicEnabled !== false);
-    setGridValue('ai-style-grid', s.aiResponseStyle || 'detailed');
-    initGridSelector('ai-style-grid', 'aiResponseStyle');
-
-    // Initialize Temperature Slider
-    const tempSlider = document.getElementById('aiTemperature');
-    const tempVal = s.aiTemperature !== undefined ? s.aiTemperature : 0.7;
-    if (tempSlider) {
-        tempSlider.value = tempVal;
-        const tempLabel = document.getElementById('label-ai-temp');
-        if (tempLabel) tempLabel.innerText = parseFloat(tempVal).toFixed(1);
-    }
-
-    // Initialize Max Tokens Slider
-    const tokensSlider = document.getElementById('aiMaxTokens');
-    const tokensVal = s.aiMaxTokens !== undefined ? s.aiMaxTokens : 2048;
-    if (tokensSlider) {
-        tokensSlider.value = tokensVal;
-        const tokensLabel = document.getElementById('label-ai-tokens');
-        if (tokensLabel) tokensLabel.innerText = tokensVal;
-    }
 
     updateShieldDashboard(s.shieldStats || { ads: 0, trackers: 0 });
 
@@ -2247,26 +1373,14 @@ window.electronAPI.getSettings().then(s => {
     }
 });
 
-window.updateAISetting = function(key, val) {
-    const value = parseFloat(val);
-    if (key === 'aiTemperature') {
-        const lbl = document.getElementById('label-ai-temp');
-        if (lbl) lbl.innerText = value.toFixed(1);
-        window.electronAPI.updateSetting('aiTemperature', value);
-    }
-    if (key === 'aiMaxTokens') {
-        const lbl = document.getElementById('label-ai-tokens');
-        if (lbl) lbl.innerText = Math.round(value);
-        window.electronAPI.updateSetting('aiMaxTokens', Math.round(value));
-    }
-};
+
 
 function updateShieldDashboard(stats) {
     if (!stats) return;
-    
+
     // Support both old flat stats and new structured stats
     const global = stats.global || (stats.ads !== undefined ? stats : { ads: 0, trackers: 0, dataSaved: 0 });
-    
+
     // UI Elements
     const adsEl = document.getElementById('dash-ads');
     const trackersEl = document.getElementById('dash-trackers');
@@ -2283,7 +1397,7 @@ function updateShieldDashboard(stats) {
     // 1. Ads & Trackers
     if (adsEl) animateValue(adsEl, parseInt(adsEl.innerText.replace(/,/g, '') || 0), global.ads || 0);
     if (trackersEl) animateValue(trackersEl, parseInt(trackersEl.innerText.replace(/,/g, '') || 0), global.trackers || 0);
-    
+
     // 2. Bandwidth
     if (bandwidthEl) {
         const bytes = global.dataSaved || 0;
@@ -2351,7 +1465,11 @@ function updateShieldDashboard(stats) {
 }
 
 function animateValue(obj, start, end) {
-    if (start === end) return;
+    if (obj.animationFrame) cancelAnimationFrame(obj.animationFrame);
+    if (start === end || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        obj.innerText = end.toLocaleString();
+        return;
+    }
     const duration = 1200;
     const startTime = performance.now();
     
@@ -2362,9 +1480,9 @@ function animateValue(obj, start, end) {
         const ease = 1 - Math.pow(1 - progress, 5);
         const current = Math.floor(start + (end - start) * ease);
         obj.innerText = current.toLocaleString();
-        if (progress < 1) requestAnimationFrame(update);
+        if (progress < 1) obj.animationFrame = requestAnimationFrame(update);
     }
-    requestAnimationFrame(update);
+    obj.animationFrame = requestAnimationFrame(update);
 }
 
 function updateUptime(startTime) {
@@ -2380,54 +1498,10 @@ window.electronAPI.on('shield-stats-updated', (e, stats) => {
     updateShieldDashboard(stats);
 });
 
-function updateProtectionLevel(s) {
-    const badge = document.getElementById('protection-badge');
-    const statShield = document.getElementById('security-stat-shield');
-    const statTier = document.getElementById('security-stat-tier');
-    if (!badge && !statShield) return;
-    
-    const isSafe = s.safeBrowsingEnabled !== false && s.safeBrowsingEnabled !== undefined;
-    const isTrack = s.trackingProtection !== false;
-    const isHttps = s.httpsUpgradeEnabled !== false && s.httpsUpgradeEnabled !== undefined;
-    const isAdBlock = s.adBlockEnabled !== false;
-
-    let score = 0;
-    if (isSafe) score++;
-    if (isTrack) score++;
-    if (isHttps) score++;
-    if (isAdBlock) score++;
-    
-    if (score >= 3) {
-        if (badge) {
-            badge.innerHTML = '<span class="status-dot"></span><span>MAXIMUM PROTECTION</span>';
-            badge.className = "engine-active-indicator";
-            badge.style.background = "color-mix(in srgb, var(--accent) 12%, transparent)";
-            badge.style.color = "var(--accent, #09f0a0)";
-            badge.style.borderColor = "color-mix(in srgb, var(--accent) 25%, transparent)";
-        }
-        if (statShield) statShield.innerText = "Maximum";
-        if (statTier) statTier.innerText = "Tier 3";
-    } else if (score >= 1) {
-        if (badge) {
-            badge.innerHTML = '<span class="status-dot" style="background:#eab308;"></span><span>STANDARD PROTECTION</span>';
-            badge.className = "engine-active-indicator";
-            badge.style.background = "rgba(234, 179, 8, 0.12)";
-            badge.style.color = "#eab308";
-            badge.style.borderColor = "rgba(234, 179, 8, 0.25)";
-        }
-        if (statShield) statShield.innerText = "Standard";
-        if (statTier) statTier.innerText = "Tier 2";
-    } else {
-        if (badge) {
-            badge.innerHTML = '<span class="status-dot" style="background:#ef4444;"></span><span>PROTECTION REDUCED</span>';
-            badge.className = "engine-active-indicator";
-            badge.style.background = "rgba(239, 68, 68, 0.15)";
-            badge.style.color = "#ef4444";
-            badge.style.borderColor = "rgba(239, 68, 68, 0.25)";
-        }
-        if (statShield) statShield.innerText = "Reduced";
-        if (statTier) statTier.innerText = "Tier 1";
-    }
+function updateProtectionLevel() {
+    const switches = document.querySelectorAll('#sec-protection input');
+    const count = Array.from(switches).filter(input => input.checked).length;
+    document.getElementById('sec-count').textContent = count + ' of ' + switches.length + ' on';
 }
 
 // Extensions Management
@@ -2440,68 +1514,6 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
-
-function escapeJs(str) {
-    if (!str) return '';
-    return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"');
-}
-
-window.loadUnpackedExtension = async () => {
-    try {
-        const result = await window.electronAPI.loadUnpackedExtension();
-        if (result) {
-            if (window.electronAPI.getSettings) {
-                window.electronAPI.getSettings().then(st => renderExtensions(st));
-            }
-        }
-    } catch (err) {
-        alert('Failed to load unpacked extension. Ensure it contains a valid manifest.json.');
-    }
-};
-
-window.toggleExtState = async function(id, enabled) {
-    try {
-        // Optimistic in-place DOM update without destroying elements
-        const card = document.getElementById('ext-card-' + id);
-        if (card) {
-            const input = card.querySelector('.ext-toggle-input');
-            if (input) input.checked = !!enabled;
-            const statusIndicator = card.querySelector('.ext-status-indicator');
-            if (statusIndicator) {
-                statusIndicator.className = 'ext-status-indicator ' + (enabled ? 'on' : 'off');
-                statusIndicator.innerHTML = `<span class="status-dot"></span><span>${enabled ? 'Active' : 'Disabled'}</span>`;
-            }
-            if (enabled) card.classList.add('is-active');
-            else card.classList.remove('is-active');
-        }
-
-        if (window.electronAPI && window.electronAPI.toggleExtension) {
-            await window.electronAPI.toggleExtension(id, enabled);
-        }
-    } catch (err) {
-        console.error('Failed to toggle extension state:', err);
-    }
-};
-
-window.togglePinExt = async function(id) {
-    try {
-        // Optimistic in-place pin update
-        const card = document.getElementById('ext-card-' + id);
-        if (card) {
-            const pinBtn = card.querySelector('.ext-pin-btn');
-            if (pinBtn) {
-                const nowActive = pinBtn.classList.toggle('active');
-                pinBtn.title = nowActive ? 'Unpin from Toolbar' : 'Pin to Toolbar';
-            }
-        }
-
-        if (window.electronAPI && window.electronAPI.togglePinExtension) {
-            await window.electronAPI.togglePinExtension(id);
-        }
-    } catch (err) {
-        console.error('Failed to toggle pin extension:', err);
-    }
-};
 
 window.openExtPopup = function(id, btnEl) {
     if (window.electronAPI && window.electronAPI.openExtensionPopup) {
@@ -2519,243 +1531,135 @@ window.openExtPopup = function(id, btnEl) {
     }
 };
 
-window.removeExtFromSettings = function(id, name) {
-    const displayName = name || 'this extension';
-    const content = `
-        <div class="sm-modal-wrap">
-            <div class="sm-header">
-                <div class="sm-title">
-                    <div class="sm-icon-badge danger"><i class="fas fa-trash"></i></div>
-                    <div class="sm-text-group">
-                        <h3>Uninstall Extension?</h3>
-                        <span>Remove from Ocal workspace</span>
-                    </div>
-                </div>
-                <button type="button" class="sm-close-btn" onclick="window.closeModal()" title="Close"><i class="fas fa-times"></i></button>
-            </div>
+const builtinExtensions = [
+    { key: 'adBlockEnabled', name: 'uBlock Origin', icon: 'shield-halved', description: 'Block ads and trackers while browsing.', defaultOn: true },
+    { key: 'youtubeDislikeEnabled', name: 'Return YouTube Dislike', icon: 'thumbs-down', description: 'Show community dislike counts on YouTube.', defaultOn: true },
+    { key: 'assetVaultEnabled', name: 'Asset vault', icon: 'vault', description: 'Manage saved credentials, keys and tokens.' },
+    { key: 'aiAssistantEnabled', name: 'Ocal AI Assistant', icon: 'wand-magic-sparkles', description: 'Summarize pages and ask questions as you browse.' },
+    { key: 'cyberStealthEnabled', name: 'Cyber stealth', icon: 'user-secret', description: 'Adjust how sites identify your browser.' },
+    { key: 'ocalFocusEnabled', name: 'Ocal Focus', icon: 'stopwatch', description: 'Limit distractions during focus sessions.' }
+];
 
-            <div class="sm-body">
-                <p style="color:var(--text); font-size:13.5px; line-height:1.5; margin:0;">
-                    Are you sure you want to uninstall and remove <strong>"${escapeHtml(displayName)}"</strong>?
-                </p>
-                <div style="background: var(--card-inner, rgba(0,0,0,0.03)); border: 1px solid var(--chrome-border, rgba(0,0,0,0.08)); border-radius: 14px; padding: 12px 16px; font-size: 12px; color: var(--text-dim); display: flex; align-items: center; gap: 10px;">
-                    <i class="fas fa-circle-info" style="color: #0284c7; font-size: 14px; flex-shrink: 0;"></i>
-                    <span>This extension and its local configuration will be permanently detached from all active browser profiles.</span>
-                </div>
-            </div>
-
-            <div class="sm-footer">
-                <button type="button" class="sm-cancel-btn" onclick="window.closeModal()">Cancel</button>
-                <button type="button" class="sm-save-btn danger" onclick="window.confirmRemoveExt('${escapeJs(id)}')">
-                    <i class="fas fa-trash"></i>
-                    <span>Uninstall</span>
-                </button>
-            </div>
-        </div>
-    `;
-    showModal(content);
-};
-
-window.confirmRemoveExt = async function(id) {
-    closeModal();
+async function runExtensionAction(control, action) {
+    control.disabled = true;
+    extensionMessage('add-notice', '');
+    extensionMessage('add-feedback', '');
     try {
-        if (window.electronAPI && window.electronAPI.removeExtension) {
-            await window.electronAPI.removeExtension(id);
-        }
-        if (window.electronAPI && window.electronAPI.getSettings) {
-            const st = await window.electronAPI.getSettings();
-            renderExtensions(st);
-        }
-    } catch (err) {
-        console.error('Failed to remove extension:', err);
+        await action();
+    } catch {
+        extensionMessage('add-notice', 'Could not update the extension. Try again.');
+    } finally {
+        control.disabled = false;
+        await renderExtensions();
     }
-};
+}
 
-async function renderExtensions(s = null) {
-    if (!s) {
-        if (window.electronAPI && typeof window.electronAPI.getSettings === 'function') {
-            try {
-                s = await window.electronAPI.getSettings();
-            } catch (e) {
-                return;
-            }
-        } else {
-            return;
-        }
+function createExtensionCard(ext) {
+    const card = document.getElementById('add-template').content.firstElementChild.cloneNode(true);
+    const builtin = Boolean(ext.key);
+    const name = ext.name || 'Extension';
+    const source = builtin ? 'Built-in' : ext.isLocal ? 'Unpacked' : 'Web Store';
+    const version = !builtin && ext.version ? ' · v' + ext.version : '';
+    card.dataset.kind = builtin ? 'builtin' : 'installed';
+    card.dataset.search = [name, ext.id, ext.description, source, version, 'extension'].join(' ').toLowerCase();
+    card.querySelector('h3').textContent = name;
+    card.querySelector('small').textContent = source + version;
+    const desc = card.querySelector('p');
+    desc.textContent = ext.description || '';
+    desc.hidden = !ext.description;
+    desc.title = desc.textContent;
+    const icon = card.querySelector('.add-icon');
+    if (builtin) icon.firstChild.className = 'fas fa-' + ext.icon;
+    else if (ext.iconData || ext.icon) {
+        const image = new Image();
+        image.alt = '';
+        image.onload = () => icon.replaceChildren(image);
+        image.src = ext.iconData || ext.icon;
     }
-
-    const builtins = [
-        { id: 'adblock',  key: 'adBlockEnabled',        toggleId: 'toggle-adblock',  defaultOn: true },
-        { id: 'dislike',  key: 'youtubeDislikeEnabled', toggleId: 'toggle-dislike',  defaultOn: true },
-        { id: 'vault',    key: 'assetVaultEnabled',      toggleId: 'toggle-vault',    defaultOn: false },
-        { id: 'ai',       key: 'aiAssistantEnabled',     toggleId: 'toggle-ai',       defaultOn: false },
-        { id: 'stealth',  key: 'cyberStealthEnabled',    toggleId: 'toggle-stealth',  defaultOn: false },
-        { id: 'focus',    key: 'ocalFocusEnabled',       toggleId: 'toggle-focus',    defaultOn: false },
-    ];
-
-    let builtinsActive = 0;
-    builtins.forEach(ext => {
-        const card   = document.getElementById(`ext-${ext.id}`);
-        const status = document.getElementById(`status-${ext.id}`);
-        const toggle = document.getElementById(ext.toggleId);
-        if (!card) return;
-
-        const isActive = ext.key === 'adBlockEnabled' ? (s[ext.key] !== false) : !!s[ext.key];
-        if (isActive) builtinsActive++;
-
-        // Toggle checkbox state
-        if (toggle) toggle.checked = isActive;
-        if (isActive) { card.classList.add('is-active'); } else { card.classList.remove('is-active'); }
-
-        // Status indicator
-        if (status) {
-            status.className = `ext-status-indicator ${isActive ? 'on' : 'off'}`;
-            status.innerHTML = `<span class="status-dot"></span><span>${isActive ? 'Active' : 'Idle'}</span>`;
-        }
-    });
-
-    // Extension engine & theme guard toggles
-    const googleExtCb = document.getElementById('google-ext-install-toggle-cb');
-    if (googleExtCb && s.googleExtensionsEnabled !== undefined) googleExtCb.checked = (s.googleExtensionsEnabled !== false);
-
-    const themeGuardCb = document.getElementById('theme-guard-toggle-cb');
-    if (themeGuardCb && s.themeGuardEnabled !== undefined) themeGuardCb.checked = (s.themeGuardEnabled !== false);
-
-    // Dynamic (installed) extensions from Store or Unpacked
-    const grid = document.getElementById('ext-settings-grid');
-    const emptyRow = document.getElementById('no-installed-exts');
-    let dynamicActive = 0;
-    const extensionsList = (s.extensions && Array.isArray(s.extensions)) ? s.extensions : [];
-    const customCount = extensionsList.length;
-
-    if (grid) {
-        const validIds = new Set(extensionsList.map(x => x.id));
-
-        // Remove any dynamic cards that were uninstalled
-        grid.querySelectorAll('.dynamic-ext').forEach(el => {
-            const elId = el.dataset.extid;
-            if (!validIds.has(elId)) {
-                el.remove();
-            }
-        });
-
-        if (extensionsList.length === 0) {
-            if (emptyRow) emptyRow.style.display = 'flex';
+    const toggle = card.querySelector('input');
+    toggle.setAttribute('aria-label', name);
+    toggle.onchange = () => {
+        if (builtin) {
+            window.electronAPI.updateSetting(ext.key, toggle.checked);
+            countExtensions();
         } else {
-            if (emptyRow) emptyRow.style.display = 'none';
-
-            extensionsList.forEach(ext => {
-                if (ext.enabled) dynamicActive++;
-                const statusIndicatorClass = ext.enabled ? 'on' : 'off';
-                const statusText = ext.enabled ? 'Active' : 'Disabled';
-                const tagText = ext.isLocal ? 'UNPACKED' : 'STORE';
-                const iconSrc = ext.iconData || ext.icon || '';
-                const iconHtml = iconSrc
-                    ? `<img src="${iconSrc}" alt="${escapeHtml(ext.name)}" style="width:20px; height:20px; object-fit:contain; border-radius:4px; display:block;">`
-                    : `<i class="fas fa-puzzle-piece" style="font-size: 14px; color: var(--text-dim);"></i>`;
-
-                let el = document.getElementById('ext-card-' + ext.id);
-                if (el) {
-                    // Update in-place to prevent hover loss or click interruption
-                    el.className = 'settings-toggle-row ext-card-row dynamic-ext' + (ext.enabled ? ' is-active' : '');
-                    el.dataset.extname = ((ext.name || '') + ' ' + (ext.description || '')).toLowerCase();
-
-                    const toggleInput = el.querySelector('.ext-toggle-input');
-                    if (toggleInput && toggleInput.checked !== !!ext.enabled) {
-                        toggleInput.checked = !!ext.enabled;
-                    }
-
-                    const statusIndicator = el.querySelector('.ext-status-indicator');
-                    if (statusIndicator) {
-                        statusIndicator.className = `ext-status-indicator ${statusIndicatorClass}`;
-                        statusIndicator.innerHTML = `<span class="status-dot"></span><span>${statusText}</span>`;
-                    }
-
-                    const pinBtn = el.querySelector('.ext-pin-btn');
-                    if (pinBtn) {
-                        pinBtn.className = `spc-action-btn ext-pin-btn ${ext.pinned ? 'active' : ''}`;
-                        pinBtn.title = ext.pinned ? 'Unpin from Toolbar' : 'Pin to Toolbar';
-                        pinBtn.innerHTML = `<i class="fas fa-thumbtack" style="font-size: 11px;"></i><span>${ext.pinned ? 'Pinned' : 'Pin'}</span>`;
-                    }
-                } else {
-                    // Create new native settings list row
-                    el = document.createElement('div');
-                    el.id = 'ext-card-' + ext.id;
-                    el.dataset.extid = ext.id;
-                    el.className = 'settings-toggle-row ext-card-row dynamic-ext' + (ext.enabled ? ' is-active' : '');
-                    el.dataset.extname = ((ext.name || '') + ' ' + (ext.description || '')).toLowerCase();
-
-                    el.innerHTML = `
-                        <div class="str-left">
-                            <div class="str-icon">
-                                ${iconHtml}
-                            </div>
-                            <div class="str-text">
-                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                    <span class="str-title" title="${escapeHtml(ext.name || '')}">${escapeHtml(ext.name || 'Extension')}</span>
-                                    <span class="ext-card-tag ${ext.isLocal ? 'unpacked' : 'installed'}">${tagText}</span>
-                                    <span class="ser-sub" style="font-size: 11px;">v${escapeHtml(ext.version || '1.0')}</span>
-                                </div>
-                                <span class="str-desc" title="${escapeHtml(ext.description || '')}">${escapeHtml(ext.description || 'Custom Chrome Web Store extension loaded into Ocal workspace.')}</span>
-                            </div>
-                        </div>
-                        <div class="str-right" style="gap: 8px; flex-shrink: 0;">
-                            ${ext.hasPopup ? `
-                                <button class="spc-action-btn" type="button" onclick="openExtPopup('${escapeJs(ext.id)}', this)" title="Launch Extension Popup">
-                                    <i class="fas fa-arrow-up-right-from-square" style="font-size: 11px;"></i>
-                                    <span>Popup</span>
-                                </button>
-                            ` : ''}
-                            ${ext.optionsPage ? `
-                                <button class="spc-action-btn" type="button" onclick="window.electronAPI.newTab ? window.electronAPI.newTab('chrome-extension://${escapeJs(ext.id)}/${escapeJs(ext.optionsPage)}') : window.open('chrome-extension://${escapeJs(ext.id)}/${escapeJs(ext.optionsPage)}')" title="Extension Options">
-                                    <i class="fas fa-gear" style="font-size: 11px;"></i>
-                                    <span>Options</span>
-                                </button>
-                            ` : ''}
-                            <button class="spc-action-btn ext-pin-btn ${ext.pinned ? 'active' : ''}" type="button" onclick="togglePinExt('${escapeJs(ext.id)}')" title="${ext.pinned ? 'Unpin from Toolbar' : 'Pin to Toolbar'}">
-                                <i class="fas fa-thumbtack" style="font-size: 11px;"></i>
-                                <span>${ext.pinned ? 'Pinned' : 'Pin'}</span>
-                            </button>
-                            ${!ext.isLocal ? `
-                                <button class="spc-action-btn" type="button" onclick="window.electronAPI.newTab ? window.electronAPI.newTab('https://chromewebstore.google.com/detail/${escapeJs(ext.id)}') : window.open('https://chromewebstore.google.com/detail/${escapeJs(ext.id)}')" title="View on Chrome Web Store">
-                                    <i class="fas fa-store" style="font-size: 11px;"></i>
-                                </button>
-                            ` : ''}
-                            <button class="spc-action-btn" type="button" onclick="removeExtFromSettings('${escapeJs(ext.id)}', '${escapeJs(ext.name)}')" title="Uninstall Extension" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.25);">
-                                <i class="fas fa-trash" style="font-size: 11px;"></i>
-                            </button>
-                            <span class="ext-status-indicator ${statusIndicatorClass}">
-                                <span class="status-dot"></span><span>${statusText}</span>
-                            </span>
-                            <label class="native-switch" title="${ext.enabled ? 'Disable Extension' : 'Enable Extension'}">
-                                <input type="checkbox" class="ext-toggle-input" ${ext.enabled ? 'checked' : ''}
-                                    onchange="toggleExtState('${escapeJs(ext.id)}', this.checked)">
-                                <span class="native-switch-slider"></span>
-                            </label>
-                        </div>
-                    `;
-                    grid.appendChild(el);
-                }
+            runExtensionAction(toggle, async () => {
+                if (await window.electronAPI.toggleExtension(ext.id, toggle.checked) === false) throw new Error();
             });
         }
+    };
+
+    const actions = card.querySelector('.add-actions');
+    if (builtin) {
+        actions.remove();
+        return card;
     }
-
-    // Update Counter Badges
-    const activeCount = builtinsActive + dynamicActive;
-    const totalCount = builtins.length + customCount;
-    const statActiveEl = document.getElementById('ext-stat-active');
-    const statCustomEl = document.getElementById('ext-stat-custom');
-    const statTotalEl  = document.getElementById('ext-stat-total');
-    if (statActiveEl) statActiveEl.innerText = activeCount;
-    if (statCustomEl) statCustomEl.innerText = customCount;
-    if (statTotalEl)  statTotalEl.innerText  = totalCount;
-
-    const installedCountBadge = document.getElementById('ext-installed-count-text');
-    if (installedCountBadge) {
-        installedCountBadge.innerText = `${dynamicActive} active (${customCount} installed)`;
+    function action(icon, title, handler, label) {
+        const button = document.createElement('button');
+        button.title = title;
+        button.setAttribute('aria-label', title + ' · ' + name);
+        const glyph = document.createElement('i');
+        glyph.className = 'fas fa-' + icon;
+        button.append(glyph);
+        if (label) button.append(label);
+        button.onclick = () => handler(button);
+        actions.append(button);
+        return button;
     }
+    if (ext.hasPopup) action('arrow-up-right-from-square', 'Open popup', button => openExtPopup(ext.id, button), 'Open');
+    if (ext.optionsPage) action('gear', 'Options', () => window.electronAPI.newTab('chrome-extension://' + ext.id + '/' + ext.optionsPage));
+    const pin = action('thumbtack', 'Pin to toolbar', button =>
+        runExtensionAction(button, () => window.electronAPI.togglePinExtension(ext.id)));
+    pin.className = 'add-pin';
+    if (!ext.isLocal) action('store', 'View in Chrome Web Store', () =>
+        window.electronAPI.newTab('https://chromewebstore.google.com/detail/' + ext.id));
+    action('trash-can', 'Remove', button => {
+        if (confirm('Remove “' + name + '” from Ocal?')) {
+            runExtensionAction(button, () => window.electronAPI.removeExtension(ext.id));
+        }
+    }).className = 'add-remove';
+    return card;
+}
 
-    if (window.filterExtSettings) window.filterExtSettings();
+function countExtensions() {
+    document.getElementById('add-on').textContent = addList.querySelectorAll('input:checked').length;
+    document.getElementById('add-installed').textContent = addList.querySelectorAll('[data-kind="installed"]').length;
+    document.getElementById('add-built').textContent = builtinExtensions.length;
+}
+
+// Preserve focused controls when settings or toolbar pins change.
+async function renderExtensions(s = null) {
+    if (!s) {
+        try { s = await window.electronAPI.getSettings(); }
+        catch { return extensionMessage('add-notice', 'Could not load extensions.'); }
+    }
+    const installed = Array.isArray(s.extensions) ? s.extensions : [];
+    const remaining = new Map(Array.from(addList.children, card => [card.dataset.id, card]));
+    const entries = [...installed.map(ext => ({ ...ext, key: null })), ...builtinExtensions];
+    entries.forEach((ext, index) => {
+        const id = ext.key || 'store-' + ext.id;
+        const existing = remaining.get(id);
+        remaining.delete(id);
+        const signature = JSON.stringify([ext.name, ext.version, ext.description, ext.isLocal, ext.optionsPage, ext.hasPopup]);
+        let card = existing;
+        if (!card || card.signature !== signature || card.iconSource !== (ext.iconData || ext.icon)) {
+            card = createExtensionCard(ext);
+            card.dataset.id = id;
+            card.signature = signature;
+            card.iconSource = ext.iconData || ext.icon;
+            if (existing) existing.replaceWith(card);
+        }
+        if (addList.children[index] !== card) addList.insertBefore(card, addList.children[index] || null);
+        card.querySelector('input').checked = ext.key ? (s[ext.key] ?? ext.defaultOn ?? false) : Boolean(ext.enabled);
+        const pin = card.querySelector('.add-pin');
+        if (pin) {
+            pin.setAttribute('aria-pressed', String(Boolean(ext.pinned)));
+            pin.title = ext.pinned ? 'Unpin from toolbar' : 'Pin to toolbar';
+        }
+    });
+    for (const obsolete of remaining.values()) obsolete.remove();
+    countExtensions();
+    filterExtSettings();
 }
 
 window.renderExtensions = renderExtensions;
@@ -2820,47 +1724,12 @@ document.getElementById('custom-search-input')?.addEventListener('input', (e) =>
 });
 
 function initDNSGrid() {
-    const dnsGrid = document.getElementById('dns-grid');
-    if (!dnsGrid) return;
-    dnsGrid.querySelectorAll('.settings-engine-row, .dns-provider-card, .choice-item').forEach(item => {
-        item.onclick = () => {
-            const val = item.dataset.value;
-            dnsGrid.querySelectorAll('.settings-engine-row, .dns-provider-card, .choice-item').forEach(i => {
-                i.classList.remove('active');
-                const st = i.querySelector('.spc-status');
-                if (st) {
-                    st.classList.remove('active');
-                    const txt = st.querySelector('span:last-child');
-                    if (txt) txt.textContent = 'Available';
-                }
-                const btn = i.querySelector('.spc-action-btn');
-                if (btn) {
-                    btn.classList.remove('active');
-                    btn.innerHTML = '<span>Select</span>';
-                }
-            });
-            item.classList.add('active');
-            const activeSt = item.querySelector('.spc-status');
-            if (activeSt) {
-                activeSt.classList.add('active');
-                const txt = activeSt.querySelector('span:last-child');
-                if (txt) txt.textContent = 'Active';
-            }
-            const activeBtn = item.querySelector('.spc-action-btn');
-            if (activeBtn) {
-                activeBtn.classList.add('active');
-                activeBtn.innerHTML = '<i class="fas fa-check"></i><span>Active</span>';
-            }
-            window.electronAPI.updateSetting('dnsProvider', val);
-            window.electronAPI.updateSetting('dns', val);
-            window.electronAPI.send('set-dns-provider', val);
-            if (window.currentSettings) {
-                window.currentSettings.dnsProvider = val;
-                window.currentSettings.dns = val;
-                renderSecuritySettings(window.currentSettings);
-            }
-        };
-    });
+    document.getElementById('sec-resolver').onchange = event => {
+        const provider = event.target.value;
+        window.electronAPI.updateSetting('dns', provider);
+        window.electronAPI.send('set-dns-provider', provider);
+    };
+    document.getElementById('sec-protection').onchange = updateProtectionLevel;
 }
 
 function renderSecuritySettings(s) {
@@ -2901,46 +1770,11 @@ function renderSecuritySettings(s) {
     const mediaMasterCb = document.getElementById('media-master-toggle-security-cb');
     if (mediaMasterCb && s.mediaMasterEnabled !== undefined) mediaMasterCb.checked = (s.mediaMasterEnabled !== false);
 
-    // DNS Grid Provider
-    const activeDns = s.dnsProvider || s.dns || 'default';
-    const dnsGrid = document.getElementById('dns-grid');
-    if (dnsGrid) {
-        dnsGrid.querySelectorAll('.settings-engine-row, .dns-provider-card, .choice-item').forEach(item => {
-            const isActive = item.dataset.value === activeDns;
-            item.classList.toggle('active', isActive);
-            const st = item.querySelector('.spc-status');
-            if (st) {
-                st.classList.toggle('active', isActive);
-                const txt = st.querySelector('span:last-child');
-                if (txt) txt.textContent = isActive ? 'Active' : 'Available';
-            }
-            const btn = item.querySelector('.spc-action-btn');
-            if (btn) {
-                btn.classList.toggle('active', isActive);
-                btn.innerHTML = isActive ? '<i class="fas fa-check"></i><span>Active</span>' : '<span>Select</span>';
-            }
-        });
+    const provider = s.dnsProvider === 'auto' ? 'default' : s.dnsProvider || s.dns || 'default';
+    for (const radio of document.querySelectorAll('input[name="sec-dns"]')) {
+        radio.checked = radio.value === provider;
     }
-
-    const currentDnsPill = document.getElementById('current-dns-name');
-    const dnsLabels = {
-        'default': 'System Default',
-        'cloudflare': 'Cloudflare 1.1.1.1',
-        'google': 'Google Public DNS',
-        'quad9': 'Quad9 DNS'
-    };
-    if (currentDnsPill) {
-        currentDnsPill.innerText = dnsLabels[activeDns] || 'System Default';
-    }
-
-    // Update DNS Stat pill
-    const statDns = document.getElementById('security-stat-dns');
-    if (statDns) {
-        statDns.innerText = dnsLabels[activeDns] || 'DoH Secure';
-    }
-
-    // Protection Level & Stats
-    updateProtectionLevel(s);
+    updateProtectionLevel();
 }
 
 // Reset Shield Telemetry
@@ -3022,68 +1856,21 @@ window.electronAPI.onSettingsChanged(s => {
 
     if (hasConfigChanges) {
         renderHomepageSettings(s);
-        renderAISettings(s);
         renderSystemSettings(s);
-        renderSecuritySettings(s);
-        renderExtensions(s);
-        renderProfiles(s);
+    } else {
+        syncSystemControls(s);
+        if (s.ambientSound) renderAmbientSoundSettings(s);
     }
+
+    renderSecuritySettings(s);
+    if (s.aiEngine) renderAISettings(s);
+    if (Array.isArray(s.extensions)) renderExtensions(s);
+    if (s.profiles) renderProfiles(s);
 
     if (s.shieldStats) {
         updateShieldDashboard(s.shieldStats);
     }
 });
-
-// Browser Migration
-function initMigration() {
-    const chromeBtn = document.getElementById('import-chrome-btn');
-    const edgeBtn = document.getElementById('import-edge-btn');
-    const status = document.getElementById('import-status');
-
-    async function handleImport(browser) {
-        if (!status) return;
-        status.style.display = 'block';
-        status.style.color = 'var(--accent)';
-        status.innerText = `Importing from ${browser}...`;
-
-        const result = await window.electronAPI.importBookmarks(browser);
-        if (result.success) {
-            status.style.color = '#4ade80';
-            status.innerText = `Successfully imported ${result.count} bookmarks!`;
-        } else {
-            status.style.color = '#f87171';
-            status.innerText = `Failed: ${result.error}`;
-        }
-        setTimeout(() => { status.style.display = 'none'; }, 5000);
-    }
-
-    if (chromeBtn) chromeBtn.onclick = () => handleImport('chrome');
-    if (edgeBtn) edgeBtn.onclick = () => handleImport('edge');
-    
-    const fileBtn = document.getElementById('import-file-btn');
-    if (fileBtn) {
-        fileBtn.onclick = async () => {
-            if (!status) return;
-            status.style.display = 'block';
-            status.style.color = 'var(--accent)';
-            status.innerText = `Selecting file...`;
-
-            const result = await window.electronAPI.importBookmarkFile();
-            if (result.success) {
-                status.style.color = '#4ade80';
-                status.innerText = `Successfully imported ${result.count} bookmarks!`;
-            } else if (result.error !== 'Cancelled') {
-                status.style.color = '#f87171';
-                status.innerText = `Failed: ${result.error}`;
-            } else {
-                status.style.display = 'none';
-            }
-            if (result.success || (result.error && result.error !== 'Cancelled')) {
-                setTimeout(() => { status.style.display = 'none'; }, 5000);
-            }
-        };
-    }
-}
 
 // Settings Metadata Links
 const metaGithub = document.getElementById('meta-github');
@@ -3099,54 +1886,82 @@ metaDiscord.addEventListener('click', () => {
     });
 }
 
-// Initialize migration
-initMigration();
+// System preferences
+const systemPage = document.querySelector('#system .sys-page');
+const defaultStatus = document.getElementById('default-browser-status');
+const setDefaultBtn = document.getElementById('set-default-btn');
+const defaultBadge = document.getElementById('sys-default-badge');
 
-// Default Browser Logic
 async function checkDefaultBrowser() {
-    const isDefault = await window.electronAPI.checkDefaultBrowser();
-    const statusText = document.getElementById('default-browser-status');
-    const setBtn = document.getElementById('set-default-btn');
-    const statShell = document.getElementById('system-stat-shell');
-    
-    if (statusText && setBtn) {
-        if (isDefault) {
-            statusText.innerText = "Default Browser";
-            statusText.className = "system-status-pill status-active";
-            if (statShell) statShell.innerText = "Default";
-            setBtn.style.display = "none";
-        } else {
-            statusText.innerText = "Not Default";
-            statusText.className = "system-status-pill status-warning";
-            if (statShell) statShell.innerText = "Not Default";
-            setBtn.innerText = "Make Default";
-            setBtn.style.display = "inline-flex";
-            setBtn.disabled = false;
-            setBtn.classList.add('primary');
-            setBtn.classList.remove('secondary');
-            setBtn.style.opacity = "1";
-            setBtn.style.cursor = "pointer";
-        }
+    try {
+        const active = await window.electronAPI.checkDefaultBrowser();
+        defaultStatus.textContent = active
+            ? 'Web links open in Ocal.'
+            : 'Set Ocal as your default for web links.';
+        defaultBadge.hidden = !active;
+        setDefaultBtn.hidden = !!active;
+    } catch {
+        defaultStatus.textContent = 'Could not check the default browser.';
+        defaultBadge.hidden = true;
+        setDefaultBtn.hidden = false;
     }
 }
 
-const setDefaultBtn = document.getElementById('set-default-btn');
-if (setDefaultBtn) {
-    setDefaultBtn.onclick = async () => {
+setDefaultBtn.onclick = async () => {
+    setDefaultBtn.disabled = true;
+    defaultStatus.textContent = 'Opening system settings…';
+    try {
         await window.electronAPI.setAsDefaultBrowser();
-        setDefaultBtn.innerText = "Opening Settings...";
-        
-        let checks = 0;
-        const interval = setInterval(async () => {
-            await checkDefaultBrowser();
-            checks++;
-            if (checks > 20) clearInterval(interval);
-        }, 1000);
-    };
-}
-
+        await checkDefaultBrowser();
+    } catch {
+        defaultStatus.textContent = 'Choose Ocal in your system’s default app settings.';
+    } finally {
+        setDefaultBtn.disabled = false;
+    }
+};
 checkDefaultBrowser();
-window.onfocus = checkDefaultBrowser;
+window.addEventListener('focus', checkDefaultBrowser);
+
+systemPage.addEventListener('change', event => {
+    const { dataset, checked } = event.target;
+    if (!dataset.pref) return;
+    // Older installations can also request the save dialog through askSavePath.
+    if (dataset.pref === 'askSaveLocation' && !checked && window.currentSettings?.askSavePath) {
+        window.electronAPI.updateSetting('askSavePath', false);
+    }
+    window.electronAPI.updateSetting(dataset.pref, checked);
+});
+
+const folderButton = document.getElementById('change-download-path-btn');
+const folderPath = document.getElementById('current-downloads-path');
+folderButton.onclick = async () => {
+    const error = document.getElementById('sys-folder-error');
+    error.hidden = true;
+    folderButton.disabled = true;
+    try {
+        const path = await window.electronAPI.selectDownloadDirectory();
+        if (!path) return;
+        window.electronAPI.updateSetting('downloadPath', path);
+        folderPath.textContent = path;
+    } catch {
+        error.textContent = 'Could not open the folder picker. Try again.';
+        error.hidden = false;
+    } finally {
+        folderButton.disabled = false;
+    }
+};
+
+function syncSystemControls(settings) {
+    for (const input of systemPage.querySelectorAll('[data-pref]')) {
+        const key = input.dataset.pref;
+        if (key === 'askSaveLocation') {
+            input.checked = !!(settings.askSaveLocation || settings.askSavePath);
+        } else {
+            input.checked = settings[key] ?? input.defaultChecked;
+        }
+    }
+    if (settings.downloadPath) folderPath.textContent = settings.downloadPath;
+}
 
 // ── Global Settings Real-time Card Search ──
 window.filterGlobalSettings = function() {
@@ -3154,6 +1969,60 @@ window.filterGlobalSettings = function() {
     const currentSection = document.querySelector('.section.active');
     if (!currentSection) return;
     
+    if (currentSection.id === 'ai') return filterAssistantSettings(query);
+    if (currentSection.id === 'sync') return filterConnectSettings(query);
+    if (currentSection.id === 'shortcuts') return filterShortcuts();
+    if (currentSection.id === 'extensions') return filterExtSettings();
+    if (currentSection.id === 'security') {
+        const matches = node => node.textContent.toLowerCase().includes(query);
+        for (const card of currentSection.querySelectorAll('article')) {
+            const rows = card.querySelectorAll('.sec-row');
+            const all = matches(card.querySelector('h2'));
+            for (const row of rows) row.hidden = !all && !matches(row);
+            // Saved account details stay out of the global settings search.
+            card.hidden = rows.length ? !card.querySelector('.sec-row:not([hidden])')
+                : card.classList.contains('sec-vault') ? !all && !'vault saved logins windows'.includes(query) : !matches(card);
+        }
+        document.getElementById('sec-empty').hidden = !!currentSection.querySelector('article:not([hidden])');
+        return;
+    }
+    if (currentSection.id === 'specials') return filterAmbientSettings(query);
+    if (currentSection.id === 'system') {
+        for (const card of systemPage.querySelectorAll('article')) {
+            const headingMatch = card.querySelector('h2').textContent.toLowerCase().includes(query);
+            const rows = card.querySelectorAll('.sys-option, .sys-folder');
+            for (const row of rows) {
+                row.hidden = !headingMatch && !row.textContent.toLowerCase().includes(query);
+            }
+            card.hidden = rows.length ? !Array.from(rows).some(row => !row.hidden)
+                : !card.textContent.toLowerCase().includes(query);
+        }
+        document.getElementById('sys-no-results').hidden = !!systemPage.querySelector('article:not([hidden])');
+        return;
+    }
+    if (currentSection.id === 'profiles') {
+        filterProfiles(query);
+        return;
+    }
+    if (currentSection.id === 'homepage') {
+        currentSection.querySelectorAll('article').forEach(card => {
+            const terms = [...card.querySelectorAll('[title]')].map(el => el.title).join(' ');
+            card.hidden = !(card.textContent + ' ' + terms).toLowerCase().includes(query);
+        });
+        return;
+    }
+    if (currentSection.id === 'search') {
+        currentSection.querySelectorAll('article, .os-engines').forEach(card => {
+            const rows = card.querySelectorAll('.os-engine, .os-toggle');
+            const headingMatch = card.querySelector('h2')?.textContent.toLowerCase().includes(query);
+            rows.forEach(row => {
+                row.hidden = !headingMatch && !row.textContent.toLowerCase().includes(query);
+            });
+            card.hidden = rows.length ? !Array.from(rows).some(row => !row.hidden)
+                : !card.textContent.toLowerCase().includes(query);
+        });
+        return;
+    }
     const groups = currentSection.querySelectorAll('.group');
     const cards = currentSection.querySelectorAll('.card, .pref-module, .ext-card-row, .ext-item-card, .about-card, .ocal-about article, .oa-links button, .oa-release, .update-card, .shortcut-row, .settings-group-card');
     const rows = currentSection.querySelectorAll('.settings-toggle-row, .settings-engine-row');
@@ -3210,33 +2079,9 @@ window.toggleVaultAuthSession = async function() {
 };
 
 function updateVaultAuthUI(isUnlocked) {
-    const btnText = document.getElementById('vault-auth-status-text');
-    const toggleBtn = document.getElementById('vault-auth-toggle-btn');
-    const badge = document.getElementById('vault-lock-badge');
-
-    if (isUnlocked) {
-        if (btnText) btnText.innerText = 'Lock Vault';
-        if (toggleBtn) {
-            toggleBtn.innerHTML = '<i class="fas fa-lock-open" style="color: #4ade80;"></i> <span id="vault-auth-status-text">Lock Vault</span>';
-        }
-        if (badge) {
-            badge.innerHTML = '<span class="status-dot" style="background:#4ade80;"></span><span>VAULT UNLOCKED</span>';
-            badge.style.color = '#4ade80';
-            badge.style.background = 'rgba(74, 222, 128, 0.12)';
-            badge.style.borderColor = 'rgba(74, 222, 128, 0.25)';
-        }
-    } else {
-        if (btnText) btnText.innerText = 'Unlock with Windows';
-        if (toggleBtn) {
-            toggleBtn.innerHTML = '<i class="fas fa-key" style="color: var(--accent);"></i> <span id="vault-auth-status-text">Unlock with Windows</span>';
-        }
-        if (badge) {
-            badge.innerHTML = '<span class="status-dot"></span><span>WINDOWS PROTECTED</span>';
-            badge.style.color = 'var(--accent)';
-            badge.style.background = 'color-mix(in srgb, var(--accent) 12%, transparent)';
-            badge.style.borderColor = 'color-mix(in srgb, var(--accent) 25%, transparent)';
-        }
-    }
+    const button = document.getElementById('vault-auth-toggle-btn');
+    button.textContent = isUnlocked ? 'Lock vault' : 'Unlock with Windows';
+    document.getElementById('vault-lock-badge').textContent = isUnlocked ? 'Unlocked' : 'Locked';
 }
 
 async function loadSettingsPasswords(query = '') {
@@ -3269,19 +2114,13 @@ async function loadSettingsPasswords(query = '') {
         list = list.filter(c => c && ((c.domain && c.domain.includes(q)) || (c.username && c.username.toLowerCase().includes(q))));
     }
 
-    if (list.length === 0) {
-        listEl.innerHTML = `
-            <div style="grid-column: 1 / -1; text-align: center; padding: 32px 12px; color: var(--text-dim);">
-                <i class="fas fa-vault" style="font-size: 28px; opacity: 0.4; margin-bottom: 8px; display: block;"></i>
-                <span style="font-size: 13.5px; font-weight: 700; display: block;">No saved passwords found</span>
-                <span style="font-size: 11.5px;">Saved website logins and user profiles are AES-256 DPAPI encrypted and will appear here.</span>
-            </div>
-        `;
+    if (!list.length) {
+        listEl.textContent = query ? 'No matching logins.' : 'No saved logins yet.';
         return;
     }
 
         // Group credentials by domain
-        const domainGroups = {};
+        const domainGroups = Object.create(null);
         list.forEach(cred => {
             if (!domainGroups[cred.domain]) domainGroups[cred.domain] = [];
             domainGroups[cred.domain].push(cred);
@@ -3291,60 +2130,27 @@ async function loadSettingsPasswords(query = '') {
         Object.keys(domainGroups).forEach(domain => {
             const siteCreds = domainGroups[domain];
             const siteCard = document.createElement('div');
-            siteCard.className = 'site-vault-card';
-            siteCard.style.cssText = `
-                grid-column: 1 / -1;
-                background: var(--card-bg, rgba(255,255,255,0.03));
-                border: 1px solid var(--chrome-border, rgba(255,255,255,0.1));
-                border-radius: 12px;
-                padding: 12px 16px;
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-                transition: all 0.2s ease;
-            `;
-
-            const faviconUrl = `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
-
-            let profilesHtml = '';
-            siteCreds.forEach(cred => {
-                profilesHtml += `
-                    <div class="site-profile-row" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; background: rgba(0,0,0,0.04); border: 1px solid var(--chrome-border); border-radius: 8px; flex-wrap: wrap;">
-                        <div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text);">
-                            <i class="fas fa-user-circle" style="color: var(--accent); font-size: 15px;"></i>
-                            <span>${cred.username}</span>
+            siteCard.className = 'sec-site';
+            const profiles = siteCreds.map(cred => {
+                const id = escapeHtml(String(cred.id));
+                return `
+                    <div class="sec-account">
+                        <span>${escapeHtml(cred.username)}</span>
+                        <div class="sec-mask">
+                            <span id="settings-mask-${id}">••••••••</span>
+                            <button class="toggle-settings-eye fas fa-eye" data-id="${id}" aria-label="Show or hide password"></button>
                         </div>
-                        
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <div style="display: flex; align-items: center; gap: 6px; font-family: monospace; font-size: 12px; background: rgba(0,0,0,0.1); padding: 4px 10px; border-radius: 6px; color: var(--text);">
-                                <span id="settings-mask-${cred.id}">••••••••</span>
-                                <i class="fas fa-eye toggle-settings-eye" style="cursor: pointer; opacity: 0.7; font-size: 11px;" data-id="${cred.id}" title="Unlock and show password with Windows authentication"></i>
-                            </div>
-                            <button class="btn secondary copy-pass-btn" data-id="${cred.id}" style="padding: 5px 12px; font-size: 11px; border-radius: 6px; border: 1px solid var(--chrome-border); display: inline-flex; align-items: center; gap: 4px; font-weight: 600;"><i class="fas fa-copy"></i> Copy</button>
-                            <button class="btn danger del-pass-btn" data-id="${cred.id}" style="padding: 5px 10px; font-size: 11px; border-radius: 6px; border: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 600;"><i class="fas fa-trash"></i> Delete</button>
-                        </div>
-                    </div>
-                `;
+                        <button class="copy-pass-btn" data-id="${id}">Copy</button>
+                        <button class="del-pass-btn" data-id="${id}">Delete</button>
+                    </div>`;
             });
-
-            siteCard.innerHTML = `
-                <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--chrome-border); padding-bottom: 8px;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <img src="${faviconUrl}" style="width: 18px; height: 18px; border-radius: 4px;" onerror="this.style.display='none'">
-                        <span style="font-size: 13.5px; font-weight: 700; color: var(--accent);">${domain}</span>
-                    </div>
-                    <span style="font-size: 11px; font-weight: 700; padding: 2px 10px; background: rgba(9, 240, 160, 0.15); color: var(--accent); border-radius: 100px;">${siteCreds.length} ${siteCreds.length === 1 ? 'profile' : 'profiles'}</span>
-                </div>
-                <div style="display: flex; flex-direction: column; gap: 8px;">
-                    ${profilesHtml}
-                </div>
-            `;
+            siteCard.innerHTML = `<div class="sec-domain"><i class="fas fa-globe"></i> ${escapeHtml(domain)}</div>${profiles.join('')}`;
 
             // Eye toggles with Windows Authentication
             siteCard.querySelectorAll('.toggle-settings-eye').forEach(btn => {
                 const credId = btn.getAttribute('data-id');
                 btn.addEventListener('click', async () => {
-                    const mask = siteCard.querySelector(`#settings-mask-${credId}`);
+                    const mask = btn.previousElementSibling;
                     if (mask.textContent === '••••••••') {
                         btn.className = 'fas fa-spinner fa-spin toggle-settings-eye';
                         try {
@@ -3394,6 +2200,7 @@ async function loadSettingsPasswords(query = '') {
             siteCard.querySelectorAll('.del-pass-btn').forEach(btn => {
                 const credId = btn.getAttribute('data-id');
                 btn.addEventListener('click', async () => {
+                    if (!confirm('Delete this saved login?')) return;
                     await window.electronAPI.invoke('passwords:delete', credId);
                     loadSettingsPasswords(document.getElementById('settings-passwords-search')?.value);
                 });
@@ -3417,82 +2224,19 @@ loadSettingsPasswords();
 // SEARCH ENGINE HOME-STYLE HANDLERS
 // ══════════════════════════════════════════════════════════════════════════
 function setupSearchEngineCardListeners() {
-    const cards = document.querySelectorAll('.search-provider-card');
-    cards.forEach(card => {
-        card.onclick = () => {
-            const engine = card.dataset.searchEngine;
-            if (!engine) return;
-            window.electronAPI.updateSetting('searchEngine', engine);
-            window.electronAPI.getSettings().then(st => renderSearchSettings(st));
-        };
-    });
+    document.getElementById('search-engine-grid').onchange = event => {
+        if (event.target.name !== 'search-engine') return;
+        window.electronAPI.updateSetting('searchEngine', event.target.value);
+        document.getElementById('os-feedback').textContent = '';
+    };
 }
 
 function renderSearchSettings(s) {
     if (!s) return;
     const engine = s.searchEngine || 'google';
-
-    // Highlight active card, check radio & update action button
-    const cards = document.querySelectorAll('.search-provider-card');
-    cards.forEach(card => {
-        const isMatch = (card.dataset.searchEngine === engine);
-        card.classList.toggle('active', isMatch);
-        const radio = card.querySelector('input[type="radio"]');
-        if (radio) radio.checked = isMatch;
-        const statusEl = card.querySelector('.spc-status');
-        if (statusEl) {
-            statusEl.className = isMatch ? 'spc-status active' : 'spc-status';
-            statusEl.innerHTML = `<span class="status-dot"></span><span>${isMatch ? 'Default' : 'Available'}</span>`;
-        }
-        const actionBtn = card.querySelector('.spc-action-btn');
-        if (actionBtn) {
-            actionBtn.classList.toggle('active', isMatch);
-            actionBtn.innerHTML = isMatch
-                ? `<i class="fas fa-check"></i><span>Default</span>`
-                : `<span>Make default</span>`;
-        }
+    document.querySelectorAll('#search-engine-grid input').forEach(input => {
+        input.checked = input.value === engine;
     });
-
-    // Provider Metadata (Logos & Names)
-    const providerMeta = {
-        google: {
-            name: 'Google',
-            logo: `<svg width="20" height="20" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98 1.06-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>`
-        },
-        bing: {
-            name: 'Microsoft Bing',
-            logo: `<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#F25022" d="M1 1h10v10H1z"/><path fill="#7FBA00" d="M13 1h10v10H13z"/><path fill="#00A4EF" d="M1 13h10v10H1z"/><path fill="#FFB900" d="M13 13h10v10H13z"/></svg>`
-        },
-        duckduckgo: {
-            name: 'DuckDuckGo',
-            logo: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#DE5833"/><path d="M16.5 13.5C16.5 15.5 14.5 17 12 17C9.5 17 7.5 15.5 7.5 13.5C7.5 12 8.5 10.8 10 10.3V9C10 7.9 10.9 7 12 7C13.1 7 14 7.9 14 9V10.3C15.5 10.8 16.5 12 16.5 13.5Z" fill="#FFFFFF"/><circle cx="10.5" cy="11.5" r="1" fill="#333333"/><circle cx="13.5" cy="11.5" r="1" fill="#333333"/><ellipse cx="12" cy="13.5" rx="2" ry="1.2" fill="#EAA023"/></svg>`
-        },
-        brave: {
-            name: 'Brave Search',
-            logo: `<svg width="20" height="20" viewBox="0 0 24 24" fill="#FB542B"><path d="M12 2L4 6v6c0 5.5 3.5 10 8 11 4.5-1 8-5.5 8-11V6l-8-4zm0 2.2l6 3v4.8c0 4.3-2.7 8-6 8.9-3.3-.9-6-4.6-6-8.9V7.2l6-3zm-1 5.8a1 1 0 00-1 1v2a1 1 0 002 0V11a1 1 0 00-1-1zm2 0a1 1 0 00-1 1v2a1 1 0 002 0V11a1 1 0 00-1-1z"/></svg>`
-        },
-        yahoo: {
-            name: 'Yahoo Search',
-            logo: `<svg width="20" height="20" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#720DEA"/><path d="M6.5 6L10.5 13.2V18H13.5V13.2L17.5 6H14.5L12 11.2L9.5 6H6.5Z" fill="#FFFFFF"/><circle cx="19" cy="17" r="1.3" fill="#FFFFFF"/></svg>`
-        },
-        custom: {
-            name: 'Custom Engine',
-            logo: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line><line x1="11" y1="8" x2="11" y2="14"></line></svg>`
-        }
-    };
-
-    const meta = providerMeta[engine] || providerMeta.google;
-
-    // Update Stats Bar
-    const statEngineEl = document.getElementById('search-stat-engine');
-    if (statEngineEl) statEngineEl.innerText = meta.name.split(' ')[0];
-
-    // Update Search Preview Pill
-    const previewLogo = document.getElementById('search-preview-logo');
-    if (previewLogo) previewLogo.innerHTML = meta.logo;
-
-    const previewInput = document.getElementById('search-preview-input');
-    if (previewInput) previewInput.placeholder = `Type a search query to test ${meta.name}...`;
 
     // Feature switches
     const autoCb = document.getElementById('instant-search-toggle-cb');
@@ -3531,26 +2275,6 @@ function renderSearchSettings(s) {
         customInp.value = s.customSearchUrl;
     }
 
-    if (typeof setupSearchToggleRowClicks === 'function') {
-        setupSearchToggleRowClicks();
-    }
-}
-
-function setupSearchToggleRowClicks() {
-    const rows = document.querySelectorAll('#search .settings-toggle-row');
-    rows.forEach(row => {
-        if (row._clickSetup) return;
-        row._clickSetup = true;
-        row.style.cursor = 'pointer';
-        row.addEventListener('click', (e) => {
-            if (e.target.closest('.native-switch') || e.target.closest('button') || e.target.closest('input')) return;
-            const cb = row.querySelector('.native-switch input[type="checkbox"]');
-            if (cb && !cb.disabled) {
-                cb.checked = !cb.checked;
-                cb.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-        });
-    });
 }
 
 window.updateSearchFeatureBadges = function() {
@@ -3614,11 +2338,7 @@ window.updateProtectionSubToggles = function() {
     subIds.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
-            const row = el.closest('.settings-toggle-row');
-            if (row) {
-                row.style.opacity = isMaster ? '1' : '0.45';
-                row.style.pointerEvents = isMaster ? 'auto' : 'none';
-            }
+            el.disabled = !isMaster;
         }
     });
 };
@@ -3681,12 +2401,10 @@ window.saveCustomSearchURL = function() {
     const inp = document.getElementById('custom-search-url');
     if (!inp) return;
     const val = inp.value.trim();
-    if (!val) {
-        alert('Please enter a valid search URL pattern with %s (e.g. https://kagi.com/search?q=%s)');
-        return;
-    }
+    const feedback = document.getElementById('os-feedback');
     if (!val.includes('%s')) {
-        alert('Your search URL must include "%s" as the search query placeholder.');
+        feedback.textContent = 'Include %s in the URL for your search terms.';
+        inp.focus();
         return;
     }
 
@@ -3698,7 +2416,7 @@ window.saveCustomSearchURL = function() {
         s.customSearchUrl = val;
         renderSearchSettings(s);
     });
-    alert('Custom search engine saved and set as default!');
+    feedback.textContent = 'Custom search saved as your default.';
 };
 
 window.setCustomPreset = function(url, name) {
@@ -3731,29 +2449,25 @@ window.handleNewsToggle = function(checked) {
     localStorage.setItem('ocal-show-news', checked ? 'true' : 'false');
 };
 
+function markHomeOption(gridId, value) {
+    document.querySelectorAll('#' + gridId + ' button[data-value]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.value === String(value)));
+    });
+}
+
+function showTabLayout(mode) {
+    markHomeOption('tab-layout-grid', mode);
+    document.getElementById('vt-tuning-section').hidden = mode !== 'vertical';
+}
+
 window.selectTabLayout = function(mode) {
     window.electronAPI.updateSetting('tabLayout', mode);
-    const cards = document.querySelectorAll('.tab-choice-card');
-    cards.forEach(c => {
-        const isMatch = (c.dataset.value === mode);
-        c.classList.toggle('active', isMatch);
-        c.setAttribute('aria-checked', isMatch ? 'true' : 'false');
-    });
-    
-    const statLayout = document.getElementById('homepage-stat-layout');
-    if (statLayout) statLayout.innerText = mode === 'vertical' ? 'Vertical Rail' : 'Horizontal';
-
-    const tuning = document.getElementById('vt-tuning-section');
-    if (tuning) {
-        tuning.style.display = (mode === 'vertical') ? 'block' : 'none';
-    }
+    showTabLayout(mode);
 };
 
 window.selectVtWidth = function(width) {
-    const val = parseInt(width, 10);
-    window.electronAPI.updateSetting('verticalTabsWidth', val);
-    const pills = document.querySelectorAll('#vt-width-grid .vt-pill-btn');
-    pills.forEach(p => p.classList.toggle('active', parseInt(p.dataset.value, 10) === val));
+    window.electronAPI.updateSetting('verticalTabsWidth', width);
+    markHomeOption('vt-width-grid', width);
 };
 
 window.handleForceHideSidebar = function(checked) {
@@ -3762,58 +2476,31 @@ window.handleForceHideSidebar = function(checked) {
 
 window.selectSidebarMode = function(mode) {
     window.electronAPI.updateSetting('sidebarMode', mode);
-    const pills = document.querySelectorAll('#sidebar-mode-grid .vt-pill-btn');
-    pills.forEach(p => p.classList.toggle('active', p.dataset.value === mode));
+    markHomeOption('sidebar-mode-grid', mode);
 };
 
 window.selectSidebarAppWidth = function(width) {
-    const val = parseInt(width, 10);
-    window.electronAPI.updateSetting('sidebarAppWidth', val);
-    const pills = document.querySelectorAll('#sidebar-app-width-grid .vt-pill-btn');
-    pills.forEach(p => p.classList.toggle('active', parseInt(p.dataset.value, 10) === val));
+    window.electronAPI.updateSetting('sidebarAppWidth', width);
+    markHomeOption('sidebar-app-width-grid', width);
 };
 
+function showWeatherLocation(city) {
+    document.getElementById('settings-weather-city-input').value = city;
+    document.getElementById('settings-weather-active-city-display').textContent =
+        city ? 'Using ' + city + ' on Home' : 'Using automatic location on Home';
+}
+
 window.saveWeatherLocation = function() {
-    const inp = document.getElementById('settings-weather-city-input');
-    const btn = document.getElementById('save-weather-city-btn');
-    const disp = document.getElementById('settings-weather-active-city-display');
-    if (!inp) return;
-    const newLoc = inp.value.trim();
-    if (newLoc) {
-        localStorage.setItem('ocal-weather-loc', newLoc);
-        if (window.electronAPI && window.electronAPI.updateSetting) {
-            window.electronAPI.updateSetting('weatherLocation', newLoc);
-        }
-        if (disp) disp.textContent = `Synced: ${newLoc}`;
-        if (btn) {
-            const original = btn.innerHTML;
-            btn.innerHTML = `<i class="fas fa-check"></i><span>Saved!</span>`;
-            setTimeout(() => { btn.innerHTML = original; }, 1800);
-        }
-    } else {
-        localStorage.removeItem('ocal-weather-loc');
-        if (window.electronAPI && window.electronAPI.updateSetting) {
-            window.electronAPI.updateSetting('weatherLocation', '');
-        }
-        if (disp) disp.textContent = 'Synced with Home Dashboard (Auto GPS)';
-    }
+    const city = document.getElementById('settings-weather-city-input').value.trim();
+    if (city) localStorage.setItem('ocal-weather-loc', city);
+    else localStorage.removeItem('ocal-weather-loc');
+    window.electronAPI.updateSetting('weatherLocation', city);
+    showWeatherLocation(city);
 };
 
 window.autoDetectWeatherLocation = function() {
-    localStorage.removeItem('ocal-weather-loc');
-    const inp = document.getElementById('settings-weather-city-input');
-    if (inp) inp.value = '';
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('weatherLocation', '');
-    }
-    const disp = document.getElementById('settings-weather-active-city-display');
-    if (disp) disp.textContent = 'Synced with Home Dashboard (Auto GPS)';
-    const btn = document.getElementById('auto-weather-city-btn');
-    if (btn) {
-        const orig = btn.innerHTML;
-        btn.innerHTML = `<i class="fas fa-check"></i><span>Auto Set</span>`;
-        setTimeout(() => { btn.innerHTML = orig; }, 1800);
-    }
+    document.getElementById('settings-weather-city-input').value = '';
+    window.saveWeatherLocation();
 };
 
 window.setQuickWeatherCity = function(cityName) {
@@ -3992,7 +2679,7 @@ function rgbToHsv(r, g, b) {
         }
         h /= 6;
     }
-    return { h: Math.round(h * 360), s, v };
+    return { h: h * 360, s, v };
 }
 
 function rgbToHex(r, g, b) {
@@ -4124,23 +2811,17 @@ function renderHomepageSettings(s) {
             mainGrid.innerHTML = styles.map(s => {
                 const isActive = (s.id === activeStyle.id);
                 return `
-                    <div class="settings-grad-card ${isActive ? 'active' : ''}" data-style-id="${s.id}" title="${s.description}">
-                        <div class="settings-grad-card-left">
-                            <div class="settings-grad-preview-pill">
-                                <div class="settings-grad-half primary" style="background: ${s.primary};"></div>
-                                <div class="settings-grad-half secondary" style="background: ${s.secondary};"></div>
-                            </div>
-                            <div class="settings-grad-text">
-                                <span class="settings-grad-name">${s.name}</span>
-                                <span class="settings-grad-desc">${s.subtitle}</span>
-                            </div>
-                        </div>
-                        <div class="settings-grad-check"><i class="fas fa-check"></i></div>
-                    </div>
+                    <button class="hp-gradient" aria-pressed="${isActive}" data-style-id="${s.id}" title="${s.description}">
+                        <span class="hp-sample" aria-hidden="true">
+                            <span style="background: ${s.primary}"></span>
+                            <span style="background: ${s.secondary}"></span>
+                        </span>
+                        ${s.name}
+                    </button>
                 `;
             }).join('');
 
-            mainGrid.querySelectorAll('.settings-grad-card').forEach(card => {
+            mainGrid.querySelectorAll('.hp-gradient').forEach(card => {
                 card.onclick = (e) => {
                     e.stopPropagation();
                     const styleId = card.dataset.styleId;
@@ -4199,7 +2880,7 @@ function renderHomepageSettings(s) {
             if (popoverBadge) popoverBadge.innerText = styleName;
 
             if (mainGrid) {
-                mainGrid.querySelectorAll('.settings-grad-card').forEach(c => c.classList.toggle('active', c.dataset.styleId === styleId));
+                mainGrid.querySelectorAll('.hp-gradient').forEach(c => c.setAttribute('aria-pressed', c.dataset.styleId === styleId));
             }
             if (popoverGrid) {
                 popoverGrid.querySelectorAll('.ccp-grad-card').forEach(c => c.classList.toggle('active', c.dataset.styleId === styleId));
@@ -4212,9 +2893,7 @@ function renderHomepageSettings(s) {
 
             if (window.OcalColorHarmonizer && window.OcalColorHarmonizer.setGradientStyle) {
                 window.OcalColorHarmonizer.setGradientStyle(styleId);
-            }
-
-            if (window.electronAPI && window.electronAPI.updateSetting) {
+            } else if (window.electronAPI && window.electronAPI.updateSetting) {
                 window.electronAPI.updateSetting('gradientStyle', styleId);
             }
         }
@@ -4234,23 +2913,19 @@ function renderHomepageSettings(s) {
         if (previewSwatch) previewSwatch.style.setProperty('--preview-color', hex);
         if (customSwatch) customSwatch.style.setProperty('--swatch-color', hex);
 
-        if (hexInput && source !== 'hex') hexInput.value = hex.replace('#', '');
+        if (hexInput && (source !== 'hex' || document.activeElement !== hexInput)) hexInput.value = hex.replace('#', '');
         if (rInput && source !== 'rgb') rInput.value = rgb.r;
         if (gInput && source !== 'rgb') gInput.value = rgb.g;
         if (bInput && source !== 'rgb') bInput.value = rgb.b;
 
-        if (customBadge) customBadge.style.display = 'inline-flex';
-        if (customText) customText.innerText = hex;
-        if (customDot) customDot.style.background = hex;
-        if (statAccent) statAccent.innerText = `Custom (${hex})`;
+        renderAISuggestions(hex);
+        if (skipIpc) return;
 
         try {
             localStorage.setItem('ocal-settings-custom-color', 'true');
         } catch (e) {}
 
-        renderAISuggestions(hex);
-        renderGradientStyleOptions(hex);
-        applyAccent(hex, skipIpc);
+        applyAccent(hex);
     }
 
     function setStudioFromHex(hex, skipIpc = false) {
@@ -4300,18 +2975,16 @@ function renderHomepageSettings(s) {
 
         customSwatch.onclick = (e) => {
             if (e) e.stopPropagation();
-            presetSwatches.forEach(s2 => s2.classList.remove('active'));
-            customSwatch.classList.add('active');
             const isHidden = (customPopover.style.display === 'none' || !customPopover.style.display);
             customPopover.style.display = isHidden ? 'flex' : 'none';
             const activeCustom = localStorage.getItem('ocal-settings-accent') || '#8B5CF6';
             if (isHidden) {
                 setStudioFromHex(activeCustom, true);
             }
-            applyAccent(activeCustom, false, true);
+
         };
 
-        // Close on click outside
+        // Keep the inline picker open while its own controls are in use.
         document.addEventListener('click', (e) => {
             if (!customPopover || customPopover.style.display === 'none') return;
             if (!customPopover.contains(e.target) && !customSwatch.contains(e.target)) {
@@ -4450,49 +3123,15 @@ function renderHomepageSettings(s) {
     if (startupAnimCb) startupAnimCb.checked = (s.startupAnimation !== false);
 
     // Tab Layout
-    const tabLayout = s.tabLayout || 'horizontal';
-    const tabCards = document.querySelectorAll('.tab-choice-card');
-    tabCards.forEach(c => c.classList.toggle('active', c.dataset.value === tabLayout));
-    const statLayout = document.getElementById('homepage-stat-layout');
-    if (statLayout) statLayout.innerText = tabLayout === 'vertical' ? 'Vertical Arc' : 'Horizontal';
-
-    // Vertical tabs collapse & width
+    showTabLayout(s.tabLayout || 'horizontal');
     const vtCollapseCb = document.getElementById('vertical-tabs-collapsed-toggle-cb');
     if (vtCollapseCb) vtCollapseCb.checked = !!s.verticalTabsCollapsed;
-
-    const vtWidth = s.verticalTabsWidth ? parseInt(s.verticalTabsWidth, 10) : 240;
-    const vtWidthPills = document.querySelectorAll('#vt-width-grid .vt-pill-btn');
-    vtWidthPills.forEach(p => p.classList.toggle('active', parseInt(p.dataset.value, 10) === vtWidth));
-
-    // Force hide sidebar
+    markHomeOption('vt-width-grid', s.verticalTabsWidth || 240);
     const forceHideCb = document.getElementById('force-hide-sidebar-toggle-cb');
-    if (forceHideCb) forceHideCb.checked = (s.forceHideSidebar !== false);
-
-    // Sidebar mode
-    const sbMode = s.sidebarMode || 'hidden';
-    const sbModePills = document.querySelectorAll('#sidebar-mode-grid .vt-pill-btn');
-    sbModePills.forEach(p => p.classList.toggle('active', p.dataset.value === sbMode));
-
-    // Sidebar app width
-    const sbAppWidth = s.sidebarAppWidth ? parseInt(s.sidebarAppWidth, 10) : 880;
-    const sbAppWidthPills = document.querySelectorAll('#sidebar-app-width-grid .vt-pill-btn');
-    sbAppWidthPills.forEach(p => p.classList.toggle('active', parseInt(p.dataset.value, 10) === sbAppWidth));
-
-    // Weather Location
-    const weatherInp = document.getElementById('settings-weather-city-input');
-    const weatherDisp = document.getElementById('settings-weather-active-city-display');
-    const curSavedLoc = localStorage.getItem('ocal-weather-loc') || s.weatherLocation || '';
-    if (weatherInp) {
-        weatherInp.value = curSavedLoc;
-    }
-    if (weatherDisp) {
-        weatherDisp.textContent = curSavedLoc ? `Synced: ${curSavedLoc}` : 'Synced with Home Dashboard (Auto GPS)';
-    }
-
-    const vtTuning = document.getElementById('vt-tuning-section');
-    if (vtTuning) {
-        vtTuning.style.display = (tabLayout === 'vertical') ? 'block' : 'none';
-    }
+    if (forceHideCb) forceHideCb.checked = s.forceHideSidebar !== false;
+    markHomeOption('sidebar-mode-grid', s.sidebarMode || 'hidden');
+    markHomeOption('sidebar-app-width-grid', s.sidebarAppWidth || 880);
+    showWeatherLocation(localStorage.getItem('ocal-weather-loc') || s.weatherLocation || '');
 
     if (typeof setupHomepageToggleRowClicks === 'function') {
         setupHomepageToggleRowClicks();
@@ -4519,784 +3158,168 @@ function setupHomepageToggleRowClicks() {
 // ══════════════════════════════════════════════════════════════════════════
 // OCAL AI ASSISTANT HOME-STYLE HANDLERS
 // ══════════════════════════════════════════════════════════════════════════
-window.selectAIEngine = function(engine) {
-    if (!engine) return;
-    // Flush any pending API keys before switching engines
-    const activeKeyInp = document.getElementById('ai-api-key-input');
-    if (activeKeyInp && activeKeyInp.value && window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('aiApiKey', activeKeyInp.value.trim());
-    }
-    const activeOpenAIInp = document.getElementById('openai-api-key-input');
-    if (activeOpenAIInp && activeOpenAIInp.value && window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('openaiApiKey', activeOpenAIInp.value.trim());
-    }
-
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('aiEngine', engine);
-    }
-
-    const cards = document.querySelectorAll('#ai-engine-grid .settings-engine-row, #ai-engine-grid .ai-provider-card, #ai-engine-grid .ai-provider-row, .ai-provider-card, .ai-provider-row');
-    cards.forEach(c => {
-        const cVal = c.dataset.value || c.dataset.aiEngine;
-        const isActive = (cVal === engine);
-        c.classList.toggle('active', isActive);
-        c.setAttribute('aria-checked', isActive ? 'true' : 'false');
-        const radio = c.querySelector('input[type="radio"]');
-        if (radio) radio.checked = isActive;
-        const statusEl = c.querySelector('.spc-status');
-        const actionBtn = c.querySelector('.spc-action-btn');
-        if (statusEl) {
-            statusEl.classList.toggle('active', isActive);
-            statusEl.innerHTML = isActive 
-                ? '<span class="status-dot"></span><span>Selected</span>' 
-                : '<span class="status-dot"></span><span>Available</span>';
-        }
-        if (actionBtn) {
-            actionBtn.classList.toggle('active', isActive);
-            actionBtn.innerHTML = isActive 
-                ? '<i class="fas fa-check"></i><span>Selected</span>' 
-                : '<span>Select</span>';
-        }
-    });
-
-    if (typeof window.updateAISettingsVisibility === 'function') {
-        window.updateAISettingsVisibility(engine);
-    }
-    if (typeof updateAIStats === 'function') {
-        try { updateAIStats(); } catch (e) {}
-    }
+const assistantPage = document.querySelector('#ai .as-page');
+const modelPicker = document.getElementById('local-model-select');
+const assistantDefaults = {
+    aiPersona: 'professional', aiResponseStyle: 'detailed', aiLanguage: 'auto',
+    aiTemperature: 0.7, aiMaxTokens: 2048, localModel: 'auto', localEndpoint: 'http://127.0.0.1:11434'
 };
-
-window.selectAIPersona = function(style) {
-    window.electronAPI.updateSetting('aiResponseStyle', style);
-    const pills = document.querySelectorAll('.ai-persona-card');
-    pills.forEach(p => p.classList.toggle('active', p.dataset.value === style));
+const providerNames = {
+    ocal: 'Ocal web search', local: 'Ollama', gemini: 'Google Gemini', openai: 'OpenAI', custom: 'Custom API'
 };
+let discoveryRequest = 0;
+let discoveredEndpoint;
+let currentProvider;
 
-window.handleAIPersonaChange = function(val) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('aiPersona', val);
+function selectLocalModel(value) {
+    if (!Array.from(modelPicker.options).some(option => option.value === value)) {
+        modelPicker.add(new Option(value, value));
     }
+    modelPicker.value = value;
+}
+
+async function refreshAssistantModels() {
+    const request = ++discoveryRequest;
+    const refresh = document.getElementById('as-refresh');
+    const status = document.getElementById('as-model-status');
+    discoveredEndpoint = document.getElementById('local-endpoint-input').value;
+    refresh.disabled = true;
+    status.textContent = 'Looking for local models…';
+    let models = [];
     try {
-        localStorage.setItem('ocal_ai_persona', val);
-    } catch (e) {}
-};
-
-window.handleAIResponseStyleChange = function(val) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('aiResponseStyle', val);
+        const result = await window.electronAPI.invoke('get-local-models');
+        if (Array.isArray(result?.models)) models = result.models;
+    } catch {
+        // Keep the saved model and presets available when discovery fails.
     }
-    const pills = document.querySelectorAll('.ai-persona-card');
-    pills.forEach(p => p.classList.toggle('active', p.dataset.value === val));
-};
-
-window.handleAILanguageChange = function(val) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('aiLanguage', val);
+    if (request !== discoveryRequest) return;
+    const saved = modelPicker.value || 'auto';
+    const presets = ['deepseek-r1:latest', 'llama3.3:latest', 'llama3.2:latest', 'qwen2.5:latest',
+        'gemma-4:latest', 'gemma2:latest', 'mistral:latest', 'phi4:latest'];
+    modelPicker.replaceChildren(new Option('Auto-detect', 'auto'));
+    const detected = new Map(models.filter(m => m?.name).map(m => [m.name, m]));
+    const group = document.createElement('optgroup');
+    group.label = 'Detected models';
+    for (const [name, model] of detected) {
+        group.append(new Option([name, model.source, model.size].filter(Boolean).join(' · '), name));
     }
-};
-
-window.setAIPresetPrompt = function(promptText) {
-    const input = document.getElementById('ai-preview-input');
-    if (input) {
-        input.value = promptText;
-        input.focus();
+    if (detected.size) modelPicker.append(group);
+    const suggested = document.createElement('optgroup');
+    suggested.label = 'Other model names';
+    for (const name of presets) {
+        if (!detected.has(name)) suggested.append(new Option(name, name));
     }
-};
+    if (suggested.children.length) modelPicker.append(suggested);
+    selectLocalModel(saved);
+    status.textContent = detected.size ? detected.size + (detected.size === 1 ? ' model detected' : ' models detected')
+        : 'No models detected. Check your server and refresh.';
+    refresh.disabled = false;
+}
 
-window.handleClearAIMemory = function() {
-    if (confirm('Are you sure you want to clear learned AI memories, conversation context, and profile facts?')) {
-        try {
-            localStorage.removeItem('ocal_ai_memory');
-            localStorage.setItem('ocal_ai_memory', '[]');
-        } catch (e) {}
-        if (window.electronAPI && window.electronAPI.updateSetting) {
-            window.electronAPI.updateSetting('aiLearnedFacts', []);
-        }
-        const stat = document.getElementById('ai-test-status');
-        if (stat) {
-            stat.style.display = 'block';
-            stat.innerText = 'AI memory bank and conversation context have been reset.';
-            setTimeout(() => { stat.style.display = 'none'; }, 4000);
-        }
-    }
-};
+function displayKey(field, visible) {
+    const button = field.querySelector('button');
+    field.querySelector('input').type = visible ? 'text' : 'password';
+    button.setAttribute('aria-label', visible ? 'Hide API key' : 'Show API key');
+    button.firstElementChild.className = visible ? 'fas fa-eye-slash' : 'fas fa-eye';
+}
 
-window.updateAIStats = function() {
-    window.electronAPI.getSettings().then(s => {
-        const engine = s.aiEngine || 'local';
-        const statEngine = document.getElementById('ai-stat-engine');
-        const statModel = document.getElementById('ai-stat-model');
-        const statAgency = document.getElementById('ai-stat-agency');
-        const headerBadge = document.getElementById('ai-active-engine-badge');
+function maskAssistantKeys() {
+    for (const field of assistantPage.querySelectorAll('.as-secret')) displayKey(field, false);
+}
+for (const field of assistantPage.querySelectorAll('.as-secret')) {
+    field.querySelector('button').onclick = () => displayKey(field, field.querySelector('input').type === 'password');
+}
+window.addEventListener('blur', maskAssistantKeys);
 
-        const engineLabels = {
-            ocal: 'Local Ocal AI',
-            local: 'Local Ollama',
-            gemini: 'Google Gemini Pro',
-            openai: 'OpenAI ChatGPT (GPT-4o)',
-            custom: 'Custom API'
-        };
-        if (statEngine) statEngine.innerText = engineLabels[engine] || 'Local';
-        if (headerBadge) headerBadge.innerText = `${engineLabels[engine] || 'Local Neural Core'} · Ready`;
+function showAssistantProvider(engine) {
+    if (currentProvider !== engine) maskAssistantKeys();
+    currentProvider = engine;
+    for (const radio of assistantPage.querySelectorAll('[name="as-engine"]')) radio.checked = radio.value === engine;
+    for (const panel of assistantPage.querySelectorAll('[data-engine]')) panel.hidden = panel.dataset.engine !== engine;
+    document.getElementById('as-active').textContent = providerNames[engine];
+    if (engine === 'local' && document.getElementById('ai').classList.contains('active')
+        && discoveredEndpoint !== document.getElementById('local-endpoint-input').value) refreshAssistantModels();
+}
 
-        if (statModel) {
-            if (engine === 'ocal') statModel.innerText = 'Ocal Web AI';
-            else if (engine === 'local') statModel.innerText = (s.localModel || 'gemma-4').split(':')[0];
-            else if (engine === 'gemini') statModel.innerText = 'Gemini 1.5';
-            else if (engine === 'openai') statModel.innerText = 'GPT-4o';
-            else if (engine === 'custom') statModel.innerText = (s.customModel || 'Custom').substring(0, 10);
-            else statModel.innerText = 'Neural';
-        }
-
-        if (statAgency) {
-            const isAgency = (s.aiAgencyEnabled !== false);
-            statAgency.innerText = isAgency ? 'Autonomous' : 'Passive';
-        }
-    });
-};
-
-window.testAIPrompt = function() {
-    const input = document.getElementById('ai-preview-input');
-    if (!input || !input.value.trim()) return;
-    const prompt = input.value.trim();
-
-    if (window.electronAPI && window.electronAPI.send) {
-        window.electronAPI.send('open-ai-chat-prompt', prompt);
-    }
-    input.value = '';
-    const stat = document.getElementById('ai-test-status');
-    if (stat) {
-        stat.style.display = 'block';
-        stat.innerText = `Sent query to Ocal AI: "${prompt}". Check the AI Copilot sidepanel.`;
-        setTimeout(() => { stat.style.display = 'none'; }, 4500);
-    }
-};
+function showAssistantRange(input) {
+    input.nextElementSibling.value = input.id === 'aiTemperature' ? input.valueAsNumber.toFixed(1) : input.value;
+}
 
 function renderAISettings(s) {
     if (!s) return;
-
-    // Active Engine
-    const engine = s.aiEngine || 'local';
-    const cards = document.querySelectorAll('.ai-provider-card, .ai-provider-row');
-    cards.forEach(c => {
-        const isActive = c.dataset.value === engine;
-        c.classList.toggle('active', isActive);
-        const statusEl = c.querySelector('.spc-status');
-        const actionBtn = c.querySelector('.spc-action-btn');
-        if (statusEl) {
-            statusEl.classList.toggle('active', isActive);
-            statusEl.innerHTML = isActive 
-                ? '<span class="status-dot"></span><span>Selected</span>' 
-                : '<span class="status-dot"></span><span>Available</span>';
+    for (const field of assistantPage.querySelectorAll('[data-pref]')) {
+        const key = field.dataset.pref;
+        if (field.type === 'checkbox') {
+            field.checked = s[key] !== false;
+            continue;
         }
-        if (actionBtn) {
-            actionBtn.classList.toggle('active', isActive);
-            actionBtn.innerHTML = isActive 
-                ? '<i class="fas fa-check"></i><span>Selected</span>' 
-                : '<span>Select</span>';
+        const value = s[key] ?? assistantDefaults[key] ?? '';
+        if (field === modelPicker) selectLocalModel(value || 'auto');
+        else if (field.type === 'range') {
+            if (!field.matches(':active')) field.value = value;
+            showAssistantRange(field);
+        } else if (document.activeElement !== field) field.value = value;
+    }
+    showAssistantProvider(Object.hasOwn(providerNames, s.aiEngine) ? s.aiEngine : 'local');
+}
+
+assistantPage.oninput = event => {
+    if (event.target.type === 'range') showAssistantRange(event.target);
+};
+assistantPage.onchange = event => {
+    const field = event.target;
+    if (field.name === 'as-engine') {
+        showAssistantProvider(field.value);
+        window.electronAPI.updateSetting('aiEngine', field.value);
+        return;
+    }
+    const key = field.dataset.pref;
+    if (!key) return;
+    const value = field.type === 'checkbox' ? field.checked : field.type === 'range' ? field.valueAsNumber : field.value.trim();
+    window.electronAPI.updateSetting(key, value);
+    if (key === 'localEndpoint' && discoveredEndpoint !== field.value) refreshAssistantModels();
+    if (key === 'aiPersona') {
+        try { localStorage.setItem('ocal_ai_persona', value); } catch {}
+    }
+};
+assistantPage.onkeydown = event => {
+    if (event.key === 'Enter' && !event.isComposing && event.target.matches('input[type=text],input[type=password]')) event.target.blur();
+};
+document.getElementById('as-refresh').onclick = refreshAssistantModels;
+document.getElementById('as-clear').onclick = () => {
+    if (!confirm('Clear the personal details and facts remembered by Ocal AI?')) return;
+    localStorage.removeItem('ocal_ai_memory');
+    window.electronAPI.updateSetting('aiLearnedFacts', []);
+    document.getElementById('as-memory-status').textContent = 'Saved facts cleared.';
+};
+
+function filterAssistantSettings(query) {
+    const setup = assistantPage.querySelector('.as-setup');
+    const providerMatch = ['provider', 'connection', 'custom api', 'web search', 'ollama', 'gemini', 'openai',
+        'ocal', 'local model', 'api key', 'endpoint', 'server', 'base url', 'model id'].some(word => word.includes(query));
+    for (const card of assistantPage.querySelectorAll('article')) {
+        if (card === setup || card.classList.contains('as-provider')) {
+            card.hidden = !providerMatch;
+        } else {
+            card.hidden = !card.textContent.toLowerCase().includes(query);
         }
-    });
-    if (typeof window.updateAISettingsVisibility === 'function') {
-        window.updateAISettingsVisibility(engine);
     }
-
-    // Helper to safely bind and preserve active typing
-    const syncInput = (id, settingKey, fallback = '') => {
-        const inp = document.getElementById(id);
-        if (!inp) return;
-        if (typeof bindLiveSettingInput === 'function') {
-            bindLiveSettingInput(inp, settingKey);
-        }
-        // CRITICAL: Never overwrite if user is currently focused/typing in this field!
-        if (s[settingKey] !== undefined && document.activeElement !== inp) {
-            inp.value = s[settingKey] || fallback;
-        }
-    };
-
-    // API Keys and inputs
-    syncInput('ai-api-key-input', 'aiApiKey');
-    syncInput('openai-api-key-input', 'openaiApiKey');
-    syncInput('custom-endpoint-input', 'customEndpoint');
-    syncInput('custom-model-input', 'customModel');
-    syncInput('custom-key-input', 'customApiKey');
-    syncInput('local-endpoint-input', 'localEndpoint', 'http://localhost:11434');
-
-    // Personalization inputs
-    syncInput('ai-user-name-input', 'aiUserName', s.userName || '');
-    syncInput('ai-custom-instructions-input', 'aiCustomInstructions', '');
-
-    // Selects
-    const personaSelect = document.getElementById('ai-persona-select');
-    if (personaSelect && s.aiPersona) {
-        personaSelect.value = s.aiPersona;
-    }
-
-    const styleSelect = document.getElementById('ai-response-style-select');
-    if (styleSelect && s.aiResponseStyle) {
-        styleSelect.value = s.aiResponseStyle;
-    }
-
-    const langSelect = document.getElementById('ai-language-select');
-    if (langSelect && s.aiLanguage) {
-        langSelect.value = s.aiLanguage;
-    }
-
-    // Helper to sync toggles
-    const syncToggle = (id, key, defaultVal = true) => {
-        const cb = document.getElementById(id);
-        if (cb && s[key] !== undefined) {
-            cb.checked = (s[key] !== false);
-        } else if (cb) {
-            cb.checked = defaultVal;
-        }
-    };
-
-    syncToggle('ai-agency-toggle-cb', 'aiAgencyEnabled', true);
-    syncToggle('ai-heuristic-toggle-cb', 'aiHeuristicEnabled', true);
-    syncToggle('ai-deep-scrape-toggle-cb', 'aiDeepScrape', true);
-    syncToggle('ai-show-reasoning-toggle-cb', 'aiShowReasoning', true);
-    syncToggle('ai-page-context-toggle', 'aiPageContextEnabled', true);
-    syncToggle('ai-selection-pill-toggle', 'aiSelectionPillEnabled', true);
-    syncToggle('ai-auto-summarize-toggle', 'aiAutoSummarizeEnabled', true);
-    syncToggle('ai-omnibox-toggle', 'aiOmniboxEnabled', true);
-    syncToggle('ai-web-search-toggle', 'aiWebSearchEnabled', true);
-    syncToggle('ai-save-history-toggle', 'aiSaveHistory', true);
-
-    // Sliders
-    const tempSlider = document.getElementById('aiTemperature');
-    const tempLabel = document.getElementById('label-ai-temp');
-    if (tempSlider && s.aiTemperature !== undefined) {
-        tempSlider.value = s.aiTemperature;
-        if (tempLabel) tempLabel.innerText = parseFloat(s.aiTemperature).toFixed(1);
-    }
-
-    const tokensSlider = document.getElementById('aiMaxTokens');
-    const tokensLabel = document.getElementById('label-ai-tokens');
-    if (tokensSlider && s.aiMaxTokens !== undefined) {
-        tokensSlider.value = s.aiMaxTokens;
-        if (tokensLabel) tokensLabel.innerText = s.aiMaxTokens;
-    }
-
-    // Persona
-    const persona = s.aiResponseStyle || 'detailed';
-    const personaCards = document.querySelectorAll('.ai-persona-card');
-    personaCards.forEach(p => p.classList.toggle('active', p.dataset.value === persona));
-
-    // Stats bar
-    updateAIStats();
+    assistantPage.querySelector('.as-stack').hidden = !assistantPage.querySelector('.as-stack article:not([hidden])');
+    document.getElementById('as-empty').hidden = !!assistantPage.querySelector('article:not([hidden])');
 }
 
 // ══════════════════════════════════════════════════════════════════════════
 // SYSTEM & HARDWARE HOME-STYLE HANDLERS
 // ══════════════════════════════════════════════════════════════════════════
-window.handleHardwareAccelToggle = function(checked) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('hardwareAcceleration', checked);
-    }
-    const statGpu = document.getElementById('system-stat-gpu');
-    if (statGpu) statGpu.innerText = checked ? 'Direct3D 11' : 'Software';
-};
-
-window.handleConfirmExitToggle = function(checked) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('confirmExit', checked);
-    }
-};
-
-window.handleBatterySaverToggle = function(checked) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('batterySaver', checked);
-    }
-};
-
-window.handleMemoryPurgeToggle = function(checked) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('memoryPurge', checked);
-    }
-};
-
-window.handleAskSaveToggle = function(checked) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('askSaveLocation', checked);
-    }
-};
-
-window.handlePdfViewerToggle = function(checked) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('pdfViewerSandboxed', checked);
-    }
-};
-
-window.handleDownloadScanToggle = function(checked) {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('downloadSafetyScan', checked);
-    }
-};
-
-window.handleChangeDownloadPath = async function() {
-    if (window.electronAPI && window.electronAPI.invoke) {
-        try {
-            const selected = await window.electronAPI.invoke('select-download-directory');
-            if (selected) {
-                window.electronAPI.updateSetting('downloadPath', selected);
-                const pathEl = document.getElementById('current-downloads-path');
-                if (pathEl) pathEl.innerHTML = `<code>${selected}</code>`;
-            }
-        } catch (e) {
-            console.warn('Dialog invocation fallback');
-        }
-    }
-};
-
 function renderSystemSettings(s) {
     if (!s) return;
-    
-    // Hardware acceleration
-    const hwCb = document.getElementById('hardware-accel-toggle-cb');
-    if (hwCb && s.hardwareAcceleration !== undefined) {
-        hwCb.checked = (s.hardwareAcceleration !== false);
-    }
-    const statGpu = document.getElementById('system-stat-gpu');
-    if (statGpu) statGpu.innerText = (s.hardwareAcceleration !== false) ? 'Direct3D 11' : 'Software';
-
-    // Confirm exit
-    const exitCb = document.getElementById('confirm-exit-toggle-cb');
-    if (exitCb && s.confirmExit !== undefined) {
-        exitCb.checked = (s.confirmExit !== false);
-    }
-
-    // Battery saver
-    const battCb = document.getElementById('battery-saver-toggle-cb');
-    if (battCb && s.batterySaver !== undefined) {
-        battCb.checked = !!s.batterySaver;
-    }
-
-    // Memory purge
-    const memCb = document.getElementById('memory-purge-toggle-cb');
-    if (memCb && s.memoryPurge !== undefined) {
-        memCb.checked = (s.memoryPurge !== false);
-    }
-
-    // Ask save location
-    const saveCb = document.getElementById('ask-save-toggle-cb');
-    if (saveCb && s.askSaveLocation !== undefined) {
-        saveCb.checked = !!s.askSaveLocation;
-    }
-
-    // PDF viewer
-    const pdfCb = document.getElementById('pdf-viewer-toggle-cb');
-    if (pdfCb && s.pdfViewerSandboxed !== undefined) {
-        pdfCb.checked = (s.pdfViewerSandboxed !== false);
-    }
-
-    // Download scan
-    const scanCb = document.getElementById('download-scan-toggle-cb');
-    if (scanCb && s.downloadSafetyScan !== undefined) {
-        scanCb.checked = (s.downloadSafetyScan !== false);
-    }
-
-    // Download path
-    if (s.downloadPath) {
-        const pathEl = document.getElementById('current-downloads-path');
-        if (pathEl) pathEl.innerHTML = `<code>${s.downloadPath}</code>`;
-    }
+    syncSystemControls(s);
 
     // Ambient Sound Studio
     renderAmbientSoundSettings(s);
 
     // Page Effects Studio
     renderPageFXSettings(s);
-}
-
-// ── Ambient Sound & Focus Studio Handlers ────────────────────────────────
-let currentAmbientTracks = [];
-let localAmbientState = {
-    enabled: false,
-    track: 'Ocal.mp3',
-    volume: 0.35,
-    smartDucking: true,
-    duckVolume: 0.0
-};
-
-function getVolumeDescription(percent) {
-    if (percent <= 0) return 'Muted (0%)';
-    if (percent <= 15) return `Whisper Soft (${percent}%)`;
-    if (percent <= 35) return `Soft & Relaxed (${percent}%)`;
-    if (percent <= 65) return `Balanced Focus (${percent}%)`;
-    if (percent <= 85) return `Energetic (${percent}%)`;
-    return `Full Immersion (${percent}%)`;
-}
-
-window.handleAmbientSoundToggle = function(checked) {
-    localAmbientState.enabled = checked;
-    syncAmbientSettings();
-    updateAmbientUIState();
-};
-
-window.handleAmbientTrackSelect = function(trackFileName) {
-    localAmbientState.track = trackFileName;
-    localAmbientState.enabled = true;
-    syncAmbientSettings();
-
-    // In-place card selection update to eliminate DOM rebuilding & click glitches
-    const grid = document.getElementById('ambient-tracks-grid');
-    if (grid) {
-        grid.querySelectorAll('.ambient-track-card').forEach((card, idx) => {
-            const t = currentAmbientTracks[idx];
-            const isSelected = (t && (t.fileName === localAmbientState.track || t.id === localAmbientState.track));
-            card.classList.toggle('selected', isSelected);
-            const icon = card.querySelector('.atc-icon-wrap i');
-            if (icon) icon.className = `fas ${isSelected ? 'fa-circle-play' : 'fa-music'}`;
-            const sub = card.querySelector('.atc-sub');
-            if (sub) sub.textContent = isSelected ? 'Active Loop Track' : 'Click to select & loop';
-            let pill = card.querySelector('.atc-active-pill');
-            if (isSelected && !pill) {
-                const newPill = document.createElement('span');
-                newPill.className = 'atc-active-pill';
-                newPill.innerHTML = '<i class="fas fa-check"></i>';
-                card.appendChild(newPill);
-            } else if (!isSelected && pill) {
-                pill.remove();
-            }
-        });
-    }
-
-    updateAmbientUIState();
-};
-
-let lastNonZeroAmbientVolume = 35;
-
-window.handleAmbientVolumeInput = function(val) {
-    const num = parseInt(val, 10);
-    const slider = document.getElementById('ambient-volume-slider');
-    if (slider) {
-        slider.style.setProperty('--slider-fill', `${num}%`);
-    }
-    const labelEl = document.getElementById('ambient-volume-val-label');
-    if (labelEl) labelEl.textContent = getVolumeDescription(num);
-    const statVol = document.getElementById('specials-stat-vol');
-    if (statVol) statVol.textContent = `${num}%`;
-
-    const badge = document.getElementById('ambient-volume-percent-badge');
-    if (badge) badge.textContent = num === 0 ? 'Mute' : `${num}%`;
-
-    const icon = document.getElementById('ambient-vol-icon');
-    if (icon) {
-        icon.className = num === 0 ? 'fas fa-volume-xmark' : (num <= 50 ? 'fas fa-volume-low' : 'fas fa-volume-high');
-        icon.title = num === 0 ? 'Click to Unmute' : 'Click to Mute';
-    }
-
-    if (num > 0) {
-        lastNonZeroAmbientVolume = num;
-    }
-
-    const pills = document.querySelectorAll('#ambient-volume-pills .specials-preset-pill');
-    pills.forEach(p => {
-        p.classList.toggle('active', Number(p.getAttribute('data-vol')) === num);
-    });
-
-    localAmbientState.volume = Math.max(0, Math.min(1, num / 100));
-    syncAmbientSettings();
-};
-
-window.handleAmbientVolumeChange = function(val) {
-    const num = parseInt(val, 10);
-    localAmbientState.volume = Math.max(0, Math.min(1, num / 100));
-    syncAmbientSettings();
-};
-
-window.handleAmbientVolumePreset = function(pct) {
-    const slider = document.getElementById('ambient-volume-slider');
-    if (slider) {
-        slider.value = pct;
-        slider.style.setProperty('--slider-fill', `${pct}%`);
-    }
-    window.handleAmbientVolumeInput(pct);
-    window.handleAmbientVolumeChange(pct);
-};
-
-window.toggleAmbientMute = function() {
-    const current = Math.round(localAmbientState.volume * 100);
-    if (current > 0) {
-        lastNonZeroAmbientVolume = current;
-        window.handleAmbientVolumePreset(0);
-    } else {
-        window.handleAmbientVolumePreset(lastNonZeroAmbientVolume || 35);
-    }
-};
-
-window.cycleAmbientVolumePreset = function() {
-    const PRESETS = [0, 20, 40, 70, 100];
-    const current = Math.round(localAmbientState.volume * 100);
-    let next = PRESETS.find(p => p > current);
-    if (next === undefined) next = 0;
-    window.handleAmbientVolumePreset(next);
-};
-
-window.handleAmbientDuckingToggle = function(checked) {
-    localAmbientState.smartDucking = checked;
-    syncAmbientSettings();
-};
-
-if (window.electronAPI && window.electronAPI.on && !window._ambientDuckingBound) {
-    window._ambientDuckingBound = true;
-    window.electronAPI.on('ambient-ducking-state', (e, isDucked) => {
-        localAmbientState.isDucked = !!isDucked;
-        updateAmbientUIState();
-    });
-}
-
-window.handleImportCustomAmbientTrack = async function() {
-    if (window.electronAPI && window.electronAPI.selectCustomAmbientFile) {
-        try {
-            const newTrack = await window.electronAPI.selectCustomAmbientFile();
-            if (newTrack) {
-                if (!currentAmbientTracks.some(t => t.id === newTrack.id || t.fileName === newTrack.fileName)) {
-                    currentAmbientTracks.push(newTrack);
-                }
-                localAmbientState.track = newTrack.fileName;
-                localAmbientState.enabled = true;
-                syncAmbientSettings();
-                renderAmbientTracks();
-                updateAmbientUIState();
-            }
-        } catch (err) {
-            console.error('[Ambient] Failed to import track:', err);
-        }
-    }
-};
-
-function syncAmbientSettings() {
-    if (window.electronAPI && window.electronAPI.updateSetting) {
-        window.electronAPI.updateSetting('ambientSound', { ...localAmbientState });
-    }
-}
-
-function updateAmbientUIState() {
-    const card = document.getElementById('ambient-sound-card');
-    const toggleCb = document.getElementById('ambient-sound-toggle-cb');
-    const badge = document.getElementById('ambient-status-badge');
-    const statState = document.getElementById('specials-stat-state');
-    const statStateBadge = document.getElementById('specials-stat-state-badge');
-    const statTrack = document.getElementById('specials-stat-track');
-    const statVol = document.getElementById('specials-stat-vol');
-    
-    // Vinyl, Equalizer, Pulse, and Hero Deck elements
-    const vinylDisc = document.getElementById('ambient-vinyl-disc');
-    const eqBars = document.getElementById('ambient-equalizer-bars');
-    const pulseCard = document.getElementById('specials-pulse-card');
-    const heroTitle = document.getElementById('ambient-hero-track-title');
-    const heroPlayIcon = document.getElementById('ambient-hero-play-icon');
-
-    const isActuallyPlaying = localAmbientState.enabled && !localAmbientState.isDucked;
-
-    if (toggleCb) toggleCb.checked = localAmbientState.enabled;
-    if (card) {
-        card.classList.toggle('ambient-active', localAmbientState.enabled);
-    }
-    if (badge) {
-        if (localAmbientState.enabled) {
-            if (localAmbientState.isDucked) {
-                badge.innerHTML = '<span class="status-dot" style="background:#F59E0B;box-shadow:0 0 8px rgba(245,158,11,0.6);"></span><span>AUTO-DUCKED</span>';
-                badge.className = 'engine-active-indicator badge-ducked';
-            } else {
-                badge.innerHTML = '<span class="status-dot"></span><span>PLAYING LOOP</span>';
-                badge.className = 'engine-active-indicator badge-playing';
-            }
-        } else {
-            badge.innerHTML = '<span class="status-dot" style="background:#6B7280;"></span><span>Studio</span>';
-            badge.className = 'engine-active-indicator';
-        }
-    }
-    if (statState) {
-        if (localAmbientState.enabled) {
-            statState.textContent = localAmbientState.isDucked ? 'Auto-Ducked' : 'Playing';
-            statState.style.color = localAmbientState.isDucked ? '#F59E0B' : 'var(--accent)';
-        } else {
-            statState.textContent = 'Ready';
-            statState.style.color = 'inherit';
-        }
-    }
-    if (statStateBadge) {
-        if (localAmbientState.enabled) {
-            statStateBadge.className = localAmbientState.isDucked ? 'sp-badge sp-badge-amber' : 'sp-badge sp-badge-lime';
-        } else {
-            statStateBadge.className = 'sp-badge sp-badge-gray';
-        }
-    }
-    const found = currentAmbientTracks.find(t => t.fileName === localAmbientState.track || t.id === localAmbientState.track);
-    const trackName = found ? (found.name || found.fileName) : (localAmbientState.track || 'Ocal Theme');
-    if (statTrack) {
-        statTrack.textContent = trackName;
-    }
-    if (heroTitle) {
-        heroTitle.textContent = trackName;
-    }
-    if (statVol) {
-        statVol.textContent = `${Math.round(localAmbientState.volume * 100)}%`;
-    }
-
-    if (vinylDisc) {
-        vinylDisc.classList.toggle('spinning', isActuallyPlaying);
-    }
-    if (eqBars) {
-        eqBars.classList.toggle('active', isActuallyPlaying);
-    }
-    if (heroPlayIcon) {
-        heroPlayIcon.className = localAmbientState.enabled ? (localAmbientState.isDucked ? 'fas fa-volume-xmark' : 'fas fa-pause') : 'fas fa-play';
-    }
-    if (pulseCard) {
-        const isRunning = isActuallyPlaying || (localPageFXState && localPageFXState.enabled && localPageFXState.effect !== 'none');
-        pulseCard.style.opacity = isRunning ? '1' : '0.7';
-    }
-}
-
-window.handleAmbientNextTrack = function() {
-    if (!currentAmbientTracks || currentAmbientTracks.length === 0) return;
-    let idx = currentAmbientTracks.findIndex(t => t.fileName === localAmbientState.track || t.id === localAmbientState.track);
-    idx = (idx + 1) % currentAmbientTracks.length;
-    handleAmbientTrackSelect(currentAmbientTracks[idx].fileName || currentAmbientTracks[idx].id);
-};
-
-window.handleAmbientPrevTrack = function() {
-    if (!currentAmbientTracks || currentAmbientTracks.length === 0) return;
-    let idx = currentAmbientTracks.findIndex(t => t.fileName === localAmbientState.track || t.id === localAmbientState.track);
-    idx = (idx - 1 + currentAmbientTracks.length) % currentAmbientTracks.length;
-    handleAmbientTrackSelect(currentAmbientTracks[idx].fileName || currentAmbientTracks[idx].id);
-};
-
-
-
-function renderAmbientTracks() {
-    const grid = document.getElementById('ambient-tracks-grid');
-    if (!grid) return;
-
-    if (!currentAmbientTracks || currentAmbientTracks.length === 0) {
-        currentAmbientTracks = [
-            { id: 'Ocal.mp3', fileName: 'Ocal.mp3', name: 'Ocal Theme' },
-            { id: 'ocal [usesuno.com].mp3', fileName: 'ocal [usesuno.com].mp3', name: 'Ocal Suno Beats' },
-            { id: 'ocal [usesuno.com] (1).mp3', fileName: 'ocal [usesuno.com] (1).mp3', name: 'Ocal Suno Chill' },
-            { id: 'ocal [usesuno.com] (2).mp3', fileName: 'ocal [usesuno.com] (2).mp3', name: 'Ocal Suno Focus' }
-        ];
-    }
-
-    // Attach single delegated click handler to the grid container
-    if (!grid.dataset.bound) {
-        grid.dataset.bound = 'true';
-        grid.addEventListener('click', (e) => {
-            const card = e.target.closest('.ambient-track-card');
-            if (!card) return;
-            const idx = parseInt(card.dataset.trackIndex, 10);
-            const track = currentAmbientTracks[idx];
-            if (track) {
-                handleAmbientTrackSelect(track.fileName || track.id);
-            }
-        });
-    }
-
-    // If grid already contains cards matching track count, update in-place without wiping DOM
-    const existingCards = grid.querySelectorAll('.ambient-track-card');
-    if (existingCards.length === currentAmbientTracks.length) {
-        existingCards.forEach((card, idx) => {
-            const t = currentAmbientTracks[idx];
-            const isSelected = (t && (t.fileName === localAmbientState.track || t.id === localAmbientState.track));
-            card.classList.toggle('selected', isSelected);
-            const icon = card.querySelector('.atc-icon-wrap i');
-            if (icon) icon.className = `fas ${isSelected ? 'fa-circle-play' : 'fa-music'}`;
-            const titleEl = card.querySelector('.atc-title');
-            if (titleEl) titleEl.textContent = t.name || t.fileName;
-            const sub = card.querySelector('.atc-sub');
-            if (sub) sub.textContent = isSelected ? 'Active Loop Track' : 'Click to select & loop';
-            let pill = card.querySelector('.atc-active-pill');
-            if (isSelected && !pill) {
-                const newPill = document.createElement('span');
-                newPill.className = 'atc-active-pill';
-                newPill.innerHTML = '<i class="fas fa-check"></i>';
-                card.appendChild(newPill);
-            } else if (!isSelected && pill) {
-                pill.remove();
-            }
-        });
-        return;
-    }
-
-    // Full render when track list structure changes
-    grid.innerHTML = currentAmbientTracks.map((t, idx) => {
-        const isSelected = (t.fileName === localAmbientState.track || t.id === localAmbientState.track);
-        return `
-            <div class="ambient-track-card ${isSelected ? 'selected' : ''}" data-track-index="${idx}">
-                <div class="atc-icon-wrap">
-                    <i class="fas ${isSelected ? 'fa-circle-play' : 'fa-music'}"></i>
-                </div>
-                <div class="atc-info">
-                    <span class="atc-title">${t.name || t.fileName}</span>
-                    <span class="atc-sub">${isSelected ? 'Active Loop Track' : 'Click to select & loop'}</span>
-                </div>
-                ${isSelected ? '<span class="atc-active-pill"><i class="fas fa-check"></i></span>' : ''}
-            </div>
-        `;
-    }).join('');
-}
-
-async function renderAmbientSoundSettings(s) {
-    if (!s) return;
-    if (s.ambientSound) {
-        localAmbientState = {
-            enabled: s.ambientSound.enabled === true,
-            track: s.ambientSound.track || 'Ocal.mp3',
-            volume: typeof s.ambientSound.volume === 'number' ? s.ambientSound.volume : 0.35,
-            smartDucking: s.ambientSound.smartDucking !== false,
-            duckVolume: 0.0
-        };
-    }
-
-    // Load initial ducking state from main process
-    if (window.electronAPI && window.electronAPI.invoke) {
-        try {
-            localAmbientState.isDucked = await window.electronAPI.invoke('get-ambient-ducking-state');
-        } catch (e) {}
-    }
-
-    // Load available tracks from main process
-    if (window.electronAPI && window.electronAPI.getAmbientTracks) {
-        try {
-            const tracks = await window.electronAPI.getAmbientTracks();
-            if (Array.isArray(tracks) && tracks.length > 0) {
-                currentAmbientTracks = tracks;
-            }
-        } catch (e) {}
-    }
-
-    renderAmbientTracks();
-    updateAmbientUIState();
-
-    // Volume Slider & Label
-    const volPercent = Math.round(localAmbientState.volume * 100);
-    const slider = document.getElementById('ambient-volume-slider');
-    if (slider) {
-        slider.value = volPercent;
-        slider.style.setProperty('--slider-fill', `${volPercent}%`);
-    }
-    const badge = document.getElementById('ambient-volume-percent-badge');
-    if (badge) badge.textContent = volPercent === 0 ? 'Mute' : `${volPercent}%`;
-
-    const icon = document.getElementById('ambient-vol-icon');
-    if (icon) {
-        icon.className = volPercent === 0 ? 'fas fa-volume-xmark' : (volPercent <= 50 ? 'fas fa-volume-low' : 'fas fa-volume-high');
-        icon.title = volPercent === 0 ? 'Click to Unmute' : 'Click to Mute';
-    }
-
-    const labelEl = document.getElementById('ambient-volume-val-label');
-    if (labelEl) labelEl.textContent = getVolumeDescription(volPercent);
-    const pills = document.querySelectorAll('#ambient-volume-pills .specials-preset-pill');
-    pills.forEach(p => {
-        p.classList.toggle('active', Number(p.getAttribute('data-vol')) === volPercent);
-    });
-
-    // Smart ducking checkbox
-    const duckingCb = document.getElementById('ambient-ducking-toggle-cb');
-    if (duckingCb) duckingCb.checked = localAmbientState.smartDucking;
 }
 
 // ── Page Effects & Visual Shaders Studio Handlers ───────────────────────
@@ -5527,512 +3550,198 @@ try {
 // ── Ocal Connect (Desktop <-> Mobile Sync) UI Controller ──────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
 
-let _currentSyncStatus = null;
+const connectPage = document.querySelector('#sync .link-page');
+const linkEl = id => document.getElementById('link-' + id);
+const connectApi = window.electronAPI;
+let connectStatus = null;
+let statusRevision = 0;
+let connectTimer;
+let messageTimer;
+let previousQr;
+let openPages = [];
 
-function _getSafeQrSvg(uri, size = 220) {
-    const fn = (typeof window !== 'undefined' && window.generateQrSvg) ||
-               (typeof globalThis !== 'undefined' && globalThis.generateQrSvg) ||
-               (typeof generateQrSvg === 'function' ? generateQrSvg : null);
-    if (typeof fn === 'function') {
-        try {
-            return fn(uri, size);
-        } catch (e) {
-            console.warn('[SyncUI] QR generation error:', e);
-        }
+function filterConnectSettings(query) {
+    for (const card of connectPage.querySelectorAll('article')) {
+        const text = Array.from(card.querySelectorAll('h2,button,p,summary,.link-category'))
+            .map(node => node.textContent + ' ' + (node.getAttribute('aria-label') || '')).join(' ');
+        card.hidden = !('ocal connect sync ' + text.toLowerCase()).includes(query);
     }
-    return '';
+    linkEl('empty').hidden = !!connectPage.querySelector('article:not([hidden])');
 }
 
-function _renderDefaultSyncState() {
-    const fallbackPin = '849204';
-    const fallbackIp = '127.0.0.1';
-    const fallbackPort = 9876;
-    const fallbackUri = `ocal-sync://${fallbackIp}:${fallbackPort}?pin=${fallbackPin}&name=Ocal%20PC`;
-    const qrSvg = _getSafeQrSvg(fallbackUri, 220);
-    renderOcalSyncUI({
-        running: true,
-        isRunning: true,
-        pin: fallbackPin,
-        pairingPin: fallbackPin,
-        lanIp: fallbackIp,
-        host: fallbackIp,
-        port: fallbackPort,
-        qrSvg: qrSvg,
-        paired: false,
-        pairedDevice: null,
-        deviceName: 'Ocal PC (Windows)'
-    });
+function connectFeedback(text) {
+    clearTimeout(messageTimer);
+    linkEl('feedback').hidden = !text;
+    linkEl('feedback').textContent = text;
+    messageTimer = setTimeout(() => { linkEl('feedback').hidden = true; }, 3500);
+}
+
+function available(id, enabled) {
+    const control = linkEl(id);
+    control.dataset.available = String(enabled);
+    control.disabled = !enabled || control.hasAttribute('aria-busy');
+}
+
+function updateSendTab() {
+    available('send', !linkEl('tabs').disabled && linkEl('tabs').value !== '');
+}
+linkEl('tabs').onchange = updateSendTab;
+
+async function refreshShareableTabs() {
+    let tabs = [];
+    try {
+        const result = await connectApi.invoke('get-open-tabs');
+        tabs = (result?.tabs || []).filter(tab => /^https?:\/\//i.test(tab.url));
+    } catch {}
+    if (!connectTimer || !connectStatus?.paired) return;
+    const picker = linkEl('tabs');
+    if (JSON.stringify(openPages) !== JSON.stringify(tabs) || !tabs.length) {
+        const selected = openPages.find(tab => String(tab.id) === picker.value);
+        openPages = tabs;
+        picker.replaceChildren(new Option(tabs.length ? 'Choose a tab' : 'No web tabs open', ''));
+        for (const tab of tabs) picker.add(new Option(tab.title || tab.url, tab.id));
+        if (selected && tabs.some(t => t.id === selected.id && t.url === selected.url)) picker.value = selected.id;
+    }
+    picker.disabled = !tabs.length;
+    updateSendTab();
+}
+
+function renderConnect(status) {
+    const running = Boolean(status?.running ?? status?.isRunning);
+    const device = status?.pairedDevice;
+    const paired = Boolean(status?.paired ?? device);
+    const host = status?.lanIp || status?.host;
+    const port = Number(status?.port);
+    const hasPort = Number.isInteger(port) && port > 0 && port <= 65535;
+    const address = running && host && hasPort ? 'http://' + host + ':' + port : '';
+    const pin = String(status?.pairingPin || status?.pin || '');
+    const canPair = Boolean(address && /^\d{6}$/.test(pin));
+    const uri = canPair ? status.pairingUri || 'ocal-sync://' + host + ':' + port + '?' +
+        new URLSearchParams({pin, name: status.deviceName || 'Ocal PC', token: status.token || ''}) : '';
+    connectStatus = { paired: running && paired, address, port, pin, uri };
+    linkEl('state').textContent = !status ? 'Service unavailable' : !running ? 'Service stopped' : paired ? 'Paired' : 'Ready to pair';
+    linkEl('pin').textContent = canPair ? pin : '—';
+    linkEl('address').textContent = address || 'Address unavailable';
+    linkEl('port').textContent = hasPort ? port : '—';
+    linkEl('name').textContent = paired ? device?.name || 'Ocal Mobile' : status ? 'No phone paired' : 'Device status unavailable';
+    const lastSeen = device?.lastSeen ? new Date(device.lastSeen) : null;
+    linkEl('detail').textContent = paired
+        ? [device?.ip, lastSeen && 'Last seen ' + lastSeen.toLocaleString()].filter(Boolean).join(' · ') || 'Paired device'
+        : running ? 'Pair a phone to send tabs and clipboard text.' : 'Refresh the connection to check again.';
+    linkEl('unpair').hidden = !paired;
+    const svg = canPair && status.qrSvg;
+    const image = linkEl('image');
+    if (svg !== previousQr) {
+        previousQr = svg;
+        const hasQr = Boolean(svg && !svg.includes('<text') && /<(rect|path)\b/.test(svg));
+        image.hidden = !hasQr;
+        linkEl('placeholder').hidden = hasQr;
+        if (hasQr) image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        else image.removeAttribute('src');
+    }
+    linkEl('placeholder').textContent = canPair ? 'Pair with the PIN' : 'QR unavailable';
+    available('new', running);
+    available('copy-pin', canPair);
+    available('copy-uri', Boolean(uri));
+    available('copy-url', Boolean(address));
+    available('command', hasPort);
+    available('firewall', hasPort);
+    available('clipboard', connectStatus.paired);
+    available('all', connectStatus.paired);
+    if (connectStatus.paired) refreshShareableTabs();
+    else {
+        openPages = [];
+        linkEl('tabs').replaceChildren(new Option('Choose a tab', ''));
+        linkEl('tabs').disabled = true;
+        updateSendTab();
+    }
 }
 
 async function refreshOcalSyncUI() {
-    // 1. Immediately render an active QR code & PIN so the user never sees a stuck spinner
-    if (!_currentSyncStatus) {
-        _renderDefaultSyncState();
-    }
-    if (!window.electronAPI || !window.electronAPI.syncGetStatus) {
-        return;
-    }
-    try {
-        const st = await window.electronAPI.syncGetStatus();
-        if (st) {
-            _currentSyncStatus = st;
-            renderOcalSyncUI(st);
-        }
-    } catch (e) {
-        console.warn('[SyncUI] Failed to get live sync status, maintaining optimistic view:', e);
-        if (!_currentSyncStatus) _renderDefaultSyncState();
+    const revision = ++statusRevision;
+    let status;
+    try { status = await connectApi.syncGetStatus(); } catch {}
+    if (revision === statusRevision && connectTimer) renderConnect(status);
+}
+
+function setConnectVisible(visible) {
+    if (visible && !connectTimer) {
+        connectTimer = setInterval(refreshOcalSyncUI, 6000);
+        refreshOcalSyncUI();
+    } else if (!visible && connectTimer) {
+        clearInterval(connectTimer);
+        connectTimer = null;
+        statusRevision++;
+        renderConnect(null);
+        connectFeedback('');
     }
 }
 
-function renderOcalSyncUI(st) {
-    if (!st) return;
-
-    // 1. QR Code Container (native SVG from syncServer or dynamic client-side fallback)
-    const qrContainer = document.getElementById('sync-qr-container');
-    let qrSvg = st.qrSvg;
-    if (!qrSvg) {
-        const pairingUri = st.pairingUri || `ocal-sync://${st.lanIp || st.host || '127.0.0.1'}:${st.port || 9876}?pin=${st.pairingPin || st.pin || '849204'}&name=${encodeURIComponent(st.deviceName || 'Ocal PC')}&token=${st.token || ''}`;
-        qrSvg = _getSafeQrSvg(pairingUri, 220);
+connectApi.onSyncStatusChanged?.(status => {
+    if (connectTimer) {
+        statusRevision++;
+        renderConnect(status);
     }
-    if (qrContainer && qrSvg) {
-        qrContainer.innerHTML = qrSvg;
-    }
+});
 
-    // 2. PIN Display
-    const pin = String(st.pairingPin || st.pin || '------');
-    const pinBoxes = document.getElementById('sync-pin-boxes');
-    if (pinBoxes) {
-        pinBoxes.innerHTML = pin.split('').map(d => `<span class="sync-pin-digit">${d}</span>`).join('');
-    }
-    const pinDisplay = document.getElementById('sync-pin-display');
-    if (pinDisplay) {
-        pinDisplay.textContent = pin;
-    }
-
-    // 3. IP / URL Display
-    const ipDisplay = document.getElementById('sync-ip-display');
-    const lanIp = st.lanIp || st.host || '127.0.0.1';
-    const port = st.port || 9876;
-    if (ipDisplay) {
-        ipDisplay.textContent = `http://${lanIp}:${port}`;
-    }
-
-    // 4. Header stats
-    const statStatus = document.getElementById('sync-stat-status');
-    const statPort = document.getElementById('sync-stat-port');
-    const statDevice = document.getElementById('sync-stat-device');
-    const statBadge = document.getElementById('sync-stat-badge');
-    const headerPillText = document.getElementById('sync-header-pill-text');
-
-    if (statPort) statPort.textContent = `Port ${port}`;
-
-    const isPaired = !!(st.pairedDevice || st.paired);
-    const isRunning = (st.running !== false && st.isRunning !== false);
-
-    if (statStatus) {
-        statStatus.textContent = isPaired ? 'Connected' : (isRunning ? 'Listening' : 'Stopped');
-        statStatus.style.color = isPaired ? 'var(--accent)' : (isRunning ? 'var(--accent)' : '#ef4444');
-    }
-    if (statDevice) {
-        statDevice.textContent = isPaired ? ((st.pairedDevice && st.pairedDevice.name) || 'Mobile App') : 'None';
-    }
-    if (statBadge) {
-        statBadge.className = isPaired ? 'home-badge home-badge-lime' : 'home-badge';
-        statBadge.textContent = isPaired ? 'Online' : 'Mobile Device';
-    }
-    if (headerPillText) {
-        headerPillText.textContent = isPaired ? 'Mobile Linked' : 'Local LAN Bridge';
-    }
-
-    // 5. Device Card Details
-    const deviceName = document.getElementById('sync-device-name');
-    const deviceSub = document.getElementById('sync-device-sub');
-    const statusPill = document.getElementById('sync-status-pill');
-    const sendTabBtn = document.getElementById('sync-send-tab-btn');
-    const sendClipBtn = document.getElementById('sync-send-clipboard-btn');
-    const triggerAllBtn = document.getElementById('sync-trigger-all-btn');
-    const unpairBtn = document.getElementById('sync-unpair-btn');
-    const deviceIconI = document.getElementById('sync-device-icon-i');
-
-    if (isPaired) {
-        const dev = st.pairedDevice || {};
-        if (deviceName) deviceName.textContent = dev.name || 'Ocal Mobile Android';
-        if (deviceSub) {
-            const lastSync = st.lastSyncTime ? new Date(st.lastSyncTime).toLocaleTimeString() : 'Just now';
-            deviceSub.textContent = `IP: ${dev.ip || 'Local Network'} · Last Synced: ${lastSync}`;
-        }
-        if (statusPill) {
-            statusPill.textContent = 'Linked';
-            statusPill.style.background = 'color-mix(in srgb, var(--accent) 15%, transparent)';
-            statusPill.style.color = 'var(--accent)';
-            statusPill.style.borderColor = 'color-mix(in srgb, var(--accent) 35%, transparent)';
-        }
-        if (deviceIconI) {
-            deviceIconI.className = 'fas fa-mobile-screen-button';
-        }
-        if (sendTabBtn) sendTabBtn.disabled = false;
-        if (sendClipBtn) sendClipBtn.disabled = false;
-        if (triggerAllBtn) triggerAllBtn.disabled = false;
-        if (unpairBtn) unpairBtn.style.display = 'inline-flex';
-    } else {
-        if (deviceName) deviceName.textContent = 'Awaiting Connection...';
-        if (deviceSub) deviceSub.textContent = 'Open Ocal Mobile → Settings → Ocal Connect';
-        if (statusPill) {
-            statusPill.textContent = 'Unpaired';
-            statusPill.style.background = '';
-            statusPill.style.color = '';
-            statusPill.style.borderColor = '';
-        }
-        if (deviceIconI) {
-            deviceIconI.className = 'fas fa-satellite-dish';
-        }
-        if (sendTabBtn) sendTabBtn.disabled = true;
-        if (sendClipBtn) sendClipBtn.disabled = true;
-        if (triggerAllBtn) triggerAllBtn.disabled = true;
-        if (unpairBtn) unpairBtn.style.display = 'none';
-    }
-}
-
-function initOcalSyncEventListeners() {
-    // Regenerate PIN button
-    const regenBtn = document.getElementById('sync-regenerate-pin-btn');
-    if (regenBtn) {
-        regenBtn.addEventListener('click', async () => {
-            regenBtn.classList.add('spinning');
-            try {
-                if (window.electronAPI && window.electronAPI.syncRegeneratePin) {
-                    const newSt = await window.electronAPI.syncRegeneratePin();
-                    _currentSyncStatus = newSt;
-                    renderOcalSyncUI(newSt);
-                }
-            } catch (e) {
-                console.warn('Failed to regenerate PIN:', e);
-            } finally {
-                setTimeout(() => regenBtn.classList.remove('spinning'), 600);
-            }
-        });
-    }
-
-    // Generate QR Code / PIN button
-    const regenQrBtn = document.getElementById('sync-regen-qr-btn');
-    if (regenQrBtn) {
-        regenQrBtn.addEventListener('click', async () => {
-            if (!window.electronAPI || !window.electronAPI.syncRegeneratePin) return;
-            const orig = regenQrBtn.innerHTML;
-            regenQrBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Generating...</span>';
-            try {
-                const st = await window.electronAPI.syncRegeneratePin();
-                if (st) {
-                    _currentSyncStatus = st;
-                    renderOcalSyncUI(st);
-                }
-                // Automatically run firewall check/setup when user asks to generate QR code!
-                if (window.electronAPI.syncSetupFirewall) {
-                    window.electronAPI.syncSetupFirewall();
-                }
-                regenQrBtn.innerHTML = '<i class="fas fa-check" style="color: var(--accent);"></i> <span>QR Generated!</span>';
-            } catch (e) {
-                console.error('[SyncUI] Error generating QR code:', e);
-                regenQrBtn.innerHTML = '<i class="fas fa-circle-exclamation"></i> <span>Failed</span>';
-            }
-            setTimeout(() => { regenQrBtn.innerHTML = orig; }, 1800);
-        });
-    }
-
-    // Run Firewall Setup button
-    const runFwBtn = document.getElementById('sync-run-firewall-btn');
-    if (runFwBtn) {
-        runFwBtn.addEventListener('click', async () => {
-            if (!window.electronAPI || !window.electronAPI.syncSetupFirewall) return;
-            const orig = runFwBtn.innerHTML;
-            runFwBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Launching...</span>';
-            try {
-                await window.electronAPI.syncSetupFirewall();
-                runFwBtn.innerHTML = '<i class="fas fa-check"></i> <span>Firewall Configured!</span>';
-            } catch (e) {
-                runFwBtn.innerHTML = '<i class="fas fa-circle-exclamation"></i> <span>Prompt Closed</span>';
-            }
-            setTimeout(() => { runFwBtn.innerHTML = orig; }, 2500);
-        });
-    }
-
-    // Copy PIN button
-    const copyPinBtn = document.getElementById('sync-copy-pin-btn');
-    if (copyPinBtn) {
-        copyPinBtn.addEventListener('click', () => {
-            const pin = _currentSyncStatus ? (_currentSyncStatus.pairingPin || _currentSyncStatus.pin) : null;
-            if (pin) {
-                navigator.clipboard.writeText(String(pin));
-                const orig = copyPinBtn.innerHTML;
-                copyPinBtn.innerHTML = '<i class="fas fa-check" style="color: var(--accent);"></i> <span>Copied!</span>';
-                setTimeout(() => { copyPinBtn.innerHTML = orig; }, 1800);
-            }
-        });
-    }
-
-    // Copy Link button
-    const copyLinkBtn = document.getElementById('sync-copy-link-btn');
-    if (copyLinkBtn) {
-        copyLinkBtn.addEventListener('click', () => {
-            if (_currentSyncStatus) {
-                const uri = _currentSyncStatus.pairingUri || `http://${_currentSyncStatus.lanIp || '127.0.0.1'}:${_currentSyncStatus.port || 9876}`;
-                navigator.clipboard.writeText(uri);
-                const orig = copyLinkBtn.innerHTML;
-                copyLinkBtn.innerHTML = '<i class="fas fa-check" style="color: var(--accent);"></i> <span>Copied!</span>';
-                setTimeout(() => { copyLinkBtn.innerHTML = orig; }, 1800);
-            }
-        });
-    }
-
-    // Copy IP button
-    const copyIpBtn = document.getElementById('sync-copy-ip-btn');
-    if (copyIpBtn) {
-        copyIpBtn.addEventListener('click', () => {
-            if (_currentSyncStatus) {
-                const url = `http://${_currentSyncStatus.lanIp || '127.0.0.1'}:${_currentSyncStatus.port || 9876}`;
-                navigator.clipboard.writeText(url);
-                copyIpBtn.textContent = 'Copied!';
-                setTimeout(() => { copyIpBtn.textContent = 'Copy URL'; }, 1800);
-            }
-        });
-    }
-
-    // Copy Firewall Fix Command
-    const copyFwBtn = document.getElementById('sync-copy-firewall-btn');
-    if (copyFwBtn) {
-        copyFwBtn.addEventListener('click', () => {
-            const cmd = 'New-NetFirewallRule -DisplayName "Ocal Connect Sync Server" -Direction Inbound -LocalPort 9876 -Protocol TCP -Action Allow';
-            navigator.clipboard.writeText(cmd);
-            const orig = copyFwBtn.innerHTML;
-            copyFwBtn.innerHTML = '<i class="fas fa-check" style="color: var(--accent);"></i> <span>Command Copied!</span>';
-            setTimeout(() => { copyFwBtn.innerHTML = orig; }, 2000);
-        });
-    }
-
-    // Send active tab button
-    const sendTabBtn = document.getElementById('sync-send-tab-btn');
-    if (sendTabBtn) {
-        sendTabBtn.addEventListener('click', async () => {
-            if (!window.electronAPI || !window.electronAPI.syncSendTab) return;
-            const orig = sendTabBtn.innerHTML;
-            sendTabBtn.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size: 16px;"></i> <div><span>Sending Tab to Phone...</span></div>';
-            try {
-                const res = await window.electronAPI.syncSendTab();
-                if (res && res.success) {
-                    sendTabBtn.innerHTML = '<i class="fas fa-check" style="font-size: 16px; color: var(--accent);"></i> <div><span>Tab Sent Successfully!</span></div>';
-                } else {
-                    sendTabBtn.innerHTML = '<i class="fas fa-circle-exclamation" style="font-size: 16px;"></i> <div><span>Send Failed</span></div>';
-                }
-            } catch (e) {
-                sendTabBtn.innerHTML = '<i class="fas fa-circle-exclamation" style="font-size: 16px;"></i> <div><span>Error Sending</span></div>';
-            }
-            setTimeout(() => { sendTabBtn.innerHTML = orig; }, 2200);
-        });
-    }
-
-    // Push clipboard button
-    const sendClipBtn = document.getElementById('sync-send-clipboard-btn');
-    if (sendClipBtn) {
-        sendClipBtn.addEventListener('click', async () => {
-            if (!window.electronAPI || !window.electronAPI.syncSendClipboard) return;
-            const orig = sendClipBtn.innerHTML;
-            sendClipBtn.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size: 16px;"></i> <div><span>Pushing Clipboard...</span></div>';
-            try {
-                const res = await window.electronAPI.syncSendClipboard();
-                if (res && res.success) {
-                    sendClipBtn.innerHTML = '<i class="fas fa-check" style="font-size: 16px; color: var(--accent);"></i> <div><span>Clipboard Pushed to Phone!</span></div>';
-                } else {
-                    sendClipBtn.innerHTML = '<i class="fas fa-circle-exclamation" style="font-size: 16px;"></i> <div><span>Failed</span></div>';
-                }
-            } catch (e) {
-                sendClipBtn.innerHTML = '<i class="fas fa-circle-exclamation" style="font-size: 16px;"></i> <div><span>Error</span></div>';
-            }
-            setTimeout(() => { sendClipBtn.innerHTML = orig; }, 2200);
-        });
-    }
-
-    // Trigger full sync button
-    const triggerAllBtn = document.getElementById('sync-trigger-all-btn');
-    if (triggerAllBtn) {
-        triggerAllBtn.addEventListener('click', async () => {
-            if (!window.electronAPI || !window.electronAPI.syncTriggerSync) return;
-            const orig = triggerAllBtn.innerHTML;
-            triggerAllBtn.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size: 16px;"></i> <div><span>Requesting Full Sync...</span></div>';
-            try {
-                await window.electronAPI.syncTriggerSync();
-                triggerAllBtn.innerHTML = '<i class="fas fa-check" style="font-size: 16px; color: var(--accent);"></i> <div><span>Full Sync Triggered!</span></div>';
-            } catch (e) {
-                triggerAllBtn.innerHTML = '<i class="fas fa-circle-exclamation" style="font-size: 16px;"></i> <div><span>Sync Error</span></div>';
-            }
-            setTimeout(() => { triggerAllBtn.innerHTML = orig; }, 2200);
-        });
-    }
-
-    // Unpair button
-    const unpairBtn = document.getElementById('sync-unpair-btn');
-    if (unpairBtn) {
-        unpairBtn.addEventListener('click', async () => {
-            if (!confirm('Are you sure you want to disconnect this mobile device?')) return;
-            if (window.electronAPI && window.electronAPI.syncUnpair) {
-                await window.electronAPI.syncUnpair();
-                refreshOcalSyncUI();
-            }
-        });
-    }
-
-    // Listen to real-time status push from main process
-    if (window.electronAPI && window.electronAPI.onSyncStatusChanged) {
-        window.electronAPI.onSyncStatusChanged((status) => {
-            _currentSyncStatus = status;
-            renderOcalSyncUI(status);
-        });
-    }
-}
-
-// Hook into showSection to auto-refresh when sync tab is selected
-const _origShowSection = typeof showSection === 'function' ? showSection : null;
-if (_origShowSection) {
-    window.showSection = function(id) {
-        _origShowSection(id);
-        if (id === 'sync') {
-            refreshOcalSyncUI();
+function connectAction(id, action, success) {
+    const button = linkEl(id);
+    button.onclick = async () => {
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        try {
+            const result = await action();
+            if (result === false || result?.success === false) throw new Error();
+            if (success && result !== null) connectFeedback(success);
+        } catch {
+            connectFeedback('Could not complete this action. Check your connection and try again.');
+        } finally {
+            button.removeAttribute('aria-busy');
+            button.disabled = button.dataset.available === 'false';
+            if (connectTimer && id !== 'refresh' && !id.startsWith('copy-')) refreshOcalSyncUI();
         }
     };
 }
 
-// Initialize on DOM ready
-document.addEventListener('DOMContentLoaded', () => {
-    initOcalSyncEventListeners();
-    refreshOcalSyncUI();
-});
-
-// ══════════════════════════════════════════════════════════════════════════
-// SHORTCUT TASK EXECUTION & KEYBOARD INTERACTION
-// ══════════════════════════════════════════════════════════════════════════
-window.executeShortcutTask = function(action, btn) {
-    if (btn) {
-        btn.classList.add('executed');
-        const origHTML = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-check"></i><span>Executed</span>';
-        setTimeout(() => {
-            btn.classList.remove('executed');
-            btn.innerHTML = origHTML;
-        }, 1200);
+connectAction('refresh', refreshOcalSyncUI);
+connectAction('new', async () => {
+    const status = await connectApi.syncRegeneratePin();
+    if (!status) throw new Error();
+    if (connectTimer) {
+        statusRevision++;
+        renderConnect(status);
     }
+}, 'Pairing code updated.');
+connectAction('copy-pin', () => navigator.clipboard.writeText(connectStatus.pin), 'PIN copied.');
+connectAction('copy-uri', () => navigator.clipboard.writeText(connectStatus.uri), 'Pairing link copied.');
+connectAction('copy-url', () => navigator.clipboard.writeText(connectStatus.address), 'Address copied.');
+connectAction('send', () => {
+    const tab = openPages.find(tab => String(tab.id) === linkEl('tabs').value);
+    return tab ? connectApi.syncSendTab(tab.url, tab.title) : false;
+}, 'Tab sent to Ocal Connect.');
+connectAction('clipboard', () => connectApi.syncSendClipboard(), 'Clipboard sent to Ocal Connect.');
+connectAction('all', () => connectApi.syncTriggerSync(), 'Sync requested.');
+connectAction('unpair', () => confirm('Disconnect your paired devices from this PC?') ? connectApi.syncUnpair() : null);
+connectAction('firewall', () => connectApi.syncSetupFirewall(), 'Firewall setup completed.');
+connectAction('command', () => navigator.clipboard.writeText(
+    'New-NetFirewallRule -DisplayName "Ocal Connect Sync Server" -Direction Inbound -LocalPort ' +
+    connectStatus.port + ' -Protocol TCP -Action Allow'
+), 'Command copied.');
 
-    try {
-        if (!window.electronAPI) return;
-        switch (action) {
-            case 'new-tab':
-                if (typeof window.electronAPI.newTab === 'function') {
-                    window.electronAPI.newTab('ocal://newtab');
-                } else {
-                    window.electronAPI.send('new-tab');
-                }
-                break;
-            case 'close-tab':
-                if (typeof window.electronAPI.closeTab === 'function') {
-                    window.electronAPI.closeTab();
-                } else {
-                    window.electronAPI.send('close-tab');
-                }
-                break;
-            case 'reopen-tab':
-                window.electronAPI.send('reopen-closed-tab');
-                break;
-            case 'reload':
-                if (typeof window.electronAPI.reload === 'function') {
-                    window.electronAPI.reload();
-                } else {
-                    window.location.reload();
-                }
-                break;
-            case 'back':
-                if (typeof window.electronAPI.goBack === 'function') {
-                    window.electronAPI.goBack();
-                } else {
-                    window.history.back();
-                }
-                break;
-            case 'forward':
-                if (typeof window.electronAPI.goForward === 'function') {
-                    window.electronAPI.goForward();
-                } else {
-                    window.history.forward();
-                }
-                break;
-            case 'focus-address-bar':
-                window.electronAPI.send('focus-omnibox');
-                break;
-            case 'toggle-sidebar':
-                window.electronAPI.send('toggle-sidebar');
-                break;
-            case 'settings':
-                if (typeof showSection === 'function') showSection('search');
-                break;
-            case 'devtools':
-                window.electronAPI.send('toggle-devtools');
-                break;
-            case 'history':
-                window.electronAPI.send('open-history');
-                break;
-            case 'downloads':
-                window.electronAPI.send('open-downloads');
-                break;
-            case 'ai-copilot':
-                window.electronAPI.send('toggle-ai-sidebar');
-                break;
-            case 'web-intel':
-                window.electronAPI.send('open-ai-web');
-                break;
-            case 'split-screen':
-                window.electronAPI.send('toggle-split-screen');
-                break;
-            case 'bookmark':
-                window.electronAPI.send('toggle-bookmark');
-                break;
-            case 'print':
-                if (typeof window.electronAPI.print === 'function') {
-                    window.electronAPI.print();
-                } else {
-                    window.electronAPI.send('print-document');
-                }
-                break;
-            case 'fullscreen':
-                window.electronAPI.send('window-maximize');
-                break;
-            default:
-                console.log('Shortcut task triggered:', action);
-        }
-    } catch (err) {
-        console.warn('executeShortcutTask error:', err);
-    }
-};
-
-window.addEventListener('keydown', (e) => {
-    const shortcutsSection = document.getElementById('shortcuts');
-    if (!shortcutsSection || !shortcutsSection.classList.contains('active')) return;
-
-    const parts = [];
-    if (e.ctrlKey) parts.push('ctrl');
-    if (e.altKey) parts.push('alt');
-    if (e.shiftKey) parts.push('shift');
-    if (e.metaKey) parts.push('meta');
-    
-    let key = e.key.toLowerCase();
-    if (!['control', 'alt', 'shift', 'meta'].includes(key)) {
-        parts.push(key);
-        const combo = parts.join('+');
-        const matchRow = document.querySelector(`.shortcut-row-item[data-shortcut="${combo}"]`);
-        if (matchRow) {
-            matchRow.classList.add('shortcut-active-pulse');
-            const runBtn = matchRow.querySelector('.shortcut-run-btn');
-            if (runBtn) {
-                runBtn.classList.add('executed');
-                setTimeout(() => runBtn.classList.remove('executed'), 1000);
-            }
-            setTimeout(() => matchRow.classList.remove('shortcut-active-pulse'), 800);
-        }
+// Highlight matching keys without intercepting browser shortcuts.
+window.addEventListener('keydown', event => {
+    if (!document.getElementById('shortcuts').classList.contains('active') || event.repeat) return;
+    const keys = [];
+    if (shortcutPrimary === 'Cmd' ? event.metaKey : event.ctrlKey) keys.push('Ctrl');
+    if (event.altKey) keys.push('Alt');
+    if (event.shiftKey) keys.push('Shift');
+    keys.push(event.key);
+    const combo = normalizeShortcut(keys.join('+'));
+    for (const row of shortcutPage.querySelectorAll('.keys-row:not([hidden])')) {
+        if (!row.dataset.combo.split('|').some(value => normalizeShortcut(value) === combo)) continue;
+        row.classList.add('keys-match');
+        clearTimeout(row.highlightTimer);
+        row.highlightTimer = setTimeout(() => row.classList.remove('keys-match'), 700);
     }
 });
 

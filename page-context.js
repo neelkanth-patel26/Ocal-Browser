@@ -1,28 +1,31 @@
-// Page Context Menu Logic - Modern, Shadowless, Home Page Matching Bento Aesthetic
-
 const container = document.getElementById('page-context-container');
 let currentContextData = null;
 
 function addOption(parent, label, icon, shortcut, onClick, extraClass = '', disabled = false) {
-    const opt = document.createElement('div');
-    opt.className = `menu-option ${extraClass} ${disabled ? 'disabled' : ''}`.trim();
+    const opt = document.createElement('button');
+    opt.type = 'button';
+    opt.disabled = disabled;
+    opt.className = ('menu-option ' + extraClass).trim();
 
-    let iconHtml = '';
-    if (icon) {
-        if (icon.startsWith('fab ') || icon.startsWith('fas ') || icon.startsWith('fa-')) {
-            const cls = icon.includes(' ') ? icon : `fas ${icon}`;
-            iconHtml = `<div class="menu-icon-wrap"><i class="${cls}"></i></div>`;
-        } else {
-            iconHtml = `<div class="menu-icon-wrap"><i>${icon}</i></div>`;
-        }
-    } else {
-        iconHtml = `<div class="menu-icon-wrap"></div>`;
+    const glyph = document.createElement('span');
+    glyph.className = 'menu-icon-wrap';
+    glyph.setAttribute('aria-hidden', 'true');
+    const symbol = document.createElement('i');
+    symbol.className = icon.includes(' ') ? icon : 'fas ' + icon;
+    glyph.append(symbol);
+
+    const caption = document.createElement('span');
+    caption.className = 'menu-label';
+    caption.textContent = label;
+    opt.append(glyph, caption);
+    if (shortcut) {
+        const keys = document.createElement('span');
+        keys.className = 'menu-shortcut';
+        const kbd = document.createElement('kbd');
+        kbd.textContent = shortcut;
+        keys.append(kbd);
+        opt.append(keys);
     }
-
-    const labelHtml = `<span class="menu-label">${label}</span>`;
-    const shortcutHtml = shortcut ? `<span class="menu-shortcut"><kbd>${shortcut}</kbd></span>` : '';
-
-    opt.innerHTML = `${iconHtml}${labelHtml}${shortcutHtml}`;
 
     if (!disabled) {
         opt.onclick = (e) => {
@@ -150,7 +153,9 @@ window.electronAPI?.on?.('render-page-context', (event, data) => {
         addOption(container, 'Redo', 'fa-rotate-right', 'Ctrl+Y', () => sendAction('redo'));
         addSeparator(container);
         addOption(container, 'Cut', 'fa-scissors', 'Ctrl+X', () => sendAction('cut'));
-        addOption(container, 'Copy', 'fa-copy', 'Ctrl+C', () => sendAction('copy'));
+        if (!data.selectionText?.trim()) {
+            addOption(container, 'Copy', 'fa-copy', 'Ctrl+C', () => sendAction('copy'));
+        }
         addOption(container, 'Paste', 'fa-paste', 'Ctrl+V', () => sendAction('paste'));
         addOption(container, 'Paste and Match Style', 'fa-file-lines', 'Ctrl+Shift+V', () => sendAction('paste-and-match-style'));
         addSeparator(container);
@@ -184,47 +189,19 @@ window.electronAPI?.on?.('render-page-context', (event, data) => {
         });
     }
 
-    // Measure required size and send resize IPC
-    requestAnimationFrame(() => {
-        let maxRowWidth = 0;
-        const options = document.querySelectorAll('.menu-option');
-        options.forEach(opt => {
-            const icon = opt.querySelector('.menu-icon-wrap');
-            const label = opt.querySelector('.menu-label');
-            const shortcut = opt.querySelector('.menu-shortcut');
-            const iconW = icon ? icon.offsetWidth : 18;
-            const labelW = label ? label.scrollWidth : 0;
-            const shortcutW = shortcut ? shortcut.offsetWidth : 0;
-            const totalRowW = iconW + labelW + shortcutW + 46;
-            if (totalRowW > maxRowWidth) maxRowWidth = totalRowW;
-        });
-
-        // Compute exact content height to eliminate unwanted gaps
-        let totalItemsHeight = 0;
-        const children = Array.from(container.children);
-        children.forEach(child => {
-            const style = window.getComputedStyle(child);
-            const marginTop = parseFloat(style.marginTop) || 0;
-            const marginBottom = parseFloat(style.marginBottom) || 0;
-            totalItemsHeight += child.offsetHeight + marginTop + marginBottom;
-        });
-
-        const gap = 2 * Math.max(0, children.length - 1);
-        const containerPaddingAndBorder = 12; // 5px top + 5px bottom + 2px border
-        const calculatedContentHeight = totalItemsHeight + gap + containerPaddingAndBorder;
-
-        const rectHeight = container.getBoundingClientRect().height;
-        const actualMenuHeight = (rectHeight > 0 && rectHeight < calculatedContentHeight + 10) 
-            ? rectHeight 
-            : calculatedContentHeight;
-
-        const neededWidth = Math.max(maxRowWidth + 14, 260);
-        // Add 8px for body padding (4px top + 4px bottom) + 2px buffer
-        const neededHeight = Math.ceil(actualMenuHeight) + 10;
-
+    container.scrollTop = 0;
+    // Measure intrinsic content independently of the previous BrowserView bounds.
+    function resizeMenu() {
+        if (currentContextData !== data) return;
+        container.classList.add('measuring');
+        const bounds = container.getBoundingClientRect();
+        container.classList.remove('measuring');
+        const inset = 2 * parseFloat(getComputedStyle(document.body).padding);
         window.electronAPI?.send?.('resize-page-context', {
-            width: neededWidth,
-            height: neededHeight
+            width: Math.ceil(bounds.width + inset),
+            height: Math.ceil(bounds.height + inset)
         });
-    });
+    }
+    resizeMenu();
+    if (document.fonts.status === 'loading') document.fonts.ready.then(resizeMenu);
 });

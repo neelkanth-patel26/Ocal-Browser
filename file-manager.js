@@ -1829,13 +1829,12 @@ function drawRestingSpectrum() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const numBars = 32;
     const barWidth = (canvas.width / numBars) - 2;
-    const accentColor = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#15AC49';
     for (let i = 0; i < numBars; i++) {
         const x = i * (barWidth + 2);
         const barHeight = 4;
-        const y = canvas.height - barHeight;
-        ctx.fillStyle = accentColor;
-        ctx.globalAlpha = 0.22;
+        const y = (canvas.height - barHeight) / 2;
+        ctx.fillStyle = '#fff';
+        ctx.globalAlpha = 0.65;
         ctx.beginPath();
         ctx.roundRect(x, y, barWidth, barHeight, 2);
         ctx.fill();
@@ -1876,16 +1875,15 @@ function startBeatVisualizer() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             const numBars = 32;
             const barWidth = (canvas.width / numBars) - 2;
-            const accentColor = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#15AC49';
 
             for (let i = 0; i < numBars; i++) {
                 const val = dataArray[i * 2] || 0;
                 const percent = val / 255;
                 const barHeight = Math.max(4, percent * (canvas.height - 4));
                 const x = i * (barWidth + 2);
-                const y = canvas.height - barHeight;
+                const y = (canvas.height - barHeight) / 2;
 
-                ctx.fillStyle = accentColor;
+                ctx.fillStyle = '#fff';
                 ctx.globalAlpha = 0.35 + percent * 0.65;
                 ctx.beginPath();
                 ctx.roundRect(x, y, barWidth, barHeight, 3);
@@ -1914,20 +1912,13 @@ function openAudioStudio(item) {
     if (mediaModalName) mediaModalName.innerText = item.name;
     if (mediaModalIcon) mediaModalIcon.className = 'fas fa-music';
 
-    const ext = (item.extension || '').toLowerCase().replace('.', '');
-    const chipEl = document.getElementById('media-format-chip');
-    if (chipEl) {
-        if (ext === 'flac') chipEl.innerText = 'FLAC LOSSLESS';
-        else if (ext === 'wav') chipEl.innerText = 'WAV PCM AUDIO';
-        else if (ext === 'm4a' || ext === 'aac') chipEl.innerText = 'AAC HI-RES';
-        else if (ext === 'ogg' || ext === 'opus') chipEl.innerText = 'OGG OPUS';
-        else chipEl.innerText = `${ext.toUpperCase() || 'MP3'} AUDIO`;
-    }
+    const format = getExtension(item.name) || (item.extension || '').replace('.', '');
+    document.getElementById('media-format-chip').textContent = (format.toUpperCase() + ' AUDIO').trim();
 
     if (mediaModalBody) {
         mediaModalBody.innerHTML = `
             <div class="audio-spectrum-container">
-                <canvas id="media-beat-canvas" width="540" height="52" class="media-beat-canvas"></canvas>
+                <canvas id="media-beat-canvas" width="640" height="100" class="media-beat-canvas"></canvas>
             </div>
             <audio id="active-media-audio" src="${fileUrl}" preload="auto"></audio>
         `;
@@ -1994,11 +1985,8 @@ function openVideoStudio(item) {
     if (mediaModalName) mediaModalName.innerText = item.name;
     if (mediaModalIcon) mediaModalIcon.className = 'fas fa-video';
 
-    const chipEl = document.getElementById('media-format-chip');
-    if (chipEl) {
-        const ext = (item.extension || 'mp4').toLowerCase().replace('.', '');
-        chipEl.innerText = `${ext.toUpperCase()} VIDEO`;
-    }
+    const format = getExtension(item.name) || (item.extension || '').replace('.', '');
+    document.getElementById('media-format-chip').textContent = (format.toUpperCase() + ' VIDEO').trim();
 
     if (mediaModalBody) {
         mediaModalBody.innerHTML = `
@@ -2044,7 +2032,10 @@ function closeMediaModal() {
     const badge = document.querySelector('.media-icon-badge');
     if (badge) badge.classList.remove('playing');
     if (activeAudio) {
+        activeAudio.onpause = activeAudio.onplay = activeAudio.ontimeupdate = activeAudio.onloadedmetadata = null;
         activeAudio.pause();
+        audioSourceNode?.disconnect();
+        audioSourceNode = null;
         activeAudio.src = '';
         activeAudio = null;
     }
@@ -2054,6 +2045,10 @@ function closeMediaModal() {
         activeVideo = null;
     }
     stopBeatVisualizer();
+    mediaSeekBar.value = 0;
+    mediaTimeCurrent.textContent = mediaTimeDuration.textContent = '0:00';
+    mediaPlayBtn.innerHTML = '<i class="fas fa-play"></i>';
+    isSeeking = false;
     if (mediaPlayerModal) mediaPlayerModal.style.display = 'none';
 }
 
@@ -2252,6 +2247,7 @@ function initMediaStudioControls() {
     document.querySelectorAll('.eq-slider').forEach((slider, idx) => {
         slider.oninput = () => {
             const val = parseFloat(slider.value);
+            document.querySelector('.eq-preset-btn.active')?.classList.remove('active');
             const valLabel = slider.parentElement?.querySelector('.eq-val');
             if (valLabel) valLabel.innerText = (val > 0 ? '+' : '') + val;
             if (eqNodes[idx]) eqNodes[idx].gain.value = val;
@@ -2260,15 +2256,46 @@ function initMediaStudioControls() {
 }
 
 // ── PHOTO STUDIO & VIEWER ──────────────────────────────────────────────────
+const photoDefaults = { brightness: 100, contrast: 100, saturation: 100, sepia: 0, blur: 0, invert: 0, hue: 0 };
+const photoPresets = {
+    normal: {},
+    vivid: { contrast: 115, saturation: 150, brightness: 105 },
+    cinema: { contrast: 130, saturation: 80, brightness: 94, sepia: 18 },
+    bw: { saturation: 0, contrast: 125 },
+    sepia: { sepia: 90, contrast: 108 },
+    cyber: { saturation: 180, contrast: 118, hue: -45 },
+    warm: { sepia: 35, saturation: 145, hue: -15 },
+    cold: { sepia: 35, saturation: 125, hue: 165 }
+};
+
+function photoFilterCss({ brightness, contrast, saturation, sepia, blur, invert, hue }) {
+    return `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%) sepia(${sepia}%) blur(${blur}px) invert(${invert}%) hue-rotate(${hue}deg)`;
+}
+
+function selectPhotoPreset(key) {
+    if (key) photoFilters = { ...photoDefaults, ...photoPresets[key] };
+    document.querySelectorAll('.editor-chip').forEach(btn => {
+        const selected = btn.dataset.preset === key;
+        btn.classList.toggle('active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
+    });
+}
+
 function openPhotoStudio(item) {
     currentPhotoItem = item;
     const fileUrl = 'file:///' + item.path.replace(/\\/g, '/');
 
     photoTransform = { rotate: 0, flipH: 1, flipV: 1, scale: 1, panX: 0, panY: 0 };
-    photoFilters = { brightness: 100, contrast: 100, saturation: 100, sepia: 0, blur: 0, invert: 0 };
+    selectPhotoPreset('normal');
     isComparingPhoto = false;
 
-    if (editorFilename) editorFilename.innerText = item.name;
+    editorFilename.innerText = editorFilename.title = item.name;
+    document.getElementById('editor-format-tag').textContent = getExtension(item.name).toUpperCase() || 'Image';
+    document.querySelector('.dock-tab-btn[data-tab="presets"]').click();
+    document.querySelectorAll('.preset-preview').forEach(img => {
+        img.src = fileUrl;
+        img.style.filter = photoFilterCss({ ...photoDefaults, ...photoPresets[img.parentElement.dataset.preset] });
+    });
     const dimText = document.getElementById('photo-dim-text');
     const sizeText = document.getElementById('photo-size-text');
     const detailPath = document.getElementById('detail-path');
@@ -2323,6 +2350,7 @@ function syncPhotoSlidersUi() {
 function applyPhotoTransforms() {
     if (!editorImgTarget) return;
 
+    editorImgTarget.classList.toggle('quarter-turn', !isComparingPhoto && photoTransform.rotate % 180 !== 0);
     if (isComparingPhoto) {
         editorImgTarget.style.transform = 'translate(0px, 0px) scale(1) rotate(0deg)';
         editorImgTarget.style.filter = 'none';
@@ -2330,16 +2358,65 @@ function applyPhotoTransforms() {
     }
 
     const { rotate, flipH, flipV, scale, panX, panY } = photoTransform;
-    const { brightness, contrast, saturation, sepia, blur, invert } = photoFilters;
+
 
     editorImgTarget.style.transform = `translate(${panX}px, ${panY}px) scale(${scale}) scaleX(${flipH}) scaleY(${flipV}) rotate(${rotate}deg)`;
-    editorImgTarget.style.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%) sepia(${sepia}%) blur(${blur}px) invert(${invert}%)`;
+    editorImgTarget.style.filter = photoFilterCss(photoFilters);
 
     const valZoom = document.getElementById('val-zoom');
     if (valZoom) valZoom.innerText = `${Math.round(scale * 100)}%`;
 }
 
+// Zoom and pan only affect the viewport. Export the full-resolution edited photo.
+async function outputPhoto(button, copy) {
+    if (!editorImgTarget.naturalWidth) return;
+    const label = button.querySelector('span');
+    const original = label.textContent;
+    button.disabled = true;
+    try {
+        const { rotate, flipH, flipV } = photoTransform;
+        const { naturalWidth: w, naturalHeight: h } = editorImgTarget;
+        const filename = currentPhotoItem.name.replace(/\.[^.]+$/, '') + '-edited.png';
+        const canvas = document.createElement('canvas');
+        canvas.width = rotate % 180 ? h : w;
+        canvas.height = rotate % 180 ? w : h;
+        const ctx = canvas.getContext('2d');
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.scale(flipH, flipV);
+        ctx.rotate(rotate * Math.PI / 180);
+        ctx.filter = photoFilterCss(photoFilters);
+        ctx.drawImage(editorImgTarget, -w / 2, -h / 2);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('PNG export failed');
+        if (copy) {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        } else {
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        }
+        label.textContent = copy ? 'Copied' : 'Exported';
+    } catch (err) {
+        label.textContent = copy ? 'Copy failed' : 'Export failed';
+        console.warn(err);
+    } finally {
+        setTimeout(() => { label.textContent = original; button.disabled = false; }, 1600);
+    }
+}
+
 function initPhotoEditorControls() {
+    editorSaveBtn.onclick = () => outputPhoto(editorSaveBtn, false);
+    editorCopyBtn.onclick = () => outputPhoto(editorCopyBtn, true);
+    document.querySelectorAll('.editor-chip').forEach(btn => {
+        btn.onclick = () => {
+            selectPhotoPreset(btn.dataset.preset);
+            syncPhotoSlidersUi();
+            applyPhotoTransforms();
+        };
+    });
+    document.getElementById('val-zoom').onclick = () => document.getElementById('tool-fit').click();
     if (editorCloseBtn) editorCloseBtn.onclick = () => { if (photoEditorModal) photoEditorModal.style.display = 'none'; };
 
     // Zoom & Rotate Controls
@@ -2382,16 +2459,24 @@ function initPhotoEditorControls() {
 
     document.getElementById('tool-reset')?.addEventListener('click', () => {
         photoTransform = { rotate: 0, flipH: 1, flipV: 1, scale: 1, panX: 0, panY: 0 };
-        photoFilters = { brightness: 100, contrast: 100, saturation: 100, sepia: 0, blur: 0, invert: 0 };
+        selectPhotoPreset('normal');
         syncPhotoSlidersUi();
         applyPhotoTransforms();
     });
 
     // Compare Button (Hold down)
     if (editorCompareBtn) {
-        editorCompareBtn.onmousedown = () => { isComparingPhoto = true; applyPhotoTransforms(); };
-        editorCompareBtn.onmouseup = () => { isComparingPhoto = false; applyPhotoTransforms(); };
-        editorCompareBtn.onmouseleave = () => { isComparingPhoto = false; applyPhotoTransforms(); };
+        const compare = active => {
+            isComparingPhoto = active;
+            applyPhotoTransforms();
+        };
+        editorCompareBtn.onpointerdown = () => compare(true);
+        editorCompareBtn.onpointerup = editorCompareBtn.onpointercancel =
+            editorCompareBtn.onpointerleave = editorCompareBtn.onblur = () => compare(false);
+        editorCompareBtn.onkeydown = event => {
+            if (event.key === ' ' || event.key === 'Enter') compare(true);
+        };
+        editorCompareBtn.onkeyup = () => compare(false);
     }
 
     // Open in Tab Button
@@ -2420,6 +2505,7 @@ function initPhotoEditorControls() {
         if (!slider) return;
         slider.oninput = () => {
             const val = parseFloat(slider.value);
+            selectPhotoPreset(null);
             photoFilters[key] = val;
             if (badge) badge.innerText = `${val}${unit}`;
             applyPhotoTransforms();

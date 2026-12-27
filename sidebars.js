@@ -6,7 +6,7 @@ let historyItems = [];
 let downloadItems = [];
 let searchFilter = '';
 let currentSettings = {};
-let expandedFolders = new Set();
+const expandedVisits = new Set();
 let currentFolderId = null;
 let dragSrc = null; // { type: 'bookmark'|'folder', id }
 let activeTabs = [];
@@ -36,6 +36,7 @@ function openSidebar() {
 }
 
 function closeSidebar(fromMain = false) {
+    closeCtxMenu();
     const isFromMain = (fromMain === true);
     if (!sidebar.classList.contains('open') && !backdrop.classList.contains('show') && !isClosingSidebar) {
         if (!isFromMain && window.electronAPI && window.electronAPI.send) {
@@ -86,8 +87,18 @@ if (clearHistoryBtn) {
 }
 
 function switchTab(id) {
+    if (currentTab !== id) {
+        searchFilter = sbSearch.value = '';
+        sbContent.scrollTop = 0;
+        document.getElementById('new-folder-input-row')?.remove();
+        closeCtxMenu();
+    }
+    if (currentTab !== id && id === 'history') window.electronAPI.send('request-tabs');
     currentTab = id;
-    tabBtns.forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+    tabBtns.forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === id);
+        b.setAttribute('aria-pressed', String(b.dataset.tab === id));
+    });
     const titles = { bookmarks: 'Saves', history: 'History', downloads: 'Files' };
     sbTitle.textContent = titles[id] || id;
     bmToolbar.style.display = id === 'bookmarks' ? 'flex' : 'none';
@@ -107,11 +118,12 @@ function switchTab(id) {
         clearDlBtn.style.display = (id === 'downloads' && downloadItems.length > 0) ? 'flex' : 'none';
     }
 
-    sbSearch.placeholder = `Search ${titles[id] || id}...`;
+    sbSearch.placeholder = `Search ${titles[id].toLowerCase()}`;
+    sbSearch.setAttribute('aria-label', sbSearch.placeholder);
     render();
 }
 
-sbSearch.addEventListener('input', e => { searchFilter = e.target.value.toLowerCase(); render(); });
+sbSearch.addEventListener('input', e => { searchFilter = e.target.value.trim().toLowerCase(); sbContent.scrollTop = 0; render(); });
 
 // ── IPC listeners ──────────────────────────────────────────────────────────
 window.electronAPI.onToggleSidebar((e, open) => {
@@ -153,9 +165,11 @@ function showModal({ title, message, onConfirm, onCancel }) {
     modalTitle.textContent = title || 'Confirm';
     modalBody.textContent = message || '';
     modalOverlay.classList.add('active');
+    sidebar.inert = true;
     
     const cleanup = () => {
         modalOverlay.classList.remove('active');
+        sidebar.inert = false;
         modalConfirmBtn.onclick = null;
         modalCancelBtn.onclick = null;
         
@@ -175,8 +189,7 @@ function showModal({ title, message, onConfirm, onCancel }) {
         if (onCancel) onCancel();
     };
 
-    // Auto-focus confirm
-    setTimeout(() => modalConfirmBtn.focus(), 50);
+    modalCancelBtn.focus();
 }
 
 // ── IPC Listeners ────────────────────────────────────────────────
@@ -226,6 +239,7 @@ window.electronAPI.onSettingsChanged((s) => {
         document.documentElement.style.setProperty('--accent-dim', hexToRgba(activeAccent, 0.12));
         document.documentElement.style.setProperty('--accent-border', hexToRgba(activeAccent, 0.28));
     }
+    if (!historyItems.length) expandedVisits.clear();
     if (currentTab === 'history') render();
 });
 
@@ -307,9 +321,11 @@ window.electronAPI.getSettings().then(s => {
     }
     
     // Fetch downloads too
+    switchTab(currentTab);
     window.electronAPI.getDownloads().then(dl => {
         downloadItems = dl || [];
-        render();
+        updateDownloadBadge();
+        if (currentTab === 'downloads') render();
     });
 });
 // Settings nav button
@@ -328,6 +344,10 @@ function render() {
     if (currentTab === 'bookmarks') renderBookmarks();
     else if (currentTab === 'history')   renderHistory();
     else if (currentTab === 'downloads') renderDownloads();
+
+    for (const row of sbContent.querySelectorAll('.hist-row, .bm-item, .bm-folder-hdr, .bm-back-row, .dl-item')) {
+        row.tabIndex = 0;
+    }
 
     if (!sbContent.children.length) {
         if (currentTab === 'bookmarks') {
@@ -362,6 +382,12 @@ function render() {
 }
 
 // ── Bookmarks ──────────────────────────────────────────────────────────────
+sbContent.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !event.target.matches('[tabindex="0"]') || event.target.isContentEditable) return;
+    event.preventDefault();
+    event.target.click();
+});
+
 function renderBookmarks() {
     const q = searchFilter;
 
@@ -382,7 +408,7 @@ function renderBookmarks() {
 
             const folderBms = bookmarks.filter(b => b.folderId === f.id);
             if (folderBms.length === 0) {
-                sbContent.innerHTML += `<div class="empty-state" style="padding:60px 20px"><i class="fas fa-folder-open"></i><p>This folder is empty</p></div>`;
+                sbContent.insertAdjacentHTML('beforeend', '<div class="empty-state"><i class="fas fa-folder-open"></i><p>This folder is empty</p></div>');
             } else {
                 folderBms.forEach(bm => sbContent.appendChild(buildBookmarkItem(bm, false)));
             }
@@ -391,7 +417,9 @@ function renderBookmarks() {
     }
 
     // Root View / Search View
-    // 1. Folders
+    if (folders.length && !q) {
+        sbContent.insertAdjacentHTML('beforeend', '<div class="bm-section-label"><i class="fas fa-folder"></i>Folders</div>');
+    }
     folders.forEach(f => {
         const folderBms = bookmarks.filter(b => b.folderId === f.id);
         if (q && !f.name.toLowerCase().includes(q) && !folderBms.some(b => b.title.toLowerCase().includes(q) || b.url.toLowerCase().includes(q))) return;
@@ -419,7 +447,7 @@ function renderBookmarks() {
         if (delBtn) delBtn.onclick = (e) => { e.stopPropagation(); deleteFolder(f.id); };
 
         hdr.onclick = (e) => {
-            if (e.target.closest('.bm-folder-actions')) return;
+            if (e.target.isContentEditable || e.target.closest('.bm-folder-actions')) return;
             currentFolderId = f.id;
             render();
         };
@@ -435,7 +463,7 @@ function renderBookmarks() {
     if (filtered.length && folders.length) {
         const lbl = document.createElement('div');
         lbl.className = 'bm-section-label';
-        lbl.innerHTML = `<i class="fas fa-bookmark"></i>Other Bookmarks`;
+        lbl.innerHTML = `<i class="fas fa-bookmark"></i>Saved pages`;
         sbContent.appendChild(lbl);
     }
 
@@ -451,7 +479,7 @@ function buildBookmarkItem(bm, indented) {
     const domain = (() => { try { return new URL(bm.url).hostname; } catch { return ''; } })();
     el.innerHTML = `
         <i class="fas fa-grip-vertical bm-drag-handle"></i>
-        <img class="bm-favicon" src="https://www.google.com/s2/favicons?domain=${domain}&sz=32" onerror="this.style.display='none'">
+        <div class="hist-row-icon">${getHistoricalIcon(bm.url, bm.title, bm.favicon)}</div>
         <div class="bm-info">
             <div class="bm-title">${esc(bm.title)}</div>
             <div class="bm-url">${esc(domain)}</div>
@@ -472,7 +500,7 @@ function buildBookmarkItem(bm, indented) {
     if (dBtn) dBtn.onclick = (e) => { e.stopPropagation(); deleteBookmark(bm.url); };
 
     el.addEventListener('click', (e) => {
-        if (e.target.closest('.bm-item-actions') || e.target.closest('.bm-drag-handle')) return;
+        if (e.target.isContentEditable || e.target.closest('.bm-item-actions, .bm-drag-handle')) return;
         window.electronAPI.navigateTo(bm.url);
         closeSidebar();
     });
@@ -551,8 +579,9 @@ function showMoveMenu(e, bmId) {
     }
 
     document.body.appendChild(menu);
-    const x = Math.min(e.clientX, window.innerWidth - 180);
-    const y = Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 10);
+    const anchor = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(8, Math.min(anchor.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 10));
+    const y = Math.min(anchor.bottom + 4, window.innerHeight - menu.offsetHeight - 10);
     menu.style.left = x + 'px';
     menu.style.top  = y + 'px';
     setTimeout(() => document.addEventListener('click', closeCtxMenu, { once: true }), 0);
@@ -592,7 +621,7 @@ function addFolder() {
     confirm.onclick = submit;
     input.addEventListener('keydown', e => {
         if (e.key === 'Enter') submit();
-        if (e.key === 'Escape') row.remove();
+        if (e.key === 'Escape') { e.preventDefault(); row.remove(); }
     });
 }
 
@@ -659,7 +688,7 @@ function getHistoricalIcon(url, title = '', storedIcon = '') {
 
     // 2. Proactive stored favicon usage
     if (storedIcon) {
-        return `<img class="hist-favicon" src="${storedIcon}" 
+        return `<img class="hist-favicon" src="${esc(storedIcon)}"
                 onerror="const d=document.createElement('div'); d.className='hist-favicon-fallback'; d.innerHTML='<i class=\\'fas fa-globe\\'></i>'; this.replaceWith(d);">`;
     }
 
@@ -771,7 +800,7 @@ function renderHistory() {
         return true;
     });
 
-    if (items.length === 0) {
+    if (!items.length && (q || !activeTabs.length)) {
         sbContent.innerHTML = `
             <div class="empty-state">
                 <i class="fas fa-clock-rotate-left"></i>
@@ -798,14 +827,14 @@ function renderHistory() {
             const iconHtml = getHistoricalIcon(tab.url, tab.title, tab.favicon);
 
             item.innerHTML = `
-                <span class="hist-row-time" style="color:var(--accent);font-weight:700;font-size:10px;letter-spacing:0.04em;">${isCurrent ? 'ACTIVE' : 'TAB'}</span>
                 <div class="hist-row-icon">${iconHtml}</div>
                 <div class="hist-row-content">
-                    <span class="hist-row-domain">${esc(domain || 'ocal://')}</span>
-                    <span class="hist-row-title">${esc(tab.title || 'New Tab')}</span>
+                    <span class="hist-row-domain">${esc(tab.title || domain || 'New tab')}</span>
+                    ${domain && !/^(ocal|file):/.test(tab.url) ? '<span class="hist-row-title">' + esc(domain) + '</span>' : ''}
                 </div>
-                <span class="open-tab-switch-badge"><i class="fas fa-arrow-right"></i></span>
+                <span class="open-tab-switch-badge">${isCurrent ? 'Active' : '<i class="fas fa-arrow-right"></i>'}</span>
             `;
+            item.title = tab.title || tab.url;
             item.onclick = () => {
                 window.electronAPI.send('switch-tab', tab.id);
                 closeSidebar();
@@ -868,7 +897,7 @@ function renderHistory() {
             return '<i class="fab fa-spotify" style="color:#1DB954;font-size:16px;"></i>';
         }
         if (d.includes('github')) {
-            return '<i class="fab fa-github" style="color:#24292F;font-size:16px;"></i>';
+            return '<i class="fab fa-github" style="color:var(--text);font-size:16px;"></i>';
         }
 
         // 3. Stored High-Resolution Native Favicon from Visited Pages
@@ -885,7 +914,7 @@ function renderHistory() {
         }
 
         if (storedFavicon) {
-            return `<img src="${storedFavicon}" class="recom-web-icon" alt="${d}" onerror="this.onerror=null; this.src='https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=128'; this.onerror=function(){ this.replaceWith(Object.assign(document.createElement('i'), {className: 'fas fa-globe', style: 'color:var(--text-dim);font-size:14px;'})); };">`;
+            return `<img src="${esc(storedFavicon)}" class="recom-web-icon" alt="${d}" onerror="this.onerror=null; this.src='https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=128'; this.onerror=function(){ this.replaceWith(Object.assign(document.createElement('i'), {className: 'fas fa-globe', style: 'color:var(--text-dim);font-size:14px;'})); };">`;
         }
 
         // 4. High-Resolution Fallback (Google sz=128 -> DuckDuckGo -> Crisp Vector)
@@ -920,7 +949,7 @@ function renderHistory() {
     }
 
     if (!q && historyItems.length > 5) {
-        const counts = {};
+        const counts = Object.create(null);
         historyItems.forEach(h => {
             try {
                 if (h.url.startsWith('ocal://') || h.url.startsWith('file://')) return;
@@ -939,12 +968,13 @@ function renderHistory() {
             const grid = recomWrap.querySelector('.recom-grid');
             
             top.forEach(([dom, count]) => {
-                const item = document.createElement('div');
+                const item = document.createElement('button');
                 item.className = 'recom-item';
                 item.title = `${dom} (${count} visits)`;
                 
                 const iconHtml = `<div class="icon-wrapper">${getHighResWebIcon(dom)}</div>`;
                 const cleanName = getQuickAccessName(dom);
+                item.setAttribute('aria-label', dom);
 
                 item.innerHTML = `${iconHtml}<div class="recom-name">${esc(cleanName)}</div>`;
                 item.onclick = () => { window.electronAPI.navigateTo(dom.startsWith('ocal:') ? (dom === 'ocal:settings' ? 'ocal://settings' : 'ocal://home') : `https://${dom}`); closeSidebar(); };
@@ -964,10 +994,10 @@ function renderHistory() {
         const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
         const fullDate = d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         if (isToday(d)) {
-            return `Today — ${weekday}, ${fullDate}`;
+            return `Today · ${fullDate}`;
         }
         if (isYesterday(d)) {
-            return `Yesterday — ${weekday}, ${fullDate}`;
+            return `Yesterday · ${fullDate}`;
         }
         return `${weekday}, ${fullDate}`;
     }
@@ -1032,6 +1062,7 @@ function renderHistory() {
 
                 const el = document.createElement('div');
                 el.className = 'hist-row';
+                el.title = displayTitle || domain;
                 el.innerHTML = `
                     <span class="hist-row-time">${time}</span>
                     <div class="hist-row-icon">${iconHtml}</div>
@@ -1052,7 +1083,7 @@ function renderHistory() {
                         dateCard.remove();
                     }
                     if (historyItems.length === 0) {
-                        renderHistory();
+                        render();
                     }
                 };
 
@@ -1073,20 +1104,25 @@ function renderHistory() {
 
                 const header = document.createElement('div');
                 header.className = 'hist-row hist-group-row';
+                header.title = g.domain;
+                const groupId = d.toDateString() + '|' + g.domain;
+                const expanded = expandedVisits.has(groupId);
+                header.classList.toggle('expanded', expanded);
+                header.setAttribute('aria-expanded', String(expanded));
                 header.innerHTML = `
                     <i class="fas fa-chevron-right toggle-chevron"></i>
                     <span class="hist-row-time">${latestTime}</span>
                     <div class="hist-row-icon">${iconHtml}</div>
                     <div class="hist-row-content">
                         <span class="hist-row-domain">${esc(g.domain)}</span>
-                        <span class="hist-group-badge">${g.items.length} pages visited</span>
                     </div>
+                    <span class="hist-group-badge">${g.items.length} pages</span>
                     <button class="hist-row-del hist-group-del" title="Remove all"><i class="fas fa-trash-can"></i></button>
                 `;
 
                 const childrenContainer = document.createElement('div');
                 childrenContainer.className = 'hist-group-children';
-                childrenContainer.style.display = 'none';
+                childrenContainer.style.display = expanded ? 'block' : 'none';
 
                 g.items.forEach(h => {
                     const time = new Date(h.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1095,6 +1131,7 @@ function renderHistory() {
                     
                     const childEl = document.createElement('div');
                     childEl.className = 'hist-row hist-child-row';
+                    childEl.title = childDisplayTitle;
                     childEl.innerHTML = `
                         <span class="hist-row-time">${time}</span>
                         <div class="hist-row-icon" style="opacity:0.75;">${childIconHtml}</div>
@@ -1117,10 +1154,10 @@ function renderHistory() {
                                 dateCard.remove();
                             }
                         } else {
-                            header.querySelector('.hist-group-badge').textContent = `${remaining} pages visited`;
+                            header.querySelector('.hist-group-badge').textContent = remaining === 1 ? '1 page' : remaining + ' pages';
                         }
                         if (historyItems.length === 0) {
-                            renderHistory();
+                            render();
                         }
                     };
 
@@ -1135,6 +1172,9 @@ function renderHistory() {
                 header.onclick = (e) => {
                     if (e.target.closest('.hist-row-del')) return;
                     const isExpanded = header.classList.toggle('expanded');
+                    header.setAttribute('aria-expanded', String(isExpanded));
+                    if (isExpanded) expandedVisits.add(groupId);
+                    else expandedVisits.delete(groupId);
                     childrenContainer.style.display = isExpanded ? 'block' : 'none';
                 };
 
@@ -1154,7 +1194,7 @@ function renderHistory() {
                         dateCard.remove();
                     }
                     if (historyItems.length === 0) {
-                        renderHistory();
+                        render();
                     }
                 };
 
@@ -1232,8 +1272,9 @@ function updateOrRenderDownloads() {
     if (!sbContent) return;
     const active = downloadItems.filter(d => d.state === 'progressing');
     const activeContainer = document.getElementById('dl-active-container');
-    if (activeContainer && active.length > 0) {
-        let matches = true;
+    if (activeContainer && active.length > 0 && !searchFilter && currentDlFilter === 'all' &&
+        sbContent.querySelectorAll('.dl-item').length === downloadItems.length - active.length) {
+        let matches = activeContainer.childElementCount === active.length;
         for (const dl of active) {
             const card = document.getElementById(`dl-active-${dl.id}`);
             if (!card) { matches = false; break; }
@@ -1259,6 +1300,8 @@ function updateOrRenderDownloads() {
 }
 
 function renderDownloads() {
+    document.getElementById('clear-downloads-btn').style.display =
+        downloadItems.some(d => d.state !== 'progressing') ? 'flex' : 'none';
     const q = (searchFilter || '').trim().toLowerCase();
     const filtered = downloadItems.filter(dl => {
         if (q && !dl.name.toLowerCase().includes(q)) return false;
@@ -1266,11 +1309,12 @@ function renderDownloads() {
     });
 
     if (!filtered.length) {
+        const searching = q || currentDlFilter !== 'all';
         sbContent.innerHTML = `
             <div class="dl-empty-state">
                 <div class="dl-empty-icon-wrap"><i class="fas fa-cloud-arrow-down"></i></div>
-                <div class="dl-empty-title">${q ? 'No matching downloads' : 'No Downloads Yet'}</div>
-                <div class="dl-empty-sub">${q ? 'Try searching with another filename or keyword' : 'Files, images, and documents you download or save will appear here.'}</div>
+                <div class="dl-empty-title">${searching ? 'No matching files' : 'No downloads yet'}</div>
+                <div class="dl-empty-sub">${searching ? 'Try another file name or filter.' : 'Files, images, and documents you download or save will appear here.'}</div>
                 ${!q ? `<button class="dl-empty-folder-btn" id="empty-open-dl-btn"><i class="fas fa-folder-open"></i> Open Downloads Folder</button>` : ''}
             </div>
         `;
@@ -1307,7 +1351,7 @@ function renderDownloads() {
                     <div class="dl-hero-title-box">
                         <div class="dl-hero-name" title="${esc(dl.name)}">${esc(dl.name)}</div>
                         <div class="dl-hero-metrics">
-                            <span class="dl-hero-badge">DOWNLOADING</span>
+                            <span class="dl-hero-badge">Downloading</span>
                             <span class="dl-hero-speed" id="dl-active-speed-${dl.id}">${speedStr}</span>
                             <span class="dl-hero-eta" id="dl-active-eta-${dl.id}">${etaStr}</span>
                         </div>
@@ -1319,7 +1363,7 @@ function renderDownloads() {
                 </div>
                 <div class="dl-hero-bottom">
                     <span id="dl-active-size-${dl.id}">${sizeStr}</span>
-                    <span id="dl-active-pct-${dl.id}" style="font-weight:700; color:var(--text);">${pct}%</span>
+                    <span id="dl-active-pct-${dl.id}">${pct}%</span>
                 </div>
             `;
 
@@ -1336,7 +1380,7 @@ function renderDownloads() {
     if (finished.length > 0) {
         const lbl = document.createElement('div');
         lbl.className = 'dl-section-label';
-        lbl.innerHTML = `<i class="fas fa-circle-check"></i>Completed & Saved Files (${finished.length})`;
+        lbl.innerHTML = `<i class="fas fa-circle-check"></i>Recent files (${finished.length})`;
         sbContent.appendChild(lbl);
 
         const finContainer = document.createElement('div');
@@ -1357,13 +1401,13 @@ function renderDownloads() {
             el.innerHTML = `
                 <div class="dl-icon">
                     ${hasPreview 
-                        ? `<img class="dl-preview" src="${fileUrl}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        ? `<img class="dl-preview" src="${esc(fileUrl)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                            <i class="fas ${icon}" style="display:none; align-items:center; justify-content:center;"></i>`
                         : `<i class="fas ${icon}"></i>`
                     }
                 </div>
                 <div class="dl-info">
-                    <div class="dl-name">${esc(dl.name)}</div>
+                    <div class="dl-name" title="${esc(dl.name)}">${esc(dl.name)}</div>
                     <div class="dl-meta-row">
                         <span class="dl-status-chip">${dl.state === 'completed' ? 'Completed' : dl.state}</span>
                         <span class="dl-dot-separator"></span>
@@ -1481,7 +1525,10 @@ if (backdrop) backdrop.addEventListener('click', () => closeSidebar(false));
 const sbCloseBtn = document.getElementById('sb-close-btn');
 if (sbCloseBtn) sbCloseBtn.addEventListener('click', () => closeSidebar(false));
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeSidebar(false);
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (modalOverlay.classList.contains('active')) modalCancelBtn.click();
+    else if (document.getElementById('ctx-menu')) closeCtxMenu();
+    else closeSidebar(false);
 });
 
 const addFolderBtn = document.getElementById('add-folder-btn');
@@ -1502,45 +1549,6 @@ if (ssFull) ssFull.addEventListener('click', () => handleSS('full'));
 const ssPdf = document.getElementById('ss-pdf');
 if (ssPdf) ssPdf.addEventListener('click', () => handleSS('pdf'));
 
-// ── Initial Data Fetch & First Render ─────────────────────────────────────
-if (window.electronAPI && window.electronAPI.getSettings) {
-    window.electronAPI.getSettings().then(s => {
-        if (s) {
-            currentSettings = s;
-            historyItems = s.history || [];
-            bookmarks = s.bookmarks || [];
-            folders = s.folders || s.bookmarkFolders || [];
-            const isLight = s.themeMode === 'light';
-            document.body.setAttribute('data-theme', s.themeMode || 'dark');
-            if (s.accentColor) {
-                const activeAccent = getModeAccent(s.accentColor, isLight);
-                document.documentElement.style.setProperty('--accent', activeAccent);
-                document.documentElement.style.setProperty('--accent-glow', hexToRgba(activeAccent, 0.35));
-                document.documentElement.style.setProperty('--accent-dim', hexToRgba(activeAccent, 0.12));
-                document.documentElement.style.setProperty('--accent-border', hexToRgba(activeAccent, 0.28));
-            }
-            render();
-        }
-    }).catch(() => {});
-}
-if (window.electronAPI && window.electronAPI.invoke) {
-    window.electronAPI.invoke('get-bookmarks').then(data => {
-        if (data) {
-            if (Array.isArray(data.bookmarks)) bookmarks = data.bookmarks;
-            if (Array.isArray(data.folders)) folders = data.folders;
-            if (currentTab === 'bookmarks') render();
-        }
-    }).catch(() => {});
-}
-if (window.electronAPI && window.electronAPI.getDownloads) {
-    window.electronAPI.getDownloads().then(dls => {
-        if (dls) {
-            downloadItems = dls;
-            if (currentTab === 'downloads') render();
-        }
-    }).catch(() => {});
-}
-
 // ── Downloads Toolbar & Filter Listeners ─────────────────────────────
 document.querySelectorAll('.dl-filter-btn[data-filter]').forEach(btn => {
     btn.onclick = () => {
@@ -1550,11 +1558,6 @@ document.querySelectorAll('.dl-filter-btn[data-filter]').forEach(btn => {
         render();
     };
 });
-
-const quickFolderBtn = document.getElementById('quick-folder-btn');
-if (quickFolderBtn) {
-    quickFolderBtn.onclick = () => window.electronAPI.send('open-downloads-folder');
-}
 
 const headerOpenFolderBtn = document.getElementById('open-dl-folder-btn');
 if (headerOpenFolderBtn) {

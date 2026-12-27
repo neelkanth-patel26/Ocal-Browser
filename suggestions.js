@@ -19,6 +19,8 @@ if (!refinementsBar) {
 // callback receives (data) only
 window.electronAPI.onSuggestionsUpdated((data) => {
     renderSuggestions(data);
+    // The host restores its initial height on every query, even for equal-sized lists.
+    requestAnimationFrame(reportHeight);
 });
 
 function renderSuggestions(data) {
@@ -45,14 +47,27 @@ function renderSuggestions(data) {
         });
     }
 
+    // Collapse repeated search visits that differ only by tracking parameters.
+    const seen = new Set();
+    function uniqueVisit(result) {
+        const key = result.searchKey || result.url;
+        if (!key) return true;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }
+
     // 2. Best Match
     if (data.bestMatch) {
         addHeader('Top Result');
-        addSuggestionItem(data.bestMatch, true);
+        const top = describeVisit(data.bestMatch);
+        uniqueVisit(top);
+        addSuggestionItem(top, true);
     }
 
     // 3. History/bookmarks + search suggestions
-    const history = (data.suggestions || []).filter(s => s.type === 'history' || s.type === 'bookmark');
+    const history = (data.suggestions || []).filter(s => s.type === 'history' || s.type === 'bookmark')
+        .map(describeVisit).filter(uniqueVisit);
     const search  = (data.suggestions || []).filter(s => s.type === 'search');
 
     if (history.length > 0) {
@@ -66,10 +81,41 @@ function renderSuggestions(data) {
 }
 
 function addHeader(text) {
-    const header = document.createElement('div');
+    const header = document.createElement('li');
     header.className = 'section-header';
     header.textContent = text;
     list.appendChild(header);
+}
+
+// Keep the original URL for navigation. Only the label and subtitle are shortened.
+function describeVisit(result) {
+    if (!result.url) return result;
+    let url;
+    try {
+        url = new URL(/^[a-z][\w+.-]*:\/\//i.test(result.url) ? result.url : 'https://' + result.url);
+    } catch {
+        return result;
+    }
+    const host = url.host.replace(/^www\./i, '');
+    const google = /^google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/i.test(host);
+    const title = (result.text || '').trim();
+    const rawTitle = !title || title === result.url ||
+        title.replace(/^https?:\/\/(www\.)?|^www\./i, '').startsWith(host + '/');
+
+    if (google && url.pathname.startsWith('/sorry/') && result.type === 'history') {
+        return { ...result, label: 'Google verification', destination: host };
+    }
+    const query = url.searchParams.get('q')?.trim();
+    if (google && url.pathname === '/search' && query && result.type === 'history') {
+        const mode = url.searchParams.get('tbm') || url.searchParams.get('udm') || '';
+        return { ...result, label: query, destination: 'Google Search · ' + host,
+            searchKey: JSON.stringify([host, query, mode]) };
+    }
+
+    let page = url.pathname.split('/').filter(Boolean).pop() || '';
+    try { page = decodeURIComponent(page); } catch { /* Keep malformed escapes readable. */ }
+    const label = rawTitle ? page.replace(/[-_]+/g, ' ') || host : title;
+    return { ...result, label, destination: label === host ? '' : host };
 }
 
 function addSuggestionItem(s, isBest = false) {
@@ -94,10 +140,17 @@ function addSuggestionItem(s, isBest = false) {
     item.innerHTML = `
         <div class="icon">${iconHtml}</div>
         <div class="text-group">
-            <span class="query">${s.text || s.url || ''}</span>
+            <span class="query"></span>
         </div>
         <div class="action-badge">${badge}</div>`;
 
+    item.querySelector('.query').textContent = s.label || s.text || s.url || '';
+    if (s.destination) {
+        const destination = document.createElement('span');
+        destination.className = 'destination';
+        destination.textContent = s.destination;
+        item.querySelector('.text-group').appendChild(destination);
+    }
     item.onclick = () => {
         window.electronAPI.send('suggestion-selected', s.url || s.text);
     };
@@ -137,43 +190,17 @@ function updateSelection() {
 }
 
 // ── Dynamic Resize ────────────────────────────────────────────────────────
-const resizeObserver = new ResizeObserver(() => {
+function reportHeight() {
+    if (Math.abs(window.innerHeight - document.body.offsetHeight) <= 1) return;
     window.electronAPI.send('resize-suggestions', document.body.offsetHeight);
-});
-resizeObserver.observe(document.body);
+}
+new ResizeObserver(reportHeight).observe(document.body);
 
 // ── Settings & Theme ──────────────────────────────────────────────────────
-function hexToRgba(hex, alpha) {
-    if (!hex || hex.length < 7) return `rgba(21, 172, 73, ${alpha})`;
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function getContrastColor(hex) {
-    if (!hex || hex.length < 7) return '#FFFFFF';
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
-    return (yiq >= 165) ? '#111111' : '#FFFFFF';
-}
-
-function applyAccent(color) {
-    if (!color) return;
-    document.documentElement.style.setProperty('--accent', color);
-    document.documentElement.style.setProperty('--accent-text', getContrastColor(color));
-}
-
 function applyTheme(settings) {
-    if (!settings) return;
-    if (settings.themeMode) document.body.setAttribute('data-theme', settings.themeMode);
-    if (settings.accentColor) applyAccent(settings.accentColor);
+    if (!settings || document.body.classList.contains('inprivate-mode')) return;
+    window.OcalColorHarmonizer.applyHarmonizedTheme(settings.accentColor, settings.themeMode, document, false, null, settings.gradientStyle);
 }
 
-// Initial settings load
-window.electronAPI.getSettings().then(s => applyTheme(s));
-
-// Live updates — preload: onSettingsChanged: (cb) => cb(s) — data only
-window.electronAPI.onSettingsChanged(s => applyTheme(s));
+window.electronAPI.getSettings().then(applyTheme);
+window.electronAPI.onSettingsChanged(applyTheme);

@@ -1,6 +1,6 @@
 ; ============================================================
 ;  Ocal Browser - Inno Setup 6 Installer
-;  Version  : 10.1.32
+;  Version  : 10.1.33
 ;  Builder  : Gaming Network Studio
 ;  Compiler : Inno Setup 6
 ; ============================================================
@@ -8,8 +8,8 @@
 [Setup]
 AppId={{E482C748-0C05-4BE7-B15E-D2C2AEB8718E}
 AppName=Ocal Browser
-AppVersion=10.1.32
-AppVerName=Ocal Browser 10.1.32
+AppVersion=10.1.33
+AppVerName=Ocal Browser 10.1.33
 AppPublisher=Gaming Network Studio
 AppPublisherURL=https://github.com/neelkanth-patel26/Ocal-Browser
 AppSupportURL=https://github.com/neelkanth-patel26/Ocal-Browser/issues
@@ -18,7 +18,7 @@ AppCopyright=Copyright (C) 2026 Gaming Network Studio
 DefaultDirName={autopf}\Ocal
 DefaultGroupName=Ocal
 OutputDir=dist-inno
-OutputBaseFilename=Ocal-10.1.32-Setup
+OutputBaseFilename=Ocal-10.1.33-Setup
 SetupIconFile=icon.ico
 Compression=lzma2/ultra64
 LZMAUseSeparateProcess=yes
@@ -32,11 +32,11 @@ LicenseFile=license.rtf
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\icon.ico
 UninstallDisplayName=Ocal Browser
-VersionInfoVersion=10.1.32.0
+VersionInfoVersion=10.1.33.0
 VersionInfoCompany=Gaming Network Studio
 VersionInfoDescription=Ocal Browser Installer
 VersionInfoProductName=Ocal Browser
-VersionInfoProductVersion=10.1.32
+VersionInfoProductVersion=10.1.33
 WizardStyle=modern
 DisableWelcomePage=no
 WizardResizable=no
@@ -203,7 +203,7 @@ Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\OcalBrowser\Capabilities
 Root: HKCU; Subkey: "Software\RegisteredApplications";                                                       ValueType: string; ValueName: "OcalBrowser";          ValueData: "Software\Clients\StartMenuInternet\OcalBrowser\Capabilities";                                Flags: uninsdeletevalue
 
 ; App registration for Add/Remove Programs detail
-Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "Version";      ValueData: "10.1.32"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "Version";      ValueData: "10.1.33"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "InstallPath";  ValueData: "{app}";  Flags: uninsdeletekey
 
 ; ── Post-Install Run ────────────────────────────────────────
@@ -213,7 +213,7 @@ Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""Root"" ""{app}\Gamin
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""TrustedPeople"" ""{app}\GamingNetworkStudioMediaGroup.cer"""; Flags: runhidden waituntilterminated
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""TrustedPublisher"" ""{app}\GamingNetworkStudioMediaGroup.cer"""; Flags: runhidden waituntilterminated
 Filename: "{app}\Ocal Browser.exe"; Parameters: "--install";      Description: "{cm:LaunchAfterInstall}";  Flags: nowait postinstall skipifsilent
-Filename: "https://github.com/neelkanth-patel26/Ocal-Browser/releases/tag/v10.1.32"; Description: "{cm:ReleaseNotes}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "https://github.com/neelkanth-patel26/Ocal-Browser/releases/tag/v10.1.33"; Description: "{cm:ReleaseNotes}"; Flags: shellexec postinstall skipifsilent unchecked
 
 ; ── Complete Cleanup on Uninstall ───────────────────────────
 [UninstallDelete]
@@ -312,6 +312,7 @@ function SetWindowRgn(Wnd: HWND; Region: THandle; Redraw: Boolean): Integer;
 
 procedure RoundCard(Panel: TPanel; Radius: Integer);
 begin
+  Panel.Tag := Radius;
   SetWindowRgn(Panel.Handle, CreateRoundRectRgn(0, 0, Panel.Width + 1, Panel.Height + 1,
     ScaleX(2 * Radius), ScaleY(2 * Radius)), True);
 end;
@@ -370,6 +371,7 @@ function Card(Parent: TPanel; X, Y, W, H: Integer): TPanel;
 begin
   Result := TPanel.Create(WizardForm);
   Result.Parent := Parent;
+  Result.ParentBackground := False;
   Result.BevelOuter := bvNone;
   Result.SetBounds(ScaleX(X), ScaleY(Y), ScaleX(W), ScaleY(H));
   Result.Color := clWhite;
@@ -394,7 +396,7 @@ end;
 // Render once at the wizard DPI, with a darker base behind the white title.
 procedure BrandCard(Parent: TPanel; LogoPath, Title, Subtitle: String);
 var
-  Panel: TPanel;
+  Panel, Badge: TPanel;
   Art, Logo: TBitmapImage;
   X, W, H: Integer;
 begin
@@ -414,8 +416,10 @@ begin
   end;
   if FileExists(LogoPath) then begin
     Logo := TBitmapImage.Create(WizardForm);
-    Logo.Parent := Panel;
-    Logo.SetBounds(ScaleX(22), ScaleY(26), ScaleX(60), ScaleY(60));
+    Badge := Card(Panel, 19, 23, 66, 66);
+    RoundCard(Badge, 16);
+    Logo.Parent := Badge;
+    Logo.SetBounds(ScaleX(5), ScaleY(5), ScaleX(56), ScaleY(56));
     Logo.Stretch := True;
     Logo.Bitmap.LoadFromFile(LogoPath);
   end;
@@ -446,6 +450,19 @@ begin
     EditPath.Text := ExpandConstant('{autopf}\Ocal');
 end;
 
+procedure RefreshCards(P: TWinControl);
+var
+  I: Integer;
+  Child: TPanel;
+begin
+  for I := 0 to P.ControlCount - 1 do
+    if P.Controls[I] is TPanel then begin
+      Child := TPanel(P.Controls[I]);
+      if Child.Tag > 0 then RoundCard(Child, Child.Tag);
+      RefreshCards(Child);
+    end;
+end;
+
 procedure ShowPage(Panel: TPanel; PageHeight: Integer);
 var
   NewHeight: Integer;
@@ -456,6 +473,7 @@ begin
   PnlMain.Height := NewHeight;
   Panel.Height := NewHeight;
   Panel.Show;
+  RefreshCards(Panel);
 end;
 
 procedure ShowWelcome();
@@ -536,6 +554,7 @@ var
 begin
   BorderPnl := TPanel.Create(WizardForm);
   BorderPnl.Parent := ParentPnl;
+  BorderPnl.ParentBackground := False;
   BorderPnl.SetBounds(LeftPx, TopPx, WidthPx, HeightPx);
   BorderPnl.Color := clWhite;
   RoundCard(BorderPnl, 16);
@@ -543,6 +562,7 @@ begin
 
   InnerPnl := TPanel.Create(WizardForm);
   InnerPnl.Parent := BorderPnl;
+  InnerPnl.ParentBackground := False;
   InnerPnl.SetBounds(ScaleX(1), ScaleY(1), BorderPnl.Width - ScaleX(2), BorderPnl.Height - ScaleY(2));
   InnerPnl.Color := COLOR_BOX_BG;
   InnerPnl.BevelOuter := bvNone;
@@ -654,6 +674,9 @@ begin
     Result := False;
 end;
 
+function ScaleProgress(Value, Size, Total: Integer): Integer;
+  external 'MulDiv@kernel32.dll stdcall';
+
 procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
 var
   Pct: Integer;
@@ -661,8 +684,8 @@ var
 begin
   if MaxProgress > 0 then
   begin
-    Pct := Round((CurProgress / MaxProgress) * 100);
-    NewW := Round((CurProgress / MaxProgress) * PnlProgressTrack.Width);
+    Pct := ScaleProgress(CurProgress, 100, MaxProgress);
+    NewW := ScaleProgress(CurProgress, PnlProgressTrack.Width, MaxProgress);
     if NewW > PnlProgressTrack.Width then
       NewW := PnlProgressTrack.Width;
     PnlProgressFill.Width := NewW;
@@ -742,6 +765,7 @@ begin
   // ─────────────────────────────────────────────────────────
   PnlMain := TPanel.Create(WizardForm);
   PnlMain.Parent := WizardForm;
+  PnlMain.ParentBackground := False;
   PnlMain.SetBounds(0, 0, WizardForm.ClientWidth, WizardForm.ClientHeight);
   PnlMain.Color := COLOR_PAGE;
   PnlMain.BevelOuter := bvNone;
@@ -751,6 +775,7 @@ begin
   // ─────────────────────────────────────────────────────────
   PnlWelcome := TPanel.Create(WizardForm);
   PnlWelcome.Parent := PnlMain;
+  PnlWelcome.ParentBackground := False;
   PnlWelcome.SetBounds(0, 0, PnlMain.Width, PnlMain.Height);
   PnlWelcome.Color := COLOR_PAGE;
   PnlWelcome.BevelOuter := bvNone;
@@ -772,6 +797,7 @@ begin
   PnlOptionsBorder.Visible := False;
   PnlOptions := TPanel.Create(WizardForm);
   PnlOptions.Parent := PnlOptionsBorder;
+  PnlOptions.ParentBackground := False;
   PnlOptions.SetBounds(ScaleX(1), ScaleY(1), PnlOptionsBorder.Width - ScaleX(2), PnlOptionsBorder.Height - ScaleY(2));
   PnlOptions.Color := COLOR_BOX_BG;
   PnlOptions.BevelOuter := bvNone;
@@ -884,6 +910,7 @@ begin
   // ─────────────────────────────────────────────────────────
   PnlTerms := TPanel.Create(WizardForm);
   PnlTerms.Parent := PnlMain;
+  PnlTerms.ParentBackground := False;
   PnlTerms.SetBounds(0, 0, PnlMain.Width, ScaleY(496));
   PnlTerms.Color := COLOR_PAGE;
   PnlTerms.BevelOuter := bvNone;
@@ -928,6 +955,7 @@ begin
 
   PnlViewHighlights := TPanel.Create(WizardForm);
   PnlViewHighlights.Parent := PnlTerms;
+  PnlViewHighlights.ParentBackground := False;
   PnlViewHighlights.SetBounds(ScaleX(28), ScaleY(96), ScaleX(504), ScaleY(310));
   PnlViewHighlights.Color := COLOR_PAGE;
   PnlViewHighlights.BevelOuter := bvNone;
@@ -951,6 +979,7 @@ begin
   // Bottom Banner
   BannerBorder := TPanel.Create(WizardForm);
   BannerBorder.Parent := PnlViewHighlights;
+  BannerBorder.ParentBackground := False;
   BannerBorder.SetBounds(0, ScaleY(258), ScaleX(504), ScaleY(44));
   BannerBorder.Color := clWhite;
   RoundCard(BannerBorder, 14);
@@ -958,6 +987,7 @@ begin
 
   BannerInner := TPanel.Create(WizardForm);
   BannerInner.Parent := BannerBorder;
+  BannerInner.ParentBackground := False;
   BannerInner.SetBounds(ScaleX(1), ScaleY(1), BannerBorder.Width - ScaleX(2), BannerBorder.Height - ScaleY(2));
   BannerInner.Color := clWhite;
   BannerInner.BevelOuter := bvNone;
@@ -976,6 +1006,7 @@ begin
   // View 2: Privacy Deep Dive
   PnlViewPrivacy := TPanel.Create(WizardForm);
   PnlViewPrivacy.Parent := PnlTerms;
+  PnlViewPrivacy.ParentBackground := False;
   PnlViewPrivacy.SetBounds(ScaleX(28), ScaleY(96), ScaleX(504), ScaleY(310));
   PnlViewPrivacy.Color := COLOR_PAGE;
   PnlViewPrivacy.BevelOuter := bvNone;
@@ -996,6 +1027,7 @@ begin
   // View 3: Full Legal Text (Rich Text Viewer)
   PnlViewFullEula := TPanel.Create(WizardForm);
   PnlViewFullEula.Parent := PnlTerms;
+  PnlViewFullEula.ParentBackground := False;
   PnlViewFullEula.SetBounds(ScaleX(28), ScaleY(96), ScaleX(504), ScaleY(310));
   PnlViewFullEula.Color := COLOR_PAGE;
   PnlViewFullEula.BevelOuter := bvNone;
@@ -1003,6 +1035,7 @@ begin
 
   PnlTermsBorder := TPanel.Create(WizardForm);
   PnlTermsBorder.Parent := PnlViewFullEula;
+  PnlTermsBorder.ParentBackground := False;
   PnlTermsBorder.SetBounds(0, 0, ScaleX(504), ScaleY(310));
   PnlTermsBorder.Color := clWhite;
   RoundCard(PnlTermsBorder, 16);
@@ -1010,6 +1043,7 @@ begin
 
   PnlTermsInner := TPanel.Create(WizardForm);
   PnlTermsInner.Parent := PnlTermsBorder;
+  PnlTermsInner.ParentBackground := False;
   PnlTermsInner.SetBounds(ScaleX(1), ScaleY(1), PnlTermsBorder.Width - ScaleX(2), PnlTermsBorder.Height - ScaleY(2));
   PnlTermsInner.Color := clWhite;
   PnlTermsInner.BevelOuter := bvNone;
@@ -1037,6 +1071,7 @@ begin
 
   PnlInstalling := TPanel.Create(WizardForm);
   PnlInstalling.Parent := PnlMain;
+  PnlInstalling.ParentBackground := False;
   PnlInstalling.SetBounds(0, 0, PnlMain.Width, PnlMain.Height);
   PnlInstalling.Color := COLOR_PAGE;
   PnlInstalling.BevelOuter := bvNone;
@@ -1054,12 +1089,14 @@ begin
   RoundCard(PnlProgressTrack, 5);
   PnlProgressFill := TPanel.Create(WizardForm);
   PnlProgressFill.Parent := PnlProgressTrack;
+  PnlProgressFill.ParentBackground := False;
   PnlProgressFill.SetBounds(0, 0, 0, PnlProgressTrack.Height);
   PnlProgressFill.BevelOuter := bvNone;
   PnlProgressFill.Color := $4955EE;
 
   PnlFinished := TPanel.Create(WizardForm);
   PnlFinished.Parent := PnlMain;
+  PnlFinished.ParentBackground := False;
   PnlFinished.SetBounds(0, 0, PnlMain.Width, PnlMain.Height);
   PnlFinished.Color := COLOR_PAGE;
   PnlFinished.BevelOuter := bvNone;
@@ -1135,6 +1172,7 @@ begin
     // Modern feedback card with subtle border
     PnlFeedbackBorder := TPanel.Create(UninstConfirmForm);
     PnlFeedbackBorder.Parent := UninstConfirmForm;
+    PnlFeedbackBorder.ParentBackground := False;
     PnlFeedbackBorder.SetBounds(ScaleX(32), ScaleY(98), ScaleX(476), ScaleY(86));
     PnlFeedbackBorder.Color := clWhite;
     RoundCard(PnlFeedbackBorder, 18);
@@ -1142,6 +1180,7 @@ begin
 
     PnlFeedbackCard := TPanel.Create(UninstConfirmForm);
     PnlFeedbackCard.Parent := PnlFeedbackBorder;
+    PnlFeedbackCard.ParentBackground := False;
     PnlFeedbackCard.SetBounds(ScaleX(1), ScaleY(1), PnlFeedbackBorder.Width - ScaleX(2), PnlFeedbackBorder.Height - ScaleY(2));
     PnlFeedbackCard.Color := COLOR_BOX_BG;
     PnlFeedbackCard.BevelOuter := bvNone;

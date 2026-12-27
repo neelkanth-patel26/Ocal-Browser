@@ -1,0 +1,144 @@
+#security .sec-page {
+    --paper: #fff;
+    --ink: #141519;
+    --muted: #5b6270;
+    --field: #f3f3f6;
+    --rule: #ececf0;
+    --danger: #b82932;
+    --track: #c6cbd4;
+    container: security / inline-size;
+    max-width: 1380px;
+    margin: auto;
+    padding: 24px 0 36px;
+    font: 600 14px/1.45 'Plus Jakarta Sans', sans-serif;
+    color: var(--ink);
+}
+body[data-theme="dark"] #security .sec-page {
+    --paper: #202125;
+    --ink: #fafafa;
+    --muted: #b3bac6;
+    --field: #2e3036;
+    --rule: #34353a;
+    --danger: #ff989e;
+    --track: #595c67;
+}
+#security [hidden] { display: none !important; }
+#security h1 { margin: 0; color: var(--muted); font-size: 32px; font-weight: 550; letter-spacing: -1px; line-height: 1.2; }
+#security strong { color: var(--ink); font-weight: 800; }
+#security p { font-size: 13px; color: var(--muted); margin: 6px 0 24px; }
+#security h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.45px; color: inherit; }
+#security :is(h2,p) i { margin-right: 6px; color: var(--accent); }
+#security .sec-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+#security article {
+    padding: 24px;
+    border-radius: 28px;
+    background: var(--paper);
+    box-shadow: 0 2px 4px #161c2d06, 0 8px 24px #161c2d0a;
+}
+#security .sec-wide { grid-column: 1/-1; }
+#security :is(.sec-line,.sec-row,.sec-account,.sec-search,.sec-mask) {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+#security .sec-line { justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; min-height: 29px; }
+#security .sec-row { min-height: 64px; padding: 10px 0; }
+#security .sec-row + .sec-row { border-top: 1px solid var(--rule); }
+#security .sec-row:last-child { padding-bottom: 0; }
+#security .sec-row > i {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--field);
+}
+#security .sec-row > span { flex: 1; font-weight: 750; }
+#security small { display: block; font-size: 12.5px; font-weight: 600; margin-top: 3px; color: var(--muted); }
+#security .sec-note { margin-top: 18px; padding: 12px 16px; background: var(--field); border-radius: 16px; }
+#security :is(label.sec-row,button,input[type=radio],input[type=checkbox]) { cursor: pointer; }
+#security :is(label.sec-row:hover,.sec-row:has(:checked)) > i { color: var(--accent); }
+#security input[type=radio] { width: 19px; height: 19px; margin: 0 10px; accent-color: var(--accent); flex: none; }
+#security input[type=checkbox] {
+    appearance: none;
+    flex: none;
+    width: 42px;
+    height: 24px;
+    margin: 0;
+    border-radius: 99px;
+    background: var(--track);
+}
+#security input[type=checkbox]::before {
+    content: "";
+    display: block;
+    margin: 3px;
+    width: 18px;
+    height: 18px;
+    background: white;
+    border-radius: 50%;
+}
+#security input[type=checkbox]:checked { background: var(--accent); }
+#security input[type=checkbox]:checked::before { transform: translateX(18px); }
+#security button, #security :is(#sec-count,#vault-lock-badge) {
+    background: var(--field);
+    color: var(--ink);
+    border: 0;
+    border-radius: 99px;
+    padding: 9px 15px;
+    font: 750 12px/1.4 'Plus Jakarta Sans',sans-serif;
+}
+#security :is(#sec-count,#vault-lock-badge) { padding: 5px 12px; }
+#security button:hover { filter: brightness(.93); }
+#security :is(.sec-row button,.del-pass-btn) { color: var(--danger); }
+#security :is(button,input):focus-visible, #security .sec-search:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+#security .sec-impact {
+    color: white;
+    background: linear-gradient(#0001,#0002), var(--sp-primary-grad,linear-gradient(135deg,#ed9993,#ee594e 58%,#be2015));
+}
+#security .sec-impact .sec-line { margin-bottom: 20px; }
+#security .sec-impact i { color: inherit; }
+#security .sec-impact button { color: #141519; background: white; }
+#security .sec-impact button i { margin-right: 4px; }
+#security .sec-impact button:focus-visible { outline-color: white; }
+#security .sec-stats {
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    text-align: center;
+    font-size: 13px;
+    font-weight: 750;
+}
+#security .sec-stats div { padding: 0 8px; overflow-wrap: anywhere; }
+#security .sec-stats div + div { border-left: 1px solid #ffffff55; }
+#security .sec-stats b { display: block; font: 750 clamp(24px,3cqi,38px)/1.2 'Geist Mono',monospace; letter-spacing: -1px; margin-bottom: 5px; }
+#security .sec-search { padding: 0 16px; flex: 1 1 280px; background: var(--field); border-radius: 99px; }
+#security .sec-search #settings-passwords-search {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    outline: none !important; font: inherit; width: 100%; min-width: 0; height: 42px; color: var(--ink); }
+#security #vault-auth-toggle-btn { color: var(--paper); background: var(--ink); }
+#security :is(#settings-passwords-count,#settings-passwords-list,.sec-search) { font-size: 13px; color: var(--muted); }
+#security #settings-passwords-list { display: grid; gap: 12px; margin-top: 20px; overflow-wrap: anywhere; }
+#security .sec-site { background: var(--field); color: var(--ink); border-radius: 20px; padding: 16px; }
+#security .sec-domain { font-weight: 800; }
+#security .sec-domain i { color: var(--accent); margin-right: 6px; }
+#security .sec-account { flex-wrap: wrap; margin-top: 10px; }
+#security .sec-account > span { margin-right: auto; }
+#security :is(.sec-account button,.sec-mask) { background: var(--paper); }
+#security .sec-mask { padding-left: 14px; border-radius: 18px; font-family: 'Geist Mono',monospace; max-width: 100%; }
+#security button.toggle-settings-eye { font: 900 13px 'Font Awesome 6 Free'; }
+@container security (max-width: 870px) {
+    #security .sec-grid { grid-template-columns: minmax(0,1fr); }
+}
+@container security (max-width: 690px) {
+    #security .sec-stats { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 22px; }
+    #security .sec-stats div:nth-child(3) { border: 0; }
+}
+@container security (max-width: 470px) {
+    #security article { padding: 18px; }
+    #security .sec-row > i { display: none; }
+    #security .sec-row:has(button) { flex-wrap: wrap; }
+    #security .sec-row:has(button) span { flex-basis: 160px; }
+}

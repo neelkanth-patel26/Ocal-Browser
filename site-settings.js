@@ -92,105 +92,24 @@ function renderPermissions(savedPerms) {
         const defaultLabel = getDefaultLabel(p.id);
         
         row.innerHTML = `
-            <div class="row-icon"><i class="fas ${p.icon}"></i></div>
+            <div class="row-icon"><i class="${p.id === 'usb' ? 'fab' : 'fas'} ${p.icon}"></i></div>
             <div class="row-content">
                 <div class="row-title">${p.label}</div>
                 ${p.desc ? `<div class="row-desc">${p.desc}</div>` : ''}
             </div>
         `;
         
-        const customSelect = createCustomSelect(p.id, currentVal, defaultLabel);
-        row.appendChild(customSelect);
-        
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', p.label);
+        select.add(new Option(defaultLabel + ' (default)', 'default'));
+        select.add(new Option('Allow', 'allow'));
+        select.add(new Option('Block', 'block'));
+        select.value = ['allow', 'block'].includes(currentVal) ? currentVal : 'default';
+        select.onchange = () => updatePermission(p.id, select.value);
+        row.appendChild(select);
         permissionsList.appendChild(row);
     });
 }
-
-function createCustomSelect(permId, currentVal, defaultLabel) {
-    const options = [
-        { value: 'default', label: `${defaultLabel} (default)` },
-        { value: 'allow', label: 'Allow' },
-        { value: 'block', label: 'Block' }
-    ];
-
-    const currentOpt = options.find(o => o.value === currentVal) || options[0];
-
-    const container = document.createElement('div');
-    container.className = 'custom-select-container';
-    container.setAttribute('data-perm', permId);
-
-    container.innerHTML = `
-        <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
-            <span class="custom-select-value">${currentOpt.label}</span>
-            <i class="fas fa-chevron-down custom-select-arrow"></i>
-        </button>
-        <div class="custom-select-menu" role="listbox">
-            ${options.map(opt => `
-                <div class="custom-select-option ${opt.value === currentVal ? 'selected' : ''}" data-value="${opt.value}" role="option" aria-selected="${opt.value === currentVal}">
-                    <span>${opt.label}</span>
-                    ${opt.value === currentVal ? '<i class="fas fa-check"></i>' : ''}
-                </div>
-            `).join('')}
-        </div>
-    `;
-
-    const trigger = container.querySelector('.custom-select-trigger');
-    const valueEl = container.querySelector('.custom-select-value');
-
-    trigger.onclick = (e) => {
-        e.stopPropagation();
-        const isOpen = container.classList.contains('open');
-        // Close all other open custom selects
-        document.querySelectorAll('.custom-select-container.open').forEach(el => {
-            if (el !== container) el.classList.remove('open');
-        });
-        container.classList.toggle('open', !isOpen);
-        trigger.setAttribute('aria-expanded', String(!isOpen));
-    };
-
-    container.querySelectorAll('.custom-select-option').forEach(optEl => {
-        optEl.onclick = (e) => {
-            e.stopPropagation();
-            const newVal = optEl.getAttribute('data-value');
-            
-            // Update UI selection
-            container.querySelectorAll('.custom-select-option').forEach(o => {
-                o.classList.remove('selected');
-                o.setAttribute('aria-selected', 'false');
-                const check = o.querySelector('i.fa-check');
-                if (check) check.remove();
-            });
-            optEl.classList.add('selected');
-            optEl.setAttribute('aria-selected', 'true');
-            if (!optEl.querySelector('i.fa-check')) {
-                optEl.insertAdjacentHTML('beforeend', '<i class="fas fa-check"></i>');
-            }
-            valueEl.textContent = optEl.querySelector('span').textContent;
-            container.classList.remove('open');
-            trigger.setAttribute('aria-expanded', 'false');
-
-            // Dispatch update to main process
-            updatePermission(permId, newVal);
-        };
-    });
-
-    return container;
-}
-
-// Global click-outside & escape listeners to dismiss open menus
-document.addEventListener('click', () => {
-    document.querySelectorAll('.custom-select-container.open').forEach(el => {
-        el.classList.remove('open');
-    });
-});
-
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-        document.querySelectorAll('.custom-select-container.open').forEach(el => {
-            el.classList.remove('open');
-        });
-    }
-});
 
 function getDefaultLabel(permId) {
     const allows = ['audio', 'background-sync', 'javascript', 'images', 'popups'];
@@ -234,59 +153,11 @@ if (resetPermsBtn) {
     };
 }
 
-function getModeAccent(color, isLight) {
-    if (!color) return isLight ? '#058f60' : '#09f0a0';
-    if (!isLight) return color;
-    const hex = color.toLowerCase();
-    if (hex === '#09f0a0' || hex === '#00ffaa' || hex.includes('f0a0')) return '#058f60';
-    if (hex === '#ff007f' || hex === '#ff00aa' || hex.includes('ff007') || hex.includes('ff00a')) return '#d81b60';
-    if (hex === '#00e5ff' || hex === '#00ffff' || hex.includes('00e5') || hex.includes('00f0')) return '#0288d1';
-    if (hex === '#ff9100' || hex === '#ffaa00' || hex.includes('ff91') || hex.includes('ffaa')) return '#d97706';
-    if (hex === '#8b5cf6' || hex === '#a855f7' || hex === '#9333ea' || hex.includes('8b5c') || hex.includes('a855')) return '#6d28d9';
-    if (hex === '#ff4d4d' || hex === '#ff3333' || hex.includes('ff4d') || hex.includes('ff33')) return '#dc2626';
-    if (hex === '#ffffff' || hex === '#f4f4f5' || hex === '#e8e8e8' || hex.includes('fff')) return '#0f172a';
-    return color;
+function applyTheme(settings) {
+    if (!settings || document.body.classList.contains('inprivate-mode')) return;
+    window.OcalColorHarmonizer.applyHarmonizedTheme(settings.accentColor, settings.themeMode, document, false, null, settings.gradientStyle);
 }
 
-// Theme & Accent Color Synchronization
-async function applyTheme() {
-    try {
-        const s = await window.electronAPI.invoke('get-settings');
-        if (s.themeMode === 'light') {
-            document.body.setAttribute('data-theme', 'light');
-        } else {
-            document.body.removeAttribute('data-theme');
-        }
-        if (s.accentColor) {
-            const isLight = s.themeMode === 'light';
-            const accent = getModeAccent(s.accentColor, isLight);
-            document.documentElement.style.setProperty('--accent', accent);
-            const r = parseInt(accent.slice(1,3), 16), g = parseInt(accent.slice(3,5), 16), b = parseInt(accent.slice(5,7), 16);
-            document.documentElement.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.2)`);
-            document.documentElement.style.setProperty('--accent-dim', `rgba(${r}, ${g}, ${b}, 0.12)`);
-            document.documentElement.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.2)`);
-        }
-    } catch(e) {
-        console.error("Failed to apply theme in site settings:", e);
-    }
-}
-
-applyTheme();
+window.electronAPI.getSettings().then(applyTheme);
+window.electronAPI.onSettingsChanged(applyTheme);
 init();
-
-window.electronAPI.on('settings-changed', (s) => {
-    if (s.themeMode === 'light') {
-        document.body.setAttribute('data-theme', 'light');
-    } else {
-        document.body.removeAttribute('data-theme');
-    }
-    if (s.accentColor) {
-        const isLight = s.themeMode === 'light';
-        const accent = getModeAccent(s.accentColor, isLight);
-        document.documentElement.style.setProperty('--accent', accent);
-        const r = parseInt(accent.slice(1,3), 16), g = parseInt(accent.slice(3,5), 16), b = parseInt(accent.slice(5,7), 16);
-        document.documentElement.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.2)`);
-        document.documentElement.style.setProperty('--accent-dim', `rgba(${r}, ${g}, ${b}, 0.12)`);
-        document.documentElement.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.2)`);
-    }
-});

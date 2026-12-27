@@ -375,7 +375,7 @@
                         <div class="media-modal-subline">
                             <span class="media-format-chip" id="media-format-chip">HI-RES AUDIO</span>
                             <span class="media-meta-dot">•</span>
-                            <span class="media-dsp-live-pill" id="media-dsp-status"><i class="fas fa-bolt"></i> STUDIO DSP ACTIVE</span>
+                            <span class="media-dsp-live-pill" id="media-dsp-status">Audio Studio</span>
                         </div>
                     </div>
                 </div>
@@ -387,95 +387,6 @@
             <div class="media-modal-body" id="media-modal-body"></div>
 
             <div class="custom-media-controls" id="custom-media-controls">
-                <div class="audio-enhancer-toolbar" id="audio-enhancer-toolbar">
-                    <div class="enhancer-toggle-row">
-                        <span class="enhancer-label"><i class="fas fa-sliders"></i> Audio DSP:</span>
-                        <button class="enhancer-pill-btn active" id="enhancer-tab-3d" title="3D Spatial Surround Sound"><i class="fas fa-arrows-spin"></i> 3D Surround</button>
-                        <button class="enhancer-pill-btn" id="enhancer-tab-clarity" title="Vocal Clarity & Air Exciter"><i class="fas fa-wand-magic-sparkles"></i> Enhancer</button>
-                        <button class="enhancer-pill-btn" id="enhancer-tab-bass" title="Deep Sub-Bass Punch"><i class="fas fa-drum"></i> Bass Boost</button>
-                        <button class="enhancer-pill-btn" id="enhancer-tab-eq" title="10-Band Graphic Equalizer"><i class="fas fa-chart-simple"></i> 10-Band EQ</button>
-                    </div>
-
-                    <div class="enhancer-panel" id="panel-3d" style="display: grid;">
-                        <div class="fx-control-group">
-                            <span class="fx-field-label"><i class="fas fa-film"></i> Stage Mode:</span>
-                            <div class="custom-fx-dropdown" id="custom-surround-dropdown">
-                                <button class="fx-dropdown-trigger" id="surround-dropdown-trigger" type="button">
-                                    <span id="surround-current-val"><i class="fas fa-film"></i> 3D Cinema Stage</span>
-                                    <i class="fas fa-chevron-down arrow-icon"></i>
-                                </button>
-                                <div class="fx-dropdown-menu" id="surround-dropdown-menu">
-                                    <div class="fx-dropdown-item active" data-value="cinema"><i class="fas fa-film"></i> 3D Cinema Stage</div>
-                                    <div class="fx-dropdown-item" data-value="spatial8d"><i class="fas fa-arrows-spin"></i> 8D Spatial Orbit</div>
-                                    <div class="fx-dropdown-item" data-value="studio"><i class="fas fa-sliders"></i> Studio Concert Hall</div>
-                                    <div class="fx-dropdown-item" data-value="off"><i class="fas fa-power-off"></i> Off (Direct Stereo)</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="fx-control-group fx-slider-group">
-                            <div class="fx-slider-label-row">
-                                <span class="fx-field-label"><i class="fas fa-arrows-left-right"></i> Spatial Width:</span>
-                                <span class="fx-val-badge" id="val-surround-depth">75%</span>
-                            </div>
-                            <div class="slider-rail-wrap">
-                                <input type="range" id="fx-surround-width" min="0" max="1" value="0.75" step="0.05" aria-label="Spatial Width">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="enhancer-panel" id="panel-clarity" style="display: none;">
-                        <div class="fx-control-group">
-                            <span class="fx-field-label"><i class="fas fa-wand-magic-sparkles"></i> Dynamic Master:</span>
-                            <button class="fx-toggle-btn active" id="fx-clarity-toggle">ENABLED</button>
-                        </div>
-                        <div class="fx-control-group fx-slider-group">
-                            <div class="fx-slider-label-row">
-                                <span class="fx-field-label"><i class="fas fa-bolt"></i> Vocal Clarity & Air:</span>
-                                <span class="fx-val-badge" id="val-highs">+5 dB</span>
-                            </div>
-                            <div class="slider-rail-wrap">
-                                <input type="range" id="fx-highs-slider" min="0" max="12" value="5" step="1" aria-label="Vocal Air">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="enhancer-panel" id="panel-bass" style="display: none;">
-                        <div class="fx-control-group fx-slider-group fx-full-width">
-                            <div class="fx-slider-label-row">
-                                <span class="fx-field-label"><i class="fas fa-drum"></i> Sub-Bass Punch (60Hz Shelf + 110Hz Kick):</span>
-                                <span class="fx-val-badge" id="val-bass">+6 dB</span>
-                            </div>
-                            <div class="slider-rail-wrap">
-                                <input type="range" id="fx-bass-slider" min="0" max="15" value="6" step="1" aria-label="Bass Boost">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="enhancer-panel" id="panel-eq" style="display: none; flex-direction: column; gap: 8px;">
-                        <div class="eq-presets-row">
-                            <span class="eq-preset-label"><i class="fas fa-wand-magic-sparkles"></i> Presets:</span>
-                            <button class="eq-preset-btn active" data-preset="flat">Flat</button>
-                            <button class="eq-preset-btn" data-preset="bass">Bass</button>
-                            <button class="eq-preset-btn" data-preset="vocal">Vocal</button>
-                            <button class="eq-preset-btn" data-preset="rock">Rock</button>
-                            <button class="eq-preset-btn" data-preset="pop">Pop</button>
-                            <button class="eq-preset-btn" data-preset="electronic">Electronic</button>
-                        </div>
-                        <div class="eq-sliders-row">
-                            <div class="eq-band"><span class="eq-lbl">32</span><input type="range" class="eq-slider" data-freq="32" min="-12" max="12" value="2" orient="vertical"><span class="eq-val">+2</span></div>
-                            <div class="eq-band"><span class="eq-lbl">64</span><input type="range" class="eq-slider" data-freq="64" min="-12" max="12" value="4" orient="vertical"><span class="eq-val">+4</span></div>
-                            <div class="eq-band"><span class="eq-lbl">125</span><input type="range" class="eq-slider" data-freq="125" min="-12" max="12" value="3" orient="vertical"><span class="eq-val">+3</span></div>
-                            <div class="eq-band"><span class="eq-lbl">250</span><input type="range" class="eq-slider" data-freq="250" min="-12" max="12" value="0" orient="vertical"><span class="eq-val">0</span></div>
-                            <div class="eq-band"><span class="eq-lbl">500</span><input type="range" class="eq-slider" data-freq="500" min="-12" max="12" value="-1" orient="vertical"><span class="eq-val">-1</span></div>
-                            <div class="eq-band"><span class="eq-lbl">1k</span><input type="range" class="eq-slider" data-freq="1000" min="-12" max="12" value="0" orient="vertical"><span class="eq-val">0</span></div>
-                            <div class="eq-band"><span class="eq-lbl">2k</span><input type="range" class="eq-slider" data-freq="2000" min="-12" max="12" value="2" orient="vertical"><span class="eq-val">+2</span></div>
-                            <div class="eq-band"><span class="eq-lbl">4k</span><input type="range" class="eq-slider" data-freq="4000" min="-12" max="12" value="3" orient="vertical"><span class="eq-val">+3</span></div>
-                            <div class="eq-band"><span class="eq-lbl">8k</span><input type="range" class="eq-slider" data-freq="8000" min="-12" max="12" value="4" orient="vertical"><span class="eq-val">+4</span></div>
-                            <div class="eq-band"><span class="eq-lbl">16k</span><input type="range" class="eq-slider" data-freq="16000" min="-12" max="12" value="3" orient="vertical"><span class="eq-val">+3</span></div>
-                        </div>
-                    </div>
-                </div>
-
                 <div class="media-time-row">
                     <span id="media-time-current">0:00</span>
                     <div class="media-seek-container">
@@ -483,7 +394,7 @@
                     </div>
                     <span id="media-time-duration">0:00</span>
                 </div>
-                
+
                 <div class="media-buttons-row">
                     <div class="media-vol-group">
                         <button class="media-ctrl-btn" id="media-mute-btn" title="Mute/Unmute">
@@ -516,6 +427,94 @@
                         </button>
                     </div>
                 </div>
+                <div class="audio-enhancer-toolbar" id="audio-enhancer-toolbar">
+                    <div class="enhancer-toggle-row">
+                        <span class="enhancer-label"><i class="fas fa-sliders"></i> Sound effects</span>
+                        <button class="enhancer-pill-btn active" id="enhancer-tab-3d" title="3D Spatial Surround Sound"><i class="fas fa-arrows-spin"></i> 3D Surround</button>
+                        <button class="enhancer-pill-btn" id="enhancer-tab-clarity" title="Vocal Clarity & Air Exciter"><i class="fas fa-wand-magic-sparkles"></i> Enhancer</button>
+                        <button class="enhancer-pill-btn" id="enhancer-tab-bass" title="Deep Sub-Bass Punch"><i class="fas fa-drum"></i> Bass Boost</button>
+                        <button class="enhancer-pill-btn" id="enhancer-tab-eq" title="10-Band Graphic Equalizer"><i class="fas fa-chart-simple"></i> 10-Band EQ</button>
+                    </div>
+
+                    <div class="enhancer-panel" id="panel-3d" style="display: grid;">
+                        <div class="fx-control-group">
+                            <span class="fx-field-label"><i class="fas fa-film"></i> Stage mode</span>
+                            <div class="custom-fx-dropdown" id="custom-surround-dropdown">
+                                <button class="fx-dropdown-trigger" id="surround-dropdown-trigger" type="button">
+                                    <span id="surround-current-val"><i class="fas fa-film"></i> 3D Cinema Stage</span>
+                                    <i class="fas fa-chevron-down arrow-icon"></i>
+                                </button>
+                                <div class="fx-dropdown-menu" id="surround-dropdown-menu">
+                                    <div class="fx-dropdown-item active" data-value="cinema"><i class="fas fa-film"></i> 3D Cinema Stage</div>
+                                    <div class="fx-dropdown-item" data-value="spatial8d"><i class="fas fa-arrows-spin"></i> 8D Spatial Orbit</div>
+                                    <div class="fx-dropdown-item" data-value="studio"><i class="fas fa-sliders"></i> Studio Concert Hall</div>
+                                    <div class="fx-dropdown-item" data-value="off"><i class="fas fa-power-off"></i> Off (Direct Stereo)</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="fx-control-group fx-slider-group">
+                            <div class="fx-slider-label-row">
+                                <span class="fx-field-label"><i class="fas fa-arrows-left-right"></i> Spatial width</span>
+                                <span class="fx-val-badge" id="val-surround-depth">75%</span>
+                            </div>
+                            <div class="slider-rail-wrap">
+                                <input type="range" id="fx-surround-width" min="0" max="1" value="0.75" step="0.05" aria-label="Spatial Width">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="enhancer-panel" id="panel-clarity" style="display: none;">
+                        <div class="fx-control-group">
+                            <span class="fx-field-label"><i class="fas fa-wand-magic-sparkles"></i> Dynamic master</span>
+                            <button class="fx-toggle-btn active" id="fx-clarity-toggle">ENABLED</button>
+                        </div>
+                        <div class="fx-control-group fx-slider-group">
+                            <div class="fx-slider-label-row">
+                                <span class="fx-field-label"><i class="fas fa-bolt"></i> Vocal clarity</span>
+                                <span class="fx-val-badge" id="val-highs">+5 dB</span>
+                            </div>
+                            <div class="slider-rail-wrap">
+                                <input type="range" id="fx-highs-slider" min="0" max="12" value="5" step="1" aria-label="Vocal Air">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="enhancer-panel" id="panel-bass" style="display: none;">
+                        <div class="fx-control-group fx-slider-group fx-full-width">
+                            <div class="fx-slider-label-row">
+                                <span class="fx-field-label"><i class="fas fa-drum"></i> Sub-bass</span>
+                                <span class="fx-val-badge" id="val-bass">+6 dB</span>
+                            </div>
+                            <div class="slider-rail-wrap">
+                                <input type="range" id="fx-bass-slider" min="0" max="15" value="6" step="1" aria-label="Bass Boost">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="enhancer-panel" id="panel-eq" style="display: none; flex-direction: column; gap: 8px;">
+                        <div class="eq-presets-row">
+                            <span class="eq-preset-label"><i class="fas fa-wand-magic-sparkles"></i> Presets:</span>
+                            <button class="eq-preset-btn" data-preset="flat">Flat</button>
+                            <button class="eq-preset-btn" data-preset="bass">Bass</button>
+                            <button class="eq-preset-btn" data-preset="vocal">Vocal</button>
+                            <button class="eq-preset-btn" data-preset="rock">Rock</button>
+                            <button class="eq-preset-btn" data-preset="pop">Pop</button>
+                            <button class="eq-preset-btn" data-preset="electronic">Electronic</button>
+                        </div>
+                        <div class="eq-sliders-row">
+                            <div class="eq-band"><span class="eq-lbl">32</span><input type="range" class="eq-slider" aria-label="32 Hz" data-freq="32" min="-12" max="12" value="2" orient="vertical"><span class="eq-val">+2</span></div>
+                            <div class="eq-band"><span class="eq-lbl">64</span><input type="range" class="eq-slider" aria-label="64 Hz" data-freq="64" min="-12" max="12" value="4" orient="vertical"><span class="eq-val">+4</span></div>
+                            <div class="eq-band"><span class="eq-lbl">125</span><input type="range" class="eq-slider" aria-label="125 Hz" data-freq="125" min="-12" max="12" value="3" orient="vertical"><span class="eq-val">+3</span></div>
+                            <div class="eq-band"><span class="eq-lbl">250</span><input type="range" class="eq-slider" aria-label="250 Hz" data-freq="250" min="-12" max="12" value="0" orient="vertical"><span class="eq-val">0</span></div>
+                            <div class="eq-band"><span class="eq-lbl">500</span><input type="range" class="eq-slider" aria-label="500 Hz" data-freq="500" min="-12" max="12" value="-1" orient="vertical"><span class="eq-val">-1</span></div>
+                            <div class="eq-band"><span class="eq-lbl">1k</span><input type="range" class="eq-slider" aria-label="1000 Hz" data-freq="1000" min="-12" max="12" value="0" orient="vertical"><span class="eq-val">0</span></div>
+                            <div class="eq-band"><span class="eq-lbl">2k</span><input type="range" class="eq-slider" aria-label="2000 Hz" data-freq="2000" min="-12" max="12" value="2" orient="vertical"><span class="eq-val">+2</span></div>
+                            <div class="eq-band"><span class="eq-lbl">4k</span><input type="range" class="eq-slider" aria-label="4000 Hz" data-freq="4000" min="-12" max="12" value="3" orient="vertical"><span class="eq-val">+3</span></div>
+                            <div class="eq-band"><span class="eq-lbl">8k</span><input type="range" class="eq-slider" aria-label="8000 Hz" data-freq="8000" min="-12" max="12" value="4" orient="vertical"><span class="eq-val">+4</span></div>
+                            <div class="eq-band"><span class="eq-lbl">16k</span><input type="range" class="eq-slider" aria-label="16000 Hz" data-freq="16000" min="-12" max="12" value="3" orient="vertical"><span class="eq-val">+3</span></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -531,7 +530,7 @@
                     <div class="editor-title-info">
                         <div class="editor-title-top">
                             <span id="editor-filename" class="editor-filename">image.jpg</span>
-                            <span id="editor-meta" class="editor-meta-badge">PHOTO STUDIO</span>
+                            <span id="editor-meta" class="editor-meta-badge">Photo Studio</span>
                         </div>
                         <div class="editor-meta-sub">
                             <span id="editor-dimensions-tag"><i class="fas fa-expand"></i> <span id="photo-dim-text">-- × -- px</span></span>
@@ -569,7 +568,7 @@
 
                 <div class="editor-floating-hud">
                     <button class="hud-tool-btn" id="tool-zoom-out" title="Zoom Out (-)"><i class="fas fa-magnifying-glass-minus"></i></button>
-                    <span class="hud-zoom-pill" id="val-zoom" title="Click to reset zoom to 100%">100%</span>
+                    <button class="hud-zoom-pill" id="val-zoom" title="Reset zoom to 100%">100%</button>
                     <button class="hud-tool-btn" id="tool-zoom-in" title="Zoom In (+)"><i class="fas fa-magnifying-glass-plus"></i></button>
                     <button class="hud-tool-btn" id="tool-fit" title="Fit to Viewport"><i class="fas fa-expand"></i></button>
                     <div class="hud-sep"></div>
@@ -601,35 +600,35 @@
                     <div class="dock-panel active" id="dock-panel-presets">
                         <div class="presets-chip-grid">
                             <button class="editor-chip active" data-preset="normal">
-                                <span class="chip-preview-dot normal"></span>
+                                <img class="preset-preview" alt="">
                                 <span>Original</span>
                             </button>
                             <button class="editor-chip" data-preset="vivid">
-                                <span class="chip-preview-dot vivid"></span>
+                                <img class="preset-preview" alt="">
                                 <span>Vivid Studio</span>
                             </button>
                             <button class="editor-chip" data-preset="cinema">
-                                <span class="chip-preview-dot cinema"></span>
+                                <img class="preset-preview" alt="">
                                 <span>Cinematic</span>
                             </button>
                             <button class="editor-chip" data-preset="bw">
-                                <span class="chip-preview-dot bw"></span>
+                                <img class="preset-preview" alt="">
                                 <span>B&W Noir</span>
                             </button>
                             <button class="editor-chip" data-preset="sepia">
-                                <span class="chip-preview-dot sepia"></span>
+                                <img class="preset-preview" alt="">
                                 <span>Vintage Sepia</span>
                             </button>
                             <button class="editor-chip" data-preset="cyber">
-                                <span class="chip-preview-dot cyber"></span>
+                                <img class="preset-preview" alt="">
                                 <span>Cyberpunk</span>
                             </button>
                             <button class="editor-chip" data-preset="warm">
-                                <span class="chip-preview-dot warm"></span>
+                                <img class="preset-preview" alt="">
                                 <span>Warm Sunset</span>
                             </button>
                             <button class="editor-chip" data-preset="cold">
-                                <span class="chip-preview-dot cold"></span>
+                                <img class="preset-preview" alt="">
                                 <span>Cool Arctic</span>
                             </button>
                         </div>
@@ -642,42 +641,42 @@
                                     <label><i class="fas fa-sun"></i> Brightness</label>
                                     <span id="val-brightness" class="slider-val-badge">100%</span>
                                 </div>
-                                <input type="range" id="slider-brightness" class="photo-range-slider" min="0" max="200" value="100">
+                                <input type="range" id="slider-brightness" aria-label="brightness" class="photo-range-slider" min="0" max="200" value="100">
                             </div>
                             <div class="slider-field">
                                 <div class="slider-field-head">
                                     <label><i class="fas fa-circle-half-stroke"></i> Contrast</label>
                                     <span id="val-contrast" class="slider-val-badge">100%</span>
                                 </div>
-                                <input type="range" id="slider-contrast" class="photo-range-slider" min="0" max="200" value="100">
+                                <input type="range" id="slider-contrast" aria-label="contrast" class="photo-range-slider" min="0" max="200" value="100">
                             </div>
                             <div class="slider-field">
                                 <div class="slider-field-head">
                                     <label><i class="fas fa-droplet"></i> Saturation</label>
                                     <span id="val-saturation" class="slider-val-badge">100%</span>
                                 </div>
-                                <input type="range" id="slider-saturation" class="photo-range-slider" min="0" max="200" value="100">
+                                <input type="range" id="slider-saturation" aria-label="saturation" class="photo-range-slider" min="0" max="200" value="100">
                             </div>
                             <div class="slider-field">
                                 <div class="slider-field-head">
                                     <label><i class="fas fa-fire-flame-curved"></i> Warmth / Sepia</label>
                                     <span id="val-sepia" class="slider-val-badge">0%</span>
                                 </div>
-                                <input type="range" id="slider-sepia" class="photo-range-slider" min="0" max="100" value="0">
+                                <input type="range" id="slider-sepia" aria-label="sepia" class="photo-range-slider" min="0" max="100" value="0">
                             </div>
                             <div class="slider-field">
                                 <div class="slider-field-head">
                                     <label><i class="fas fa-wand-magic-sparkles"></i> Softness / Blur</label>
                                     <span id="val-blur" class="slider-val-badge">0px</span>
                                 </div>
-                                <input type="range" id="slider-blur" class="photo-range-slider" min="0" max="20" value="0">
+                                <input type="range" id="slider-blur" aria-label="blur" class="photo-range-slider" min="0" max="20" value="0">
                             </div>
                             <div class="slider-field">
                                 <div class="slider-field-head">
                                     <label><i class="fas fa-yin-yang"></i> Invert Filter</label>
                                     <span id="val-invert" class="slider-val-badge">0%</span>
                                 </div>
-                                <input type="range" id="slider-invert" class="photo-range-slider" min="0" max="100" value="0">
+                                <input type="range" id="slider-invert" aria-label="invert" class="photo-range-slider" min="0" max="100" value="0">
                             </div>
                         </div>
                     </div>

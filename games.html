@@ -12,16 +12,10 @@
         (function () {
             var t = localStorage.getItem('ocal-settings-theme') || 'dark';
             document.documentElement.setAttribute('data-theme', t);
-            if (t === 'dark') {
-                document.documentElement.style.background = '#0E0F14';
-                document.documentElement.style.colorScheme = 'dark';
-            } else {
-                document.documentElement.style.background = '#F3F4F6';
-                document.documentElement.style.colorScheme = 'light';
-            }
+            document.documentElement.style.colorScheme = t;
             var a = localStorage.getItem('ocal-settings-accent');
             if (window.OcalColorHarmonizer) {
-                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t);
+                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t, document, false, false, localStorage.getItem('ocal-settings-gradient-style'));
             }
         })();
     </script>
@@ -32,114 +26,92 @@
     <link rel="stylesheet" href="games.css">
 </head>
 <body id="arcade-page">
-
-    <!-- ══ ANTI-FLICKER STICKY HEADER ══ -->
-    <header class="arcade-header">
-        <a href="ocal://home" class="brand">
-            <div class="brand-icon">
-                <i class="fas fa-gamepad"></i>
+    <main>
+        <header>
+            <div>
+                <h1><span>Ocal</span> Arcade</h1>
+                <p class="subtitle"><i class="fas fa-gamepad"></i> Pick a game to play in a new tab.</p>
             </div>
-            <div class="brand-text">
-                <h1>Ocal Arcade</h1>
-                <p>Instant local games · Play in dedicated tabs</p>
+            <nav aria-label="Browser controls">
+                <span class="count"><b id="game-count"></b> Games</span>
+                <button id="theme-toggle" title="Toggle theme" aria-label="Toggle theme"><i class="fas fa-moon"></i></button>
+                <a href="ocal://home"><i class="fas fa-house"></i> Home</a>
+            </nav>
+        </header>
+        <div class="toolbar">
+            <div class="filters" role="group" aria-label="Filter games">
+                <button class="filter-btn active" data-filter="all" aria-pressed="true"><i class="fas fa-layer-group"></i> All games</button>
+                <button class="filter-btn" data-filter="arcade" aria-pressed="false"><i class="fas fa-gamepad"></i> Arcade</button>
+                <button class="filter-btn" data-filter="puzzle" aria-pressed="false"><i class="fas fa-puzzle-piece"></i> Puzzle</button>
+                <button class="filter-btn" data-filter="retro" aria-pressed="false"><i class="fas fa-table-tennis-paddle-ball"></i> Retro &amp; Duel</button>
+                <button class="filter-btn" data-filter="racing" aria-pressed="false"><i class="fas fa-flag-checkered"></i> 3D Racing</button>
             </div>
-        </a>
-
-        <!-- Search Bar -->
-        <div class="header-search">
-            <i class="fas fa-search"></i>
-            <input type="search" id="game-search" placeholder="Search games or tags… (/)" aria-label="Search games">
+            <label class="search">
+                <i class="fas fa-magnifying-glass"></i>
+                <input type="search" id="game-search" placeholder="Search games..." aria-label="Search games" aria-keyshortcuts="/">
+                <kbd>/</kbd>
+            </label>
         </div>
+        <section id="games-grid" aria-label="Games"></section>
+        <section id="empty-state" hidden>
+            <h2>No matching games</h2>
+            <button id="clear-search-btn">Clear filters</button>
+        </section>
+    </main>
 
-        <!-- Right Header Actions -->
-        <div class="header-actions">
-            <span class="collection-pill"><i class="fas fa-circle-check"></i> 7 Games Offline</span>
-            <button class="icon-btn" id="theme-toggle" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
-                <i class="fas fa-moon"></i>
-            </button>
-            <a href="ocal://home" class="home-btn" title="Return to Browser Homepage">
-                <i class="fas fa-house"></i> <span>Home</span>
-            </a>
-        </div>
-    </header>
-
-    <!-- ══ MAIN SCROLLABLE ARCADE WORKSPACE ══ -->
-    <div class="arcade-scroll">
-        <main class="arcade-main">
-
-            <!-- ── ARCADE HERO BANNER (Direct Tab Launch) ── -->
-            <section class="arcade-hero-section">
-                <div class="arcade-hero-card">
-                    <div class="arcade-hero-text">
-                        <span class="arcade-hero-pill"><i class="fas fa-gamepad"></i> 100% Offline &amp; Zero Latency</span>
-                        <h2 class="arcade-hero-title">Ocal Game Arcade</h2>
-                        <p class="arcade-hero-desc">Play 7 classic arcade, retro duel, puzzle, and 3D racing games directly inside your browser. Every game opens immediately in a fresh, dedicated tab with its clean internal URL, custom controls, and instant local score saving.</p>
-                    </div>
-                    <div class="arcade-hero-stats">
-                        <div class="arcade-hero-stat-box">
-                            <span class="stat-num">7</span>
-                            <span class="stat-label">Games</span>
-                        </div>
-                        <div class="arcade-hero-stat-box">
-                            <span class="stat-num">0</span>
-                            <span class="stat-label">Popups</span>
-                        </div>
-                        <div class="arcade-hero-stat-box">
-                            <span class="stat-num">100%</span>
-                            <span class="stat-label">Offline</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ── CATALOG & COLLECTION ── -->
-            <section class="collection-section">
-                <div class="collection-heading-row">
-                    <div>
-                        <p class="eyebrow">LOCAL ARCADIA</p>
-                        <h2>The Game Collection</h2>
-                    </div>
-
-                    <!-- Category Filters -->
-                    <div class="filter-pills" role="group" aria-label="Filter games by category">
-                        <button class="filter-btn active" data-filter="all" aria-pressed="true">All (7)</button>
-                        <button class="filter-btn" data-filter="arcade" aria-pressed="false">Arcade</button>
-                        <button class="filter-btn" data-filter="puzzle" aria-pressed="false">Puzzle</button>
-                        <button class="filter-btn" data-filter="retro" aria-pressed="false">Retro &amp; Duel</button>
-                        <button class="filter-btn" data-filter="racing" aria-pressed="false">3D Racing</button>
-                    </div>
-                </div>
-
-                <!-- Games Grid -->
-                <div class="games-grid" id="games-grid">
-                    <!-- Populated dynamically by games.js -->
-                </div>
-
-                <!-- Empty Search State -->
-                <div class="empty-state" id="empty-state" hidden>
-                    <div class="empty-icon"><i class="fas fa-ghost"></i></div>
-                    <h3>No matching games found</h3>
-                    <p>Try searching for another keyword or clear the active filter.</p>
-                    <button class="action-btn" id="clear-search-btn">
-                        <i class="fas fa-filter-circle-xmark"></i> Clear Filters
-                    </button>
-                </div>
-            </section>
-
-            <!-- ── FOOTER ── -->
-            <footer class="arcade-footer">
-                <div class="footer-left">
-                    <span class="footer-brand">OCAL / ARCADE</span>
-                    <span>100% Client-Side · Zero Telemetry · Theme-Harmonized</span>
-                </div>
-                <div class="footer-right">
-                    <span>Press <kbd>/</kbd> to search · Play responsibly</span>
-                </div>
-            </footer>
-
-        </main>
-    </div>
-
+    <!-- Original miniature illustrations for the game library. -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
+        <symbol id="art-pulse" viewBox="0 0 320 140">
+            <circle cx="231" cy="65" r="59" fill="#fff" opacity=".16"/>
+            <circle cx="231" cy="65" r="43" fill="#fff" opacity=".45"/>
+            <path d="M0 124L75 75L110 97L165 54L201 79L275 47L320 87V140H0" fill="#fff" opacity=".19"/>
+            <path d="M0 140L99 108L155 133L213 87L246 104L320 77V140" fill="#451528" opacity=".16"/>
+            <path d="M16 119H113M201 119H301" stroke="white" stroke-width="5" stroke-linecap="round"/>
+            <path d="M71 116l12-24 12 24M244 116l12-24 12 24" fill="white"/>
+            <path d="M51 84Q114 -12 187 61" stroke="white" stroke-width="3" stroke-dasharray="3 7" fill="none" opacity=".8"/>
+            <g transform="rotate(24 188 63)">
+                <rect x="170" y="45" width="36" height="36" rx="9" fill="white"/>
+                <path d="M188 55v6m9-6v6" stroke="#24232c" stroke-width="4" stroke-linecap="round"/>
+            </g>
+        </symbol>
+        <symbol id="art-snake" viewBox="0 0 240 100">
+            <path d="M40 74H78Q88 74 88 64V36Q88 24 100 24H130Q142 24 142 36V54Q142 64 152 64H172" stroke="#159971" stroke-width="19" stroke-linecap="round" fill="none"/>
+            <circle cx="173" cy="60" r="3" fill="white"/><circle cx="203" cy="64" r="9" fill="#f05658"/>
+            <path d="M203 54l4-6" stroke="#159971" stroke-width="4" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="art-grid" viewBox="0 0 240 100">
+            <path d="M59 82V60H81V38H103V82Z" fill="#5086ea"/>
+            <path d="M107 82V60H151V38H173V82Z" fill="#7563d9"/>
+            <path d="M106 13H172V35H150V56H128V35H106Z" fill="#ff9b54" transform="translate(-10 -3)"/>
+            <path d="M81 60H103M81 60V82M129 60V82M151 60V82M151 60H173M118 10V32H140V10" stroke="#fff" opacity=".6" stroke-width="2" fill="none"/>
+        </symbol>
+        <symbol id="art-2048" viewBox="0 0 240 100">
+            <g fill="#ffaf52"><rect x="44" y="30" width="44" height="44" rx="10"/><rect x="98" y="22" width="44" height="44" rx="10"/></g>
+            <rect x="152" y="30" width="44" height="44" rx="10" fill="#f07142"/>
+            <g font-size="19" font-weight="800" text-anchor="middle" fill="white"><text x="66" y="59">8</text><text x="120" y="51">8</text><text x="174" y="59">16</text></g>
+        </symbol>
+        <symbol id="art-pong" viewBox="0 0 240 100">
+            <path d="M120 10V90" stroke="#299eaf" stroke-width="3" stroke-dasharray="5 6" opacity=".5"/>
+            <path d="M49 26V61M191 42V77" stroke="#1998ac" stroke-width="11" stroke-linecap="round"/>
+            <path d="M59 45L102 76L153 37" stroke="#299eaf" opacity=".6" stroke-width="3" stroke-dasharray="5 5" fill="none"/>
+            <circle cx="153" cy="37" r="9" fill="#f77e56"/>
+        </symbol>
+        <symbol id="art-breakout" viewBox="0 0 240 100">
+            <g fill="none" stroke-width="12" stroke-dasharray="27 4">
+                <path d="M44 21H196" stroke="#ec6490"/><path d="M44 37H103M137 37H196" stroke="#fa9d62"/>
+                <path d="M44 53H71M169 53H196" stroke="#ae76d6"/>
+            </g>
+            <circle cx="131" cy="59" r="6" fill="#da4379"/>
+            <rect x="78" y="76" width="60" height="9" rx="5" fill="#7453be"/>
+        </symbol>
+        <symbol id="art-hexgl" viewBox="0 0 240 100">
+            <path d="M12 94L108 27H132L228 94Z" fill="#836ad7" opacity=".2"/>
+            <path d="M40 93L109 27M200 93L131 27" stroke="#9076ee" stroke-width="4"/>
+            <path d="M120 12L158 76L120 64L82 76Z" fill="#6952c3"/>
+            <path d="M120 12V64L82 76Z" fill="#9980ff"/>
+            <path d="M113 75L120 92L127 75Z" fill="#ff854b"/>
+        </symbol>
+    </svg>
     <script src="games.js"></script>
 </body>
 </html>

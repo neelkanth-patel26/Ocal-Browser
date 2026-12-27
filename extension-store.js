@@ -856,9 +856,9 @@
     const categoryBar = document.getElementById('categoryBar');
     const directInput = document.getElementById('directInstallInput');
     const directBtn = document.getElementById('btnDirectInstall');
-    const heroSpotlight = document.getElementById('heroSpotlight');
     const heroInstallBtn = document.getElementById('heroInstallBtn');
-    const detailModal = document.getElementById('detailModal');
+    let detailsTrigger;
+    const extensionDetails = document.getElementById('extensionDetails');
     const modalBody = document.getElementById('modalBody');
     const modalCloseBtn = document.getElementById('modalCloseBtn');
     const toastEl = document.getElementById('storeToast');
@@ -874,7 +874,7 @@
             developer: EXTENSIONS_CATALOG.filter(e => e.category === 'devtools' || e.category === 'developer').length,
             media: EXTENSIONS_CATALOG.filter(e => e.category === 'media').length,
             utilities: EXTENSIONS_CATALOG.filter(e => e.category === 'utilities').length,
-            installed: installedIds.size
+            installed: EXTENSIONS_CATALOG.filter(e => installedIds.has(e.id.toLowerCase())).length
         };
         for (const [cat, cnt] of Object.entries(counts)) {
             const badge = document.getElementById(`count-${cat}`);
@@ -882,39 +882,17 @@
         }
     }
 
-    // ── Theme & Logo Sync ────────────────────────────────────────────────────────────
-    function syncTheme() {
-        const t = localStorage.getItem('ocal-settings-theme') || 'dark';
-        document.documentElement.setAttribute('data-theme', t);
-        document.body.setAttribute('data-theme', t);
-        const isDark = (t === 'dark');
-        const logo = document.getElementById('header-logo-img');
-        if (logo) {
-            logo.src = isDark ? 'assets/Dark.png' : 'assets/Light.png';
-        }
+    function syncTheme(settings) {
+        if (!settings) return;
+        if (settings.themeMode) document.body.dataset.theme = settings.themeMode;
+        window.OcalColorHarmonizer.applyHarmonizedTheme(
+            settings.accentColor, settings.themeMode, document, false, null, settings.gradientStyle
+        );
     }
-    syncTheme();
+    document.body.dataset.theme = document.documentElement.dataset.theme;
+    window.electronAPI?.getSettings?.().then(syncTheme);
+    window.electronAPI?.onSettingsChanged?.(syncTheme);
 
-    if (window.electronAPI && typeof window.electronAPI.on === 'function') {
-        window.electronAPI.on('settings-updated', (settings) => {
-            if (settings && settings.themeMode) {
-                document.documentElement.setAttribute('data-theme', settings.themeMode);
-                document.body.setAttribute('data-theme', settings.themeMode);
-                try { localStorage.setItem('ocal-settings-theme', settings.themeMode); } catch (e) {}
-                syncTheme();
-            }
-            if (settings && settings.accentColor && window.OcalColorHarmonizer) {
-                window.OcalColorHarmonizer.applyHarmonizedTheme(settings.accentColor, settings.themeMode || 'dark');
-            }
-        });
-    }
-    window.addEventListener('storage', (e) => {
-        if (e.key === 'ocal-settings-theme') {
-            syncTheme();
-        }
-    });
-
-    // ── Load Installed IDs ───────────────────────────────────────────────────
     async function refreshInstalledStatus() {
         if (!window.electronAPI || !window.electronAPI.getExtensions) return;
         try {
@@ -924,7 +902,6 @@
                 if (e && e.id) installedIds.add(e.id.toLowerCase());
             });
             updateAllButtons();
-            updateCategoryCounts();
         } catch (e) {
             console.error('Error getting installed extensions:', e);
         }
@@ -936,6 +913,7 @@
         gridEl.innerHTML = '';
 
         const q = (searchQuery || '').toLowerCase().trim();
+        document.querySelector('.store-hero-grid').hidden = !!q;
 
         let filtered = EXTENSIONS_CATALOG.filter(ext => {
             const matchesCat = currentCategory === 'all' 
@@ -973,7 +951,7 @@
 
         const badge = document.getElementById('gridCountBadge');
         if (badge) {
-            badge.innerText = `Showing ${filtered.length} of ${EXTENSIONS_CATALOG.length} extensions`;
+            badge.textContent = filtered.length;
         }
 
         updateCategoryCounts();
@@ -989,7 +967,7 @@
                         <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">ID: <code style="font-family: monospace; background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px;">${extId}</code></div>
                         <div style="margin-top: 16px;">
                             <button class="btn-store-action primary" id="btnSearchGrab" style="font-size: 13px; padding: 10px 22px;">
-                                <i class="fas fa-satellite-dish"></i> Grab Data from Google
+                                <i class="fas fa-satellite-dish"></i> Inspect extension
                             </button>
                         </div>
                     </div>
@@ -998,7 +976,8 @@
                 if (btnSearchGrab) {
                     btnSearchGrab.onclick = () => {
                         if (directInput) directInput.value = extId;
-                        grabExtensionData(extId, btnSearchGrab);
+                        clearSearchBtn.click();
+                        grabExtensionData(extId);
                     };
                 }
                 return;
@@ -1026,13 +1005,13 @@
                         ${renderExtIcon(ext)}
                     </div>
                     <div class="ext-card-meta">
-                        <div class="ext-card-title" title="${ext.name}">${ext.name}</div>
+                        <button class="ext-card-title" title="${ext.name}">${ext.name}</button>
                         <div class="ext-card-author">
                             <span>${ext.author}</span>
                             ${ext.verified ? '<i class="fas fa-certificate author-verified" title="Verified Publisher"></i>' : ''}
                         </div>
                         <div class="ext-card-rating-row">
-                            <span class="rating-stars">${renderStars(ext.rating)}</span>
+                            <span class="rating-stars"><i class="fas fa-star"></i></span>
                             <span class="rating-num">${ext.rating}</span>
                             <span class="rating-count">(${ext.reviews})</span>
                             <span class="user-count-chip">${ext.users}</span>
@@ -1041,18 +1020,15 @@
                 </div>
                 <div class="ext-card-desc">${ext.desc}</div>
                 <div class="ext-card-footer">
-                    <span class="ext-cat-tag">${ext.category}</span>
+                    <span class="ext-cat-tag">${getCategoryMeta(ext.category).label}</span>
                     <button class="btn-card-install ${isInstalled ? 'installed' : ''}" data-ext-id="${ext.id}">
                         ${isInstalled ? '<i class="fas fa-check"></i> <span>Installed</span>' : '<i class="fas fa-plus"></i> <span>Add to Ocal</span>'}
                     </button>
                 </div>
             `;
 
-            // Card click opens detail modal (except when clicking install button)
-            card.onclick = (e) => {
-                if (e.target.closest('.btn-card-install')) return;
-                openDetailModal(ext);
-            };
+            const title = card.querySelector('.ext-card-title');
+            title.onclick = () => showDetails(ext, title);
 
             const btn = card.querySelector('.btn-card-install');
             btn.onclick = (e) => {
@@ -1085,29 +1061,11 @@
 
     // ── Update Button States across Grid & Hero ──────────────────────────────
     function updateAllButtons() {
-        document.querySelectorAll('.btn-card-install').forEach(btn => {
-            const id = btn.dataset.extId;
-            if (id && installedIds.has(id.toLowerCase())) {
-                btn.className = 'btn-card-install installed';
-                btn.innerHTML = '<i class="fas fa-check"></i> <span>Manage</span>';
-                btn.title = 'Manage in Ocal Settings';
-            }
-        });
-
-        if (heroInstallBtn) {
-            const heroId = heroInstallBtn.dataset.extId;
-            if (heroId && installedIds.has(heroId.toLowerCase())) {
-                heroInstallBtn.innerHTML = '<i class="fas fa-check"></i> <span>Manage in Settings</span>';
-                heroInstallBtn.style.background = '#0D7A32';
-                heroInstallBtn.onclick = () => {
-                    if (window.electronAPI && typeof window.electronAPI.newTab === 'function') {
-                        window.electronAPI.newTab('ocal://settings#extensions');
-                    } else {
-                        window.location.href = 'settings.html#extensions';
-                    }
-                };
-            }
+        renderGrid();
+        if (detailsTrigger && !detailsTrigger.isConnected) {
+            detailsTrigger = gridEl.querySelector(`[data-ext-id="${extensionDetails.dataset.extId}"] .ext-card-title`);
         }
+        renderSpotlight(currentSpotlightIdx);
     }
 
     // ── Install Extension Flow ───────────────────────────────────────────────
@@ -1131,24 +1089,28 @@
                 installedIds.add(extId.toLowerCase());
                 showToast(`✓ Successfully installed ${info.name || 'extension'}!`);
                 updateAllButtons();
+                if (buttonEl?.id === 'modalInstallBtn') buttonEl.textContent = 'Manage in Settings';
+                if (buttonEl === btnInstallGrabbed) buttonEl.textContent = 'Installed';
             } else {
                 throw new Error('Extension API unavailable.');
             }
         } catch (err) {
             showToast(`Installation failed: ${err.message}`, true);
+            if (buttonEl && buttonEl !== heroInstallBtn) buttonEl.innerHTML = originalContent;
+        } finally {
+            if (buttonEl === directBtn) buttonEl.innerHTML = originalContent;
+            if (buttonEl === heroInstallBtn) renderSpotlight(currentSpotlightIdx);
             if (buttonEl) {
                 buttonEl.disabled = false;
-                buttonEl.innerHTML = originalContent;
                 buttonEl.style.opacity = '1';
             }
         }
     }
 
-    function closeDetailModal() {
-        if (!detailModal) return;
-        detailModal.classList.remove('active');
-        document.documentElement.classList.remove('modal-open');
-        document.body.classList.remove('modal-open');
+    function hideDetails(restoreFocus = false) {
+        extensionDetails.hidden = true;
+        if (restoreFocus) detailsTrigger?.focus();
+        detailsTrigger = null;
     }
 
     function formatDescription(desc) {
@@ -1202,8 +1164,8 @@
         return 'fa-shield-check';
     }
 
-    function openDetailModal(ext) {
-        if (!detailModal || !modalBody) return;
+    function showDetails(ext, trigger) {
+        if (!extensionDetails || !modalBody) return;
 
         const isInstalled = installedIds.has(ext.id.toLowerCase());
 
@@ -1216,7 +1178,7 @@
         const permsHtml = (ext.permissions && ext.permissions.length > 0)
             ? `
                 <div class="modal-perms-wrap">
-                    <h5 class="modal-subheading"><i class="fas fa-shield-halved"></i> Sandboxed Permissions</h5>
+                    <h5 class="modal-subheading"><i class="fas fa-shield-halved"></i> Permissions</h5>
                     <div class="modal-perms-chips">
                         ${ext.permissions.map(p => {
                             const name = p === '<all_urls>' ? 'Access to all websites' : (p.startsWith('*://') ? p.replace(/^\*:\/\/\*\.?/, '').replace(/\/\*$/, '') : p);
@@ -1277,8 +1239,8 @@
                         <span class="dot-yellow"></span>
                         <span class="dot-green"></span>
                     </div>
-                    <span class="preview-frame-caption"><i class="fas fa-display"></i> Interactive Interface Preview</span>
-                    <span class="preview-frame-tag"><i class="fas fa-sparkles"></i> Live UI</span>
+                    <span class="preview-frame-caption"><i class="fas fa-display"></i> Preview</span>
+
                 </div>
                 <div class="preview-frame-body">
                     ${ext.screenshotSvg}
@@ -1352,7 +1314,7 @@
         if (modalVerifyGoogleBtn) {
             modalVerifyGoogleBtn.onclick = async () => {
                 const data = await grabExtensionData(ext.id, modalVerifyGoogleBtn);
-                if (data && detailModal.classList.contains('active')) {
+                if (data && !extensionDetails.hidden && extensionDetails.dataset.extId === ext.id) {
                     const iconEl = modalBody.querySelector('.modal-ext-icon');
                     if (iconEl && data.iconData) {
                         iconEl.innerHTML = `<img src="${data.iconData}" class="real-ext-icon modal-real-icon" alt="${data.name}">`;
@@ -1374,24 +1336,15 @@
         }
 
         // Lock background scroll and display modal in true viewport center
-        document.documentElement.classList.add('modal-open');
-        document.body.classList.add('modal-open');
-        detailModal.classList.add('active');
-
-        // Reset scroll position inside modal card
-        const card = detailModal.querySelector('.store-modal-card');
-        if (card) card.scrollTop = 0;
+        detailsTrigger = trigger;
+        extensionDetails.dataset.extId = ext.id;
+        gridEl.before(extensionDetails);
+        extensionDetails.hidden = false;
+        extensionDetails.scrollIntoView({ block: 'start' });
+        modalCloseBtn.focus({ preventScroll: true });
     }
 
-    if (modalCloseBtn) {
-        modalCloseBtn.onclick = closeDetailModal;
-    }
-
-    if (detailModal) {
-        detailModal.onclick = (e) => {
-            if (e.target === detailModal) closeDetailModal();
-        };
-    }
+    modalCloseBtn.onclick = () => hideDetails(true);
 
     // ── Spotlight Hero Showcase & Switcher ──────────────────────────────────
     const SPOTLIGHT_EXT_IDS = [
@@ -1409,7 +1362,7 @@
         currentSpotlightIdx = idx;
 
         const dots = document.querySelectorAll('#spotlightDots .spotlight-dot');
-        dots.forEach((dot, i) => dot.classList.toggle('active', i === idx));
+        dots.forEach((dot, i) => dot.setAttribute('aria-pressed', i === idx));
 
         const iconBox = document.getElementById('heroIconBox');
         if (iconBox) {
@@ -1436,7 +1389,7 @@
             const isInstalled = installedIds.has(ext.id.toLowerCase());
             heroInstallBtn.className = isInstalled ? 'btn-spotlight-action secondary' : 'btn-spotlight-action primary';
             heroInstallBtn.innerHTML = isInstalled 
-                ? '<i class="fas fa-check" style="color: #10B981;"></i> <span>Active in Ocal</span>' 
+                ? '<i class="fas fa-check" style="color: #10B981;"></i> <span>Manage extension</span>'
                 : '<i class="fas fa-plus"></i> <span>Add to Ocal</span>';
             heroInstallBtn.onclick = () => {
                 if (!installedIds.has(ext.id.toLowerCase())) {
@@ -1451,10 +1404,6 @@
             };
         }
 
-        const heroDetailsBtn = document.getElementById('heroDetailsBtn');
-        if (heroDetailsBtn) {
-            heroDetailsBtn.onclick = () => openDetailModal(ext);
-        }
     }
 
     function setupHero() {
@@ -1465,16 +1414,12 @@
             dot.onclick = () => renderSpotlight(i);
         });
 
-        // Auto cycle spotlight every 10 seconds
-        setInterval(() => {
-            const nextIdx = (currentSpotlightIdx + 1) % SPOTLIGHT_EXT_IDS.length;
-            renderSpotlight(nextIdx);
-        }, 10000);
     }
 
     // ── Search & Filter Listeners ────────────────────────────────────────────
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
+            hideDetails();
             searchQuery = e.target.value;
             if (clearSearchBtn) {
                 clearSearchBtn.style.display = searchQuery ? 'flex' : 'none';
@@ -1484,6 +1429,7 @@
 
         if (clearSearchBtn) {
             clearSearchBtn.onclick = () => {
+                hideDetails();
                 searchInput.value = '';
                 searchQuery = '';
                 clearSearchBtn.style.display = 'none';
@@ -1494,6 +1440,10 @@
 
         // Shortcut '/' to focus search
         window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !extensionDetails.hidden) {
+                hideDetails(true);
+                return;
+            }
             if (e.key === '/' && document.activeElement !== searchInput && document.activeElement !== directInput) {
                 e.preventDefault();
                 searchInput.focus();
@@ -1506,7 +1456,7 @@
                     if (clearSearchBtn) clearSearchBtn.style.display = 'none';
                     renderGrid();
                 } else {
-                    closeDetailModal();
+                    hideDetails();
                 }
             }
         });
@@ -1515,11 +1465,8 @@
     // ── Sort Dropdown Listener ───────────────────────────────────────────────
     if (sortSelect) {
         sortSelect.addEventListener('change', (e) => {
+            hideDetails();
             currentSort = e.target.value;
-            const sortLabel = document.getElementById('sortCurrentLabel');
-            if (sortLabel && sortSelect.selectedIndex >= 0 && sortSelect.options[sortSelect.selectedIndex]) {
-                sortLabel.textContent = sortSelect.options[sortSelect.selectedIndex].text;
-            }
             renderGrid();
         });
     }
@@ -1530,6 +1477,8 @@
             if (!pill) return;
             document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
             pill.classList.add('active');
+            categoryBar.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', btn === pill));
+            hideDetails();
             currentCategory = pill.dataset.cat;
             renderGrid();
         });
@@ -1557,14 +1506,14 @@
         if (btn) {
             originalContent = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> <span>Grabbing...</span>';
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> <span>Checking…</span>';
         }
 
         try {
             if (!window.electronAPI || !window.electronAPI.fetchExtensionInfo) {
                 throw new Error('Extension inspection API unavailable.');
             }
-            showToast(`Connecting to Google to grab data for ${id.substring(0, 16)}...`);
+            showToast(`Checking the Chrome Web Store…`);
             const data = await window.electronAPI.fetchExtensionInfo(id);
 
             if (grabbedCard) {
@@ -1572,7 +1521,7 @@
                 if (grabbedTitle) grabbedTitle.innerText = data.name || id;
                 if (grabbedVersionBadge) grabbedVersionBadge.innerText = `v${data.version || '1.0'}`;
                 if (grabbedAuthor) grabbedAuthor.innerText = data.author ? `by ${data.author}` : 'Chrome Web Store Publisher';
-                if (grabbedDesc) grabbedDesc.innerText = data.description || 'Verified Chrome Web Store extension package.';
+                if (grabbedDesc) grabbedDesc.innerText = data.description || 'Chrome Web Store extension.';
                 if (grabbedSize) grabbedSize.innerText = data.size || '';
 
                 if (grabbedIcon) {
@@ -1642,7 +1591,7 @@
             if (data.isTheme) {
                 showToast(`⚠ "${data.name}" is a Theme. Themes cannot be installed as extensions.`, true);
             } else {
-                showToast(`✓ Retrieved live data for "${data.name}" from Google!`);
+                showToast(`Loaded details for ${data.name}.`);
             }
             return data;
         } catch (err) {
@@ -1693,7 +1642,7 @@
     if (directBtn && directInput) {
         const triggerDirect = () => {
             const raw = directInput.value.trim();
-            if (!raw) return;
+            if (!raw) { directInput.focus(); return; }
             if (raw.toLowerCase().includes('/category/themes') || raw.toLowerCase().includes('/theme/')) {
                 showToast('⚠ Chrome Themes cannot be installed. Themes are excluded.', true);
                 return;
@@ -1713,6 +1662,7 @@
     const customInstallModalBtn = document.getElementById('btnCustomInstallModal');
     if (customInstallModalBtn && directInput) {
         customInstallModalBtn.onclick = () => {
+            if (searchQuery) clearSearchBtn.click();
             directInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
             directInput.focus();
         };
@@ -1740,5 +1690,6 @@
 
     // ── Initialization ───────────────────────────────────────────────────────
     setupHero();
-    refreshInstalledStatus().then(() => renderGrid());
+    renderGrid();
+    refreshInstalledStatus();
 })();

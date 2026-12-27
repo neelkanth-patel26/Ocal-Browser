@@ -191,7 +191,7 @@
         const isHome = !url || url.includes('home.html') || url.includes('private-home.html') || url.startsWith('ocal://');
         if (isHome) {
             identityBtn.innerHTML = '<i class="fas fa-shield-halved site-lock-icon inprivate" id="site-lock-icon" style="color: #f87d51; font-size: 13px;"></i>';
-            identityBtn.title = 'InPrivate Browsing — Zero History & Data Saved';
+            identityBtn.title = 'InPrivate Browsing — Separate browsing session';
         } else if (url.startsWith('http://')) {
             identityBtn.innerHTML = '<i class="fas fa-lock-open site-lock-icon insecure" id="site-lock-icon"></i>';
             identityBtn.title = 'Connection is not secure (HTTP)';
@@ -282,7 +282,7 @@
             // Title
             const titleEl = document.createElement('span');
             titleEl.className = 'tab-title-text';
-            titleEl.textContent = isHome ? 'InPrivate' : (tab.title || (tab.url ? tab.url.replace(/^https?:\/\//i, '') : 'New Tab'));
+            titleEl.textContent = isHome ? 'New tab' : (tab.title || (tab.url ? tab.url.replace(/^https?:\/\//i, '') : 'New Tab'));
 
             // Close button
             const closeBtn = document.createElement('button');

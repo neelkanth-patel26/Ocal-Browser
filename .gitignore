@@ -5,10 +5,13 @@ dist-builder/
 *.md
 *.log
 *.js
+!context-menu-theme.js
 !main.js
 !renderer.js
 !home.js
+!games.js
 !settings.js
+!settings-specials.js
 !color-harmonizer.js
 !ai-sidebar.js
 !libraries-dev-fx.js

@@ -43,7 +43,7 @@ function getColors() {
     return {
         isLight,
         accent: computedAccent,
-        bg: isLight ? '#FFFFFF' : '#14161F',
+        bg: isLight ? '#FFFFFF' : '#222226',
         grid: isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.05)',
         food: isLight ? '#E11D48' : '#FF4D6D',
         tailFill: isLight ? 'rgba(0, 0, 0, 0.04)' : '#1E222D'

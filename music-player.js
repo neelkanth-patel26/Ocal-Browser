@@ -7,9 +7,6 @@ let isShuffle = false;
 let repeatMode = 0; // 0: off, 1: repeat all, 2: repeat one
 let isSeeking = false;
 let visualizerMode = 'bars'; // 'bars' | 'mirror' | 'wave'
-let barPeaks = [];
-let barDropDelays = [];
-let idleAnimAngle = 0;
 let favorites = new Set();
 
 // Audio & Web Audio DSP State
@@ -71,16 +68,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // 2. Sync theme & accent
-    if (window.electronAPI && window.electronAPI.getSettings) {
-        window.electronAPI.getSettings().then(s => {
-            if (s) {
-                if (s.themeMode) document.body.setAttribute('data-theme', s.themeMode);
-                if (s.accentColor && window.OcalColorHarmonizer) {
-                    window.OcalColorHarmonizer.applyHarmonizedTheme(s.accentColor, s.themeMode || 'dark');
-                }
-            }
-        }).catch(() => {});
+    function applyMusicTheme(settings) {
+        if (!settings) return;
+        const theme = settings.themeMode || document.body.dataset.theme;
+        document.body.dataset.theme = document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        document.documentElement.style.background = 'var(--music-bg)';
+        const accent = settings.accentColor || localStorage.getItem('ocal-settings-accent');
+        window.OcalColorHarmonizer?.applyHarmonizedTheme(accent, theme, document, false, false,
+            localStorage.getItem('ocal-settings-gradient-style'));
     }
+    window.electronAPI?.getSettings?.().then(applyMusicTheme).catch(() => {});
+    window.electronAPI?.on?.('settings-changed', (event, settings = event) => applyMusicTheme(settings));
 
     initModeSwitcher();
     initControls();
@@ -129,8 +128,6 @@ function initModeSwitcher() {
         if (visBarsBtn) visBarsBtn.classList.toggle('active', mode === 'bars');
         if (visMirrorBtn) visMirrorBtn.classList.toggle('active', mode === 'mirror');
         if (visWaveBtn) visWaveBtn.classList.toggle('active', mode === 'wave');
-        barPeaks = [];
-        barDropDelays = [];
     }
 
     if (visBarsBtn) visBarsBtn.onclick = () => setVisualizerMode('bars');
@@ -151,90 +148,24 @@ async function scanDeviceMusic() {
         allTracks = [];
     }
 
-    if (allTracks.length === 0) {
-        allTracks = [
-            {
-                name: 'Ambient_Oasis.mp3',
-                title: 'Ambient Space Oasis',
-                artist: 'Ocal Studio Master',
-                path: '',
-                size: 4520000,
-                format: 'FLAC 24-BIT',
-                category: 'chill',
-                isSample: true
-            },
-            {
-                name: 'Cyber_Drive_8D.wav',
-                title: 'Cyber Drive 8D Spatial',
-                artist: 'Electronic Synthesis',
-                path: '',
-                size: 8900000,
-                format: 'WAV LOSSLESS',
-                category: 'energy',
-                isSample: true
-            },
-            {
-                name: 'Midnight_Acoustic.flac',
-                title: 'Midnight Acoustic Melodies',
-                artist: 'Unplugged Session',
-                path: '',
-                size: 14200000,
-                format: 'DSD HI-RES',
-                category: 'chill',
-                isSample: true
-            }
-        ];
-    }
-
     updateTrackCounts();
     applyFilter();
 }
 
 function updateTrackCounts() {
     if (musicStatCount) musicStatCount.innerText = allTracks.length;
-    if (playlistCountBadge) playlistCountBadge.innerText = `${allTracks.length} tracks`;
-    if (musicScanStatus) musicScanStatus.innerText = `${allTracks.length} Hi-Res Tracks Ready`;
-}
-
-function handleUrlParams() {
-    try {
-        const urlParams = new URLSearchParams(window.location.search);
-        const songParam = urlParams.get('song') || urlParams.get('track') || urlParams.get('file');
-        if (songParam) {
-            const decoded = decodeURIComponent(songParam);
-            const cleanPath = decoded.replace(/^file:\/\/\/?/i, '').replace(/^[A-Za-z]:\//, (m) => m.toUpperCase());
-
-            let targetIdx = allTracks.findIndex(t => t.path && (t.path.toLowerCase().includes(cleanPath.toLowerCase()) || cleanPath.toLowerCase().includes(t.path.toLowerCase())));
-
-            if (targetIdx === -1) {
-                const name = cleanPath.split(/[\/\\]/).pop();
-                const newTrack = {
-                    name: name,
-                    title: name.replace(/\.[^/.]+$/, ''),
-                    artist: 'Imported Master',
-                    path: cleanPath.startsWith('file:') ? cleanPath : ('file:///' + cleanPath.replace(/\\/g, '/')),
-                    size: 0,
-                    format: (name.split('.').pop() || 'MP3').toUpperCase(),
-                    category: 'all'
-                };
-                allTracks.unshift(newTrack);
-                targetIdx = 0;
-                updateTrackCounts();
-                applyFilter();
-            }
-
-            if (targetIdx >= 0) {
-                playTrack(targetIdx);
-            }
-        }
-    } catch (e) {
-        console.warn('URL params parse error:', e);
+    document.querySelector('.stats-lbl').textContent = allTracks.length === 1 ? 'Track' : 'Tracks';
+    if (currentTrackIndex < 0) {
+        nowPlayingTitle.textContent = allTracks.length ? 'Ready to play' : 'Add your music';
+        nowPlayingSub.textContent = allTracks.length ? 'Choose a track from your library.' : 'Drop files here or press play to browse.';
     }
+    if (musicScanStatus) musicScanStatus.innerText = allTracks.length ? 'Your local music library' : 'Import audio to get started';
 }
 
 // ── Drag & Drop and Direct File Import ─────────────────────────────────────
 function initDragAndDrop() {
     if (btnImportAudio && localAudioFileInput) {
+        libraryDropZone.onclick = () => localAudioFileInput.click();
         btnImportAudio.onclick = () => localAudioFileInput.click();
         localAudioFileInput.onchange = (e) => {
             const files = Array.from(e.target.files || []);
@@ -274,7 +205,7 @@ function handleImportedFiles(files) {
         const newTrack = {
             name: name,
             title: name.replace(/\.[^/.]+$/, ''),
-            artist: 'Imported Master',
+            artist: 'Imported audio',
             path: filePath,
             size: file.size,
             format: (name.split('.').pop() || 'AUDIO').toUpperCase(),
@@ -314,6 +245,9 @@ function applyFilter() {
         return track.category === activeFilter;
     });
 
+    const count = filteredTracks.length;
+    playlistCountBadge.hidden = count === allTracks.length;
+    playlistCountBadge.textContent = count + ' of ' + allTracks.length;
     renderPlaylist();
 }
 
@@ -325,7 +259,7 @@ function renderPlaylist() {
         playlistTracksContainer.innerHTML = `
             <div class="loading-state">
                 <i class="fas fa-music"></i>
-                <span>No matching tracks found</span>
+                <span>${allTracks.length ? 'No matching tracks' : 'Your library is empty'}</span>
             </div>
         `;
         return;
@@ -349,11 +283,11 @@ function renderPlaylist() {
                             <span class="eq-bar"></span>
                             <span class="eq-bar"></span>
                         </div>
-                    ` : `<i class="fas ${isCurrent ? 'fa-pause' : 'fa-play'}"></i>`}
+                    ` : `<i class="fas fa-play"></i>`}
                 </div>
                 <div class="track-info-cluster">
                     <span class="track-item-title" title="${escapeHtml(track.title)}">${escapeHtml(track.title)}</span>
-                    <span class="track-item-sub">${escapeHtml(track.artist || 'Local Master')}</span>
+                    <span class="track-item-sub">${escapeHtml(track.artist || 'Local audio')}</span>
                 </div>
             </div>
             <div class="track-row-right">
@@ -367,6 +301,7 @@ function renderPlaylist() {
         // Favorite Button Toggle
         const favBtn = el.querySelector('.track-fav-btn');
         if (favBtn) {
+            favBtn.setAttribute('aria-pressed', String(isFav));
             favBtn.onclick = (e) => {
                 e.stopPropagation();
                 if (favorites.has(trackKey)) {
@@ -376,6 +311,7 @@ function renderPlaylist() {
                     favorites.add(trackKey);
                     favBtn.classList.add('active');
                 }
+                favBtn.setAttribute('aria-pressed', String(favorites.has(trackKey)));
                 localStorage.setItem('ocal-music-favs', JSON.stringify(Array.from(favorites)));
                 if (activeFilter === 'favorites') applyFilter();
             };
@@ -392,6 +328,17 @@ function renderPlaylist() {
             }
         };
 
+        const indicator = el.querySelector('.track-play-indicator');
+        indicator.tabIndex = 0;
+        indicator.setAttribute('role', 'button');
+        indicator.setAttribute('aria-label', (isPlaying ? 'Pause ' : 'Play ') + track.title);
+        indicator.onkeydown = event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                event.stopPropagation();
+                el.click();
+            }
+        };
         playlistTracksContainer.appendChild(el);
     });
 }
@@ -448,6 +395,7 @@ function initAudioDspSuite() {
     // Vertical EQ Sliders
     document.querySelectorAll('.v-eq-slider').forEach((slider, idx) => {
         slider.oninput = () => {
+            document.querySelector('.preset-pill.active')?.classList.remove('active');
             const val = parseFloat(slider.value);
             const valLbl = slider.closest('.v-fader-col')?.querySelector('.fader-val');
             if (valLbl) valLbl.innerText = (val > 0 ? '+' : '') + val + 'dB';
@@ -605,217 +553,64 @@ function attachAudioDsp() {
 }
 
 // ── Real-Time Spectrum Canvas Visualizer (Studio Grade) ──────────────────
-function colorMixHex(color, target, weight) {
-    if (!color || !color.startsWith('#')) return color;
-    const r1 = parseInt(color.slice(1, 3), 16) || 124;
-    const g1 = parseInt(color.slice(3, 5), 16) || 58;
-    const b1 = parseInt(color.slice(5, 7), 16) || 237;
-    if (target === 'transparent') {
-        return `rgba(${r1}, ${g1}, ${b1}, ${weight})`;
-    }
-    const r2 = target === '#FFFFFF' ? 255 : 0;
-    const g2 = target === '#FFFFFF' ? 255 : 0;
-    const b2 = target === '#FFFFFF' ? 255 : 0;
-    const r = Math.round(r1 + (r2 - r1) * weight);
-    const g = Math.round(g1 + (g2 - g1) * weight);
-    const b = Math.round(b1 + (b2 - b1) * weight);
-    return `rgb(${r}, ${g}, ${b})`;
-}
-
 function startSpectrumVisualizer() {
     stopSpectrumVisualizer();
     if (!spectrumCanvas) return;
     const ctx = spectrumCanvas.getContext('2d');
 
+    let samples = new Uint8Array(0);
     const render = () => {
-        // High-DPI Canvas Resizing
         const rect = spectrumCanvas.getBoundingClientRect();
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const width = Math.floor(rect.width * dpr);
-        const height = Math.floor(rect.height * dpr);
-
-        if (width <= 0 || height <= 0) {
+        const width = Math.round(rect.width * dpr);
+        const height = Math.round(rect.height * dpr);
+        if (!width || !height) {
             canvasAnimFrame = requestAnimationFrame(render);
             return;
         }
-
         if (spectrumCanvas.width !== width || spectrumCanvas.height !== height) {
             spectrumCanvas.width = width;
             spectrumCanvas.height = height;
         }
-
         ctx.clearRect(0, 0, width, height);
-
-        const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#7C3AED';
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.body.getAttribute('data-theme') === 'dark';
-        const isPlaying = activeAudio && !activeAudio.paused && analyserNode;
-
-        const bufferLength = analyserNode ? analyserNode.frequencyBinCount : 128;
-        const freqData = new Uint8Array(bufferLength);
-        const timeData = new Uint8Array(bufferLength);
-
-        if (isPlaying && analyserNode) {
-            analyserNode.getByteFrequencyData(freqData);
-            analyserNode.getByteTimeDomainData(timeData);
-        } else {
-            // Calm idle harmonic wave
-            idleAnimAngle += 0.035;
-            for (let i = 0; i < bufferLength; i++) {
-                const idleWave = Math.sin(idleAnimAngle + i * 0.12) * 16 + Math.cos(idleAnimAngle * 0.7 + i * 0.06) * 10;
-                freqData[i] = Math.max(14, Math.min(75, 24 + idleWave));
-                timeData[i] = 128 + Math.sin(idleAnimAngle + (i / bufferLength) * Math.PI * 4) * 12;
-            }
+        const live = activeAudio && !activeAudio.paused && analyserNode;
+        const wave = visualizerMode === 'wave';
+        if (live) {
+            const size = wave ? analyserNode.fftSize : analyserNode.frequencyBinCount;
+            if (samples.length !== size) samples = new Uint8Array(size);
+            if (wave) analyserNode.getByteTimeDomainData(samples);
+            else analyserNode.getByteFrequencyData(samples);
         }
 
-        if (visualizerMode === 'bars') {
-            const barCount = 48;
-            const barGap = 3.5 * dpr;
-            const barWidth = Math.max(2.5 * dpr, (width - (barCount - 1) * barGap) / barCount);
-            const maxBarHeight = height - (8 * dpr);
-
-            // Draw crisp floor baseline
-            ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
-            ctx.fillRect(0, height - 1.5 * dpr, width, 1.5 * dpr);
-
-            for (let i = 0; i < barCount; i++) {
-                // Logarithmic frequency distribution
-                const dataIdx = Math.min(bufferLength - 1, Math.floor(Math.pow(i / barCount, 1.35) * bufferLength));
-                const rawVal = freqData[dataIdx] || 0;
-                const hfBoost = 1.0 + (i / barCount) * 0.75;
-                const val = Math.min(255, rawVal * hfBoost);
-                const barHeight = Math.max(4 * dpr, (val / 255) * maxBarHeight);
-
-                // Update falling peak indicator
-                if (!barPeaks[i] || barHeight >= barPeaks[i]) {
-                    barPeaks[i] = barHeight;
-                    barDropDelays[i] = 14;
-                } else {
-                    if (barDropDelays[i] > 0) {
-                        barDropDelays[i]--;
-                    } else {
-                        barPeaks[i] = Math.max(4 * dpr, barPeaks[i] - 1.8 * dpr);
-                    }
-                }
-
-                const x = i * (barWidth + barGap);
-                const y = height - barHeight;
-
-                // Rich gradient with solid bottom contrast
-                const grad = ctx.createLinearGradient(0, y, 0, height);
-                grad.addColorStop(0, accentColor);
-                if (isDark) {
-                    grad.addColorStop(0.5, colorMixHex(accentColor, '#FFFFFF', 0.15));
-                    grad.addColorStop(1, colorMixHex(accentColor, '#000000', 0.4));
-                } else {
-                    grad.addColorStop(1, colorMixHex(accentColor, '#1E1B4B', 0.35));
-                }
-
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.roundRect(x, y, barWidth, barHeight, [3 * dpr, 3 * dpr, 0, 0]);
-                ctx.fill();
-
-                // Floating Peak Cap
-                const peakY = height - barPeaks[i] - (3.5 * dpr);
-                ctx.fillStyle = isDark ? '#FFFFFF' : accentColor;
-                ctx.beginPath();
-                ctx.roundRect(x, peakY, barWidth, 2.5 * dpr, 1.5 * dpr);
-                ctx.fill();
-            }
-        } else if (visualizerMode === 'mirror') {
-            const barCount = 48;
-            const barGap = 3.5 * dpr;
-            const barWidth = Math.max(2.5 * dpr, (width - (barCount - 1) * barGap) / barCount);
-            const centerY = height / 2;
-            const maxHalfHeight = (height / 2) - (6 * dpr);
-
-            // Draw center axis line
-            ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)';
-            ctx.fillRect(0, centerY - 0.75 * dpr, width, 1.5 * dpr);
-
-            for (let i = 0; i < barCount; i++) {
-                const dataIdx = Math.min(bufferLength - 1, Math.floor(Math.pow(i / barCount, 1.35) * bufferLength));
-                const rawVal = freqData[dataIdx] || 0;
-                const hfBoost = 1.0 + (i / barCount) * 0.75;
-                const val = Math.min(255, rawVal * hfBoost);
-                const halfHeight = Math.max(3 * dpr, (val / 255) * maxHalfHeight);
-
-                if (!barPeaks[i] || halfHeight >= barPeaks[i]) {
-                    barPeaks[i] = halfHeight;
-                    barDropDelays[i] = 14;
-                } else {
-                    if (barDropDelays[i] > 0) {
-                        barDropDelays[i]--;
-                    } else {
-                        barPeaks[i] = Math.max(3 * dpr, barPeaks[i] - 1.2 * dpr);
-                    }
-                }
-
-                const x = i * (barWidth + barGap);
-                const topY = centerY - halfHeight;
-
-                // Gradient from center outwards
-                const grad = ctx.createLinearGradient(0, topY, 0, centerY + halfHeight);
-                grad.addColorStop(0, accentColor);
-                grad.addColorStop(0.5, colorMixHex(accentColor, isDark ? '#FFFFFF' : '#312E81', 0.2));
-                grad.addColorStop(1, accentColor);
-
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.roundRect(x, topY, barWidth, halfHeight * 2, [3 * dpr, 3 * dpr, 3 * dpr, 3 * dpr]);
-                ctx.fill();
-
-                // Top & Bottom Peak Dots
-                const peakHalf = barPeaks[i];
-                ctx.fillStyle = isDark ? '#FFFFFF' : accentColor;
-                ctx.beginPath();
-                ctx.roundRect(x, centerY - peakHalf - (3 * dpr), barWidth, 2 * dpr, 1 * dpr);
-                ctx.roundRect(x, centerY + peakHalf + (1 * dpr), barWidth, 2 * dpr, 1 * dpr);
-                ctx.fill();
-            }
-        } else {
-            // Mode 3: Fluid Oscilloscope Wave
-            ctx.save();
-            const sliceWidth = width / (bufferLength - 1);
-
-            // Area Gradient Underneath
-            const areaGrad = ctx.createLinearGradient(0, 0, 0, height);
-            areaGrad.addColorStop(0, colorMixHex(accentColor, 'transparent', isDark ? 0.35 : 0.25));
-            areaGrad.addColorStop(1, 'transparent');
-
-            // Draw Area Fill
+        // Keep a quiet, stationary pattern while paused.
+        if (wave) {
+            ctx.lineWidth = 2 * dpr;
+            ctx.strokeStyle = live ? '#fffd' : '#fff7';
             ctx.beginPath();
-            ctx.moveTo(0, height);
-            for (let i = 0; i < bufferLength; i++) {
-                const v = timeData[i] / 128.0;
-                const y = (v * height) / 2;
-                const x = i * sliceWidth;
-                if (i === 0) ctx.lineTo(x, y);
-                else ctx.lineTo(x, y);
-            }
-            ctx.lineTo(width, height);
-            ctx.closePath();
-            ctx.fillStyle = areaGrad;
-            ctx.fill();
-
-            // Neon Glowing Stroke
-            ctx.beginPath();
-            ctx.lineWidth = 2.5 * dpr;
-            ctx.strokeStyle = accentColor;
-            ctx.shadowColor = accentColor;
-            ctx.shadowBlur = 10 * dpr;
-
-            for (let i = 0; i < bufferLength; i++) {
-                const v = timeData[i] / 128.0;
-                const y = (v * height) / 2;
-                const x = i * sliceWidth;
-                if (i === 0) ctx.moveTo(x, y);
-                else ctx.lineTo(x, y);
+            const count = live ? samples.length : 180;
+            for (let i = 0; i < count; i++) {
+                const t = i / (count - 1);
+                const value = live ? (samples[i] - 128) / 128 : Math.sin(t * Math.PI * 6) * 0.2;
+                ctx.lineTo(t * width, height * (0.5 + value * 0.45));
             }
             ctx.stroke();
-            ctx.restore();
+        } else {
+            const count = Math.max(2, Math.floor(rect.width / 8));
+            const step = width / count;
+            const barWidth = step * 0.52;
+            ctx.fillStyle = live ? '#fffd' : '#fff7';
+            ctx.beginPath();
+            for (let i = 0; i < count; i++) {
+                const t = i / count;
+                const level = live
+                    ? samples[Math.floor(t ** 1.5 * samples.length)] / 255
+                    : 0.12 + 0.08 * Math.cos(t * 31) + 0.06 * Math.sin(t * 71);
+                const h = barWidth + Math.max(0, level) * (height - barWidth);
+                const y = visualizerMode === 'mirror' ? (height - h) / 2 : height - h;
+                ctx.roundRect(i * step + (step - barWidth) / 2, y, barWidth, h, barWidth / 2);
+            }
+            ctx.fill();
         }
-
         canvasAnimFrame = requestAnimationFrame(render);
     };
 
@@ -860,33 +655,36 @@ function playTrack(index) {
 
     ensureAudioContext();
 
-    if (nowPlayingTitle) nowPlayingTitle.innerText = track.title;
-    if (nowPlayingSub) nowPlayingSub.innerText = `${track.artist || 'Local Master'} • ${track.format || 'AUDIO'}`;
+    nowPlayingTitle.textContent = nowPlayingTitle.title = track.title;
+    if (nowPlayingSub) nowPlayingSub.innerText = track.artist || 'Local audio';
     if (trackFormatTag) trackFormatTag.innerText = track.format || 'MASTER';
 
     if (activeAudio) {
+        stopSpatial8d();
         activeAudio.pause();
         activeAudio.src = '';
     }
 
-    if (track.isSample || !track.path) {
-        simulateSamplePlay();
-        updatePlayerUi(true);
-        renderPlaylist();
-        return;
-    }
-
     const fileUrl = track.path.startsWith('file:') || track.path.startsWith('blob:') ? track.path : ('file:///' + track.path.replace(/\\/g, '/'));
-    activeAudio = new Audio(fileUrl);
-    activeAudio.crossOrigin = 'anonymous';
+    const audio = new Audio();
+    activeAudio = audio;
+    audio.crossOrigin = 'anonymous';
+    audio.volume = Number(playerVolBar.value);
+    audio.src = fileUrl;
+    playerSeekBar.value = 0;
+    playerSeekBar.style.setProperty('--seek-pct', '0%');
+    playerTimeCur.textContent = playerTimeDur.textContent = '0:00';
+    document.getElementById('deck-status-tag').textContent = 'Loading';
 
     attachAudioDsp();
 
     activeAudio.addEventListener('loadedmetadata', () => {
+        if (audio !== activeAudio) return;
         if (playerTimeDur) playerTimeDur.innerText = formatTime(activeAudio.duration || 0);
     });
 
     activeAudio.addEventListener('timeupdate', () => {
+        if (audio !== activeAudio) return;
         if (!isSeeking && activeAudio && activeAudio.duration) {
             const progress = (activeAudio.currentTime / activeAudio.duration) * 100;
             if (playerSeekBar) {
@@ -899,6 +697,7 @@ function playTrack(index) {
     });
 
     activeAudio.addEventListener('ended', () => {
+        if (audio !== activeAudio) return;
         if (repeatMode === 2) { // Repeat one
             activeAudio.currentTime = 0;
             activeAudio.play();
@@ -914,32 +713,32 @@ function playTrack(index) {
     });
 
     activeAudio.addEventListener('play', () => {
+        if (audio !== activeAudio) return;
         updatePlayerUi(true);
         startSpatial8d();
     });
 
     activeAudio.addEventListener('pause', () => {
+        if (audio !== activeAudio) return;
         updatePlayerUi(false);
         stopSpatial8d();
     });
 
-    activeAudio.play().then(() => {
-        updatePlayerUi(true);
-    }).catch(e => {
+    audio.play().catch(e => {
+        if (audio !== activeAudio) return;
         console.warn('Playback error:', e);
         updatePlayerUi(false);
+        document.getElementById('deck-status-tag').textContent = 'Playback failed';
     });
 
     renderPlaylist();
 }
 
-function simulateSamplePlay() {
-    if (playerTimeDur) playerTimeDur.innerText = '3:20';
-    if (playerTimeCur) playerTimeCur.innerText = '0:00';
-    startSpectrumVisualizer();
-}
-
 function togglePlay() {
+    if (!allTracks.length) {
+        localAudioFileInput.click();
+        return;
+    }
     ensureAudioContext();
     if (currentTrackIndex === -1 && allTracks.length > 0) {
         playTrack(0);
@@ -977,6 +776,8 @@ function playPrev() {
 }
 
 function updatePlayerUi(isPlaying) {
+    document.getElementById('deck-status-tag').textContent = isPlaying ? 'Playing' : 'Paused';
+    document.getElementById('dsp-rate-badge').textContent = audioCtx ? (audioCtx.sampleRate / 1000) + ' kHz' : 'Local audio';
     if (playerPlayBtn) {
         playerPlayBtn.innerHTML = `<i class="fas fa-${isPlaying ? 'pause' : 'play'}"></i>`;
     }
@@ -1104,7 +905,7 @@ function initControls() {
 
     // Global Studio Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'INPUT') return;
+        if (e.target.tagName === 'INPUT' || (e.target.tagName === 'BUTTON' && e.code === 'Space')) return;
         if (e.code === 'Space') {
             e.preventDefault();
             togglePlay();
@@ -1145,7 +946,7 @@ function handleUrlParams() {
         const file = params.get('file') || params.get('path') || params.get('song') || params.get('track');
         if (!file) return;
 
-        const decodedPath = decodeURIComponent(file);
+        const decodedPath = file;
         const normalizedTarget = decodedPath.replace(/\\/g, '/').toLowerCase();
 
         // Check if track is already in allTracks
@@ -1167,7 +968,7 @@ function handleUrlParams() {
         const newTrack = {
             name: filename,
             title: title,
-            artist: 'Studio Master',
+            artist: 'Local audio',
             path: decodedPath,
             size: 0,
             format: ext,

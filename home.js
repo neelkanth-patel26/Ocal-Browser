@@ -13,8 +13,7 @@ if (window.location.hash === '#drag-overlay') {
     }
 }
 
-const days = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-const months = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+const homeDate = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
 // ── Elements ─────────────────────────────────────────────────────
 const clockEl = document.getElementById('clock');
@@ -101,19 +100,19 @@ function initPrivateModeHome() {
     document.documentElement.classList.add('sp-private-mode');
     document.documentElement.setAttribute('data-theme', 'dark');
     document.documentElement.style.setProperty('color-scheme', 'dark', 'important');
-    document.documentElement.style.setProperty('background-color', '#131b20', 'important');
-    document.documentElement.style.setProperty('background', '#131b20', 'important');
+    document.documentElement.style.setProperty('background-color', '#151518', 'important');
+    document.documentElement.style.setProperty('background', '#151518', 'important');
     if (document.body) {
         document.body.classList.add('sp-private-mode');
         document.body.setAttribute('data-theme', 'dark');
         document.body.style.setProperty('color-scheme', 'dark', 'important');
-        document.body.style.setProperty('background-color', '#131b20', 'important');
-        document.body.style.setProperty('background', '#131b20', 'important');
+        document.body.style.setProperty('background-color', '#151518', 'important');
+        document.body.style.setProperty('background', '#151518', 'important');
     }
     const wallpaper = document.querySelector('.sp-wallpaper-bg');
     if (wallpaper) {
-        wallpaper.style.setProperty('background-color', '#131b20', 'important');
-        wallpaper.style.setProperty('background', '#131b20', 'important');
+        wallpaper.style.setProperty('background-color', '#151518', 'important');
+        wallpaper.style.setProperty('background', '#151518', 'important');
     }
     document.title = 'InPrivate - Ocal Browser';
 
@@ -131,62 +130,27 @@ function initPrivateModeHome() {
         window.OcalColorHarmonizer.applyHarmonizedTheme('#f87d51', 'dark', document, false, true);
     }
 
-    // Adjust Greeting for Clean Centered InPrivate View
-    const welcomePrefix = document.getElementById('welcome-prefix');
-    if (welcomePrefix) {
-        welcomePrefix.innerHTML = '<span class="sp-private-emblem"><i class="fas fa-shield-halved"></i></span>';
+    document.getElementById('welcome-prefix').textContent = 'Private ';
+    const title = document.getElementById('user-name-title');
+    title.textContent = 'Browsing';
+    title.contentEditable = 'false';
+    const subtitle = document.getElementById('message-of-the-day');
+    subtitle.removeAttribute('title');
+    subtitle.classList.remove('motd-clickable');
+    subtitle.querySelector('i').className = 'fas fa-shield-halved';
+    document.getElementById('motd-text').textContent = 'This window uses a separate browsing session.';
+    const stats = document.querySelector('.sp-stats-bar');
+    if (!document.getElementById('private-tabs-count')) {
+        stats.innerHTML = `<span id="clock-mini">00:00</span>
+            <span class="private-time-label">Time</span>
+            <span id="private-tabs-count">1</span>
+            <span id="private-tabs-label">Tab</span>`;
+        window.electronAPI?.on?.('private-home-stats', (_, { tabs, blocked }) => {
+            document.getElementById('private-tabs-count').textContent = tabs;
+            document.getElementById('private-tabs-label').textContent = tabs === 1 ? 'Tab' : 'Tabs';
+            document.getElementById('private-blocked').textContent = blocked.toLocaleString();
+        });
     }
-    const userNameTitle = document.getElementById('user-name-title');
-    if (userNameTitle) {
-        userNameTitle.textContent = 'Private Browsing';
-        userNameTitle.setAttribute('contenteditable', 'false');
-    }
-    const motdQuote = document.querySelector('.motd-quote-icon');
-    if (motdQuote) {
-        motdQuote.style.display = 'none';
-    }
-    const motdContainer = document.getElementById('message-of-the-day');
-    if (motdContainer) {
-        motdContainer.removeAttribute('title');
-        motdContainer.classList.remove('motd-clickable');
-    }
-    const motdText = document.getElementById('motd-text');
-    if (motdText) {
-        motdText.textContent = "Ocal keeps your activity private on this device. Searches, cookies, and temporary data leave zero trace on exit.";
-    }
-
-    // Adjust Stats Bar (Crisp solid colors, no gradients)
-    const statsBar = document.querySelector('.sp-stats-bar');
-    if (statsBar) {
-        statsBar.innerHTML = `
-            <div class="sp-stat-item">
-                <span class="sp-dot-num" id="clock-mini">00:00</span>
-                <span class="sp-badge" style="background: rgba(248, 125, 81, 0.14); border: 1px solid rgba(248, 125, 81, 0.28); color: #f87d51; font-weight: 700; border-radius: 6px; padding: 2px 8px;">InPrivate</span>
-            </div>
-            <div class="sp-stat-item">
-                <span class="sp-dot-num">0</span>
-                <span class="sp-badge" style="background: #252836; color: #cbd5e1; font-weight: 700; border-radius: 6px; padding: 2px 8px;">History Saved</span>
-            </div>
-            <div class="sp-stat-item">
-                <span class="sp-dot-num">Active</span>
-                <span class="sp-badge" style="background: #10b981; color: #ffffff; font-weight: 700; border-radius: 6px; padding: 2px 8px;">Shield</span>
-            </div>
-        `;
-    }
-
-    // Adjust Top action card
-    const trackerActionCard = document.querySelector('.sp-connect-tracker-mini');
-    if (trackerActionCard) {
-        trackerActionCard.classList.add('sp-private-stealth-pill');
-        const acTitle = trackerActionCard.querySelector('.act-btn-text') || trackerActionCard.querySelector('.sp-ac-title');
-        if (acTitle) acTitle.innerHTML = 'Zero-Trace';
-    }
-
-    // Swap regular productivity widgets with Private Benefits Bento Grid
-    const regularCards = document.getElementById('sp-regular-hero-cards');
-    if (regularCards) regularCards.style.display = 'none';
-    const privateCards = document.getElementById('sp-private-benefits-grid');
-    if (privateCards) privateCards.style.display = 'flex';
 
     // Default search engine to DuckDuckGo in Private Mode with DuckDuckGo Logo
     currentSearchEngine = 'duckduckgo';
@@ -200,111 +164,7 @@ function initPrivateModeHome() {
         searchInp.placeholder = 'Search privately or type a URL...';
     }
 
-    // Timeline Pill
-    const tpTitle = document.querySelector('.sp-tp-title');
-    if (tpTitle) tpTitle.textContent = 'Stealth Isolation';
-    const tpSub = document.querySelector('.sp-tp-sub');
-    if (tpSub) tpSub.textContent = 'Zero History & Trackers Neutralized';
-
-    // Bottom Bar updates for Private Mode
-    const histBtn = document.getElementById('history-btn');
-    if (histBtn) {
-        histBtn.innerHTML = '<i class="fas fa-shield-halved" style="color: #34D399;"></i> <span>Zero-Trace</span>';
-        histBtn.title = 'Private Mode: Zero Browsing History Kept';
-        histBtn.onclick = (e) => {
-            e.preventDefault();
-        };
-    }
-    const brandText = document.querySelector('.sp-brand-text');
-    if (brandText) {
-        brandText.textContent = 'OCAL STEALTH';
-    }
-
-    const qlSub = document.querySelector('.sp-section-subtitle');
-    if (qlSub) {
-        qlSub.textContent = 'Privacy-friendly web applications and private shortcuts.';
-    }
-
-    // Initialize Session Vault toggle in Home if present
-    if (window.electronAPI?.invoke) {
-        window.electronAPI.invoke('get-private-superpowers').then(powers => {
-            if (powers && typeof powers.keepLogins === 'boolean') {
-                const toggle = document.getElementById('private-vault-toggle-home');
-                const status = document.getElementById('vault-status-text-home');
-                if (toggle) toggle.checked = powers.keepLogins;
-                if (status) {
-                    status.textContent = powers.keepLogins ? 'Vault Active (Logins Kept)' : 'Logins reset on exit (Default)';
-                    status.style.color = powers.keepLogins ? '#10b981' : '#64748b';
-                }
-            }
-        }).catch(() => { });
-    }
-    localStorage.removeItem('ocal-private-console-hidden');
 }
-
-window.togglePrivacyConsole = function (hide) {
-    // Deprecated: dashboard is permanently visible
-};
-
-window.testDohPing = async function (btn) {
-    const metric = document.getElementById('cpd-doh-metric-home') || document.getElementById('cpd-doh-metric');
-    const sub = document.getElementById('cpd-doh-sub-home') || document.getElementById('cpd-doh-sub');
-    if (metric) metric.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size:24px;"></i>';
-    if (sub) sub.textContent = 'Pinging Cloudflare DNS-over-HTTPS...';
-    const t0 = performance.now();
-    try {
-        await fetch('https://cloudflare-dns.com/dns-query?name=example.com&type=A', {
-            headers: { 'Accept': 'application/dns-json' },
-            mode: 'cors'
-        });
-        const elapsed = Math.round(performance.now() - t0);
-        if (metric) metric.textContent = `${elapsed}ms`;
-        if (sub) sub.textContent = `DoH Latency: ${elapsed}ms • Cloudflare 1.1.1.1`;
-    } catch (err) {
-        if (metric) metric.textContent = 'Enforced';
-        if (sub) sub.textContent = 'DoH Active • 0 ISP Lookups';
-    }
-    setTimeout(() => {
-        if (metric) metric.textContent = 'DoH';
-        if (sub) sub.textContent = 'Encrypted DNS • 0 ISP lookups';
-    }, 4000);
-};
-
-let _homeGeoShowingCoords = false;
-window.toggleGeoCoordinates = function (el) {
-    const metric = document.getElementById('cpd-geo-metric-home') || document.getElementById('cpd-geo-metric');
-    const sub = document.getElementById('cpd-geo-sub-home') || document.getElementById('cpd-geo-sub');
-    _homeGeoShowingCoords = !_homeGeoShowingCoords;
-    if (_homeGeoShowingCoords) {
-        if (metric) metric.textContent = '64.14°N';
-        if (sub) sub.textContent = '21.94°W (Reykjavik, IS) • WebRTC Blocked';
-    } else {
-        if (metric) metric.textContent = 'Masked';
-        if (sub) sub.textContent = 'WebRTC UDP shielded • GPS denied';
-    }
-};
-
-window.purgeMemoryEffect = function (btn) {
-    const metric = document.getElementById('cpd-ram-metric-home') || document.getElementById('cpd-ram-metric');
-    const sub = document.getElementById('cpd-ram-sub-home') || document.getElementById('cpd-ram-sub');
-    if (metric) metric.textContent = '0 B ✓';
-    if (sub) sub.textContent = 'RAM Swept • Zero Cache Residue';
-    setTimeout(() => {
-        if (metric) metric.textContent = '0 B';
-        if (sub) sub.textContent = 'RAM storage • Purged on exit';
-    }, 2500);
-};
-
-window.togglePrivateVault = function (checked) {
-    const status = document.getElementById('vault-status-text-home') || document.getElementById('vault-status-text');
-    if (status) {
-        status.textContent = checked ? 'Vault Active (Logins Kept)' : 'Logins reset on exit (Default)';
-        status.style.color = checked ? '#10b981' : '#64748b';
-    }
-    if (window.electronAPI?.send) {
-        window.electronAPI.send('set-private-keep-logins', checked);
-    }
-};
 
 // ── Entry Animation ──
 document.addEventListener('DOMContentLoaded', () => {
@@ -335,7 +195,10 @@ function updateTick() {
         }
     }
 
-    if (dateTxt) dateTxt.textContent = `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
+    if (dateTxt && dateTxt.dataset.day !== now.toDateString()) {
+        dateTxt.dataset.day = now.toDateString();
+        dateTxt.textContent = homeDate.format(now);
+    }
     const clockMini = document.getElementById('clock-mini');
     if (clockMini) clockMini.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
@@ -780,11 +643,14 @@ class TodoManager {
         }
         this.render();
         if (todoInput) {
-            todoInput.addEventListener('keydown', e => {
-                if (e.key === 'Enter' && todoInput.value.trim()) {
-                    this.add(todoInput.value.trim());
+            todoInput.form.addEventListener('submit', event => {
+                event.preventDefault();
+                const text = todoInput.value.trim();
+                if (text) {
+                    this.add(text);
                     todoInput.value = '';
                 }
+                todoInput.focus();
             });
         }
     }
@@ -817,9 +683,10 @@ class TodoManager {
             el.className = `todo-card ${todo.done ? 'done' : ''}`;
             el.innerHTML = `
                 <div class="todo-checkbox"></div>
-                <span class="todo-label">${todo.text}</span>
+                <span class="todo-label"></span>
                 <i class="fas fa-trash-can del-todo"></i>
             `;
+            el.querySelector('.todo-label').textContent = todo.text;
             el.onclick = () => this.toggle(todo.id);
             el.querySelector('.del-todo').onclick = (e) => {
                 e.stopPropagation();

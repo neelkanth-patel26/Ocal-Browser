@@ -1,0 +1,123 @@
+#shortcuts .keys-page {
+    --paper: #fff;
+    --ink: #141519;
+    --muted: #5b6270;
+    --field: #f3f3f6;
+    --rule: #ececf0;
+    --edge: #dadde4;
+    --shadow: 0 2px 4px #161c2d06, 0 8px 24px #161c2d0a;
+    container: shortcuts / inline-size;
+    max-width: 1380px;
+    margin: auto;
+    padding: 24px 0 36px;
+    font: 600 14px/1.45 'Plus Jakarta Sans',sans-serif;
+    color: var(--ink);
+}
+body[data-theme="dark"] #shortcuts .keys-page {
+    --paper: #202125;
+    --ink: #fafafa;
+    --muted: #b3bac6;
+    --field: #2e3036;
+    --rule: #34353a;
+    --edge: #484b54;
+}
+#shortcuts [hidden] { display: none !important; }
+#shortcuts h1 { margin: 0; color: var(--muted); font-weight: 550; font-size: 32px; line-height: 1.2; letter-spacing: -1px; }
+#shortcuts strong { color: var(--ink); font-weight: 800; }
+#shortcuts p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+#shortcuts :is(p,h2) i { margin-right: 8px; color: var(--accent); }
+#shortcuts :is(.keys-line,.keys-filters,.keys-search,.keys-set,.keys-set span) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+#shortcuts .keys-line { justify-content: space-between; flex-wrap: wrap; }
+#shortcuts .keys-search, #shortcuts .keys-filters, #shortcuts article, #keys-empty {
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    border-radius: 28px;
+}
+#shortcuts .keys-search {
+    width: min(100%,400px);
+    padding: 0 18px;
+    height: 46px;
+    color: var(--muted);
+}
+#shortcuts #shortcut-search {
+    background: transparent !important;
+    color: var(--ink) !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    outline: none !important;
+    padding: 0 !important;
+    font: inherit;
+    font-size: 13px;
+    flex: 1;
+    min-width: 0;
+}
+#shortcuts #shortcut-search::placeholder { color: var(--muted); }
+#shortcuts .keys-search:focus-within, #shortcuts button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#shortcuts .keys-tools { margin: 25px 0 18px; }
+#shortcuts .keys-filters { gap: 2px; padding: 5px; flex-wrap: wrap; }
+#shortcuts button {
+    background: transparent;
+    border: none;
+    border-radius: 99px;
+    padding: 0 16px;
+    height: 36px;
+    font: 750 13px 'Plus Jakarta Sans',sans-serif;
+    cursor: pointer;
+    color: var(--ink);
+}
+#shortcuts button:hover { background: var(--field); }
+#shortcuts button[aria-pressed=true], #shortcuts #keys-empty button { background: var(--ink); color: var(--paper); }
+#keys-count { font-size: 13px; color: var(--muted); }
+#shortcuts .keys-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+#shortcuts article { padding: 22px 24px 12px; min-width: 0; }
+#shortcuts h2 { margin: 0 0 9px; font-size: 17px; font-weight: 800; letter-spacing: -.45px; color: inherit; }
+#shortcuts .keys-row { min-height: 53px; padding: 10px 0; gap: 7px; font-weight: 700; }
+#shortcuts .keys-row + .keys-row { border-top: 1px solid var(--rule); }
+#shortcuts .keys-set { flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted); }
+#shortcuts .keys-set span { gap: 5px; }
+#shortcuts .keys-page .keys-row kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 29px;
+    min-height: 28px;
+    background: var(--field) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--edge) !important;
+    border-bottom-width: 2px !important;
+    border-radius: 8px !important;
+    font: 700 12px 'Geist Mono',monospace !important;
+    padding: 3px 8px !important;
+}
+#shortcuts article:first-child {
+    --rule: #ffffff40;
+    --field: white;
+    --ink: #141519;
+    --edge: #0002;
+    --muted: #fff;
+    background: linear-gradient(#0001,#0002),var(--sp-primary-grad,linear-gradient(135deg,#ed9993,#ee594e 58%,#be2015));
+    color: white;
+}
+#shortcuts article:first-child h2 i { color: inherit; }
+#shortcuts .keys-page .keys-match kbd { background: var(--ink) !important; color: var(--paper) !important; }
+#shortcuts article:first-child .keys-match kbd { color: white !important; }
+#keys-empty { text-align: center; padding: 32px; }
+#keys-empty button { margin-top: 14px; }
+@container shortcuts (max-width: 940px) {
+    #shortcuts .keys-grid { grid-template-columns: minmax(0,1fr); }
+}
+@container shortcuts (max-width: 740px) {
+    #shortcuts .keys-search { width: 100%; }
+}
+@container shortcuts (max-width: 550px) {
+    #shortcuts .keys-tools { gap: 8px; }
+    #shortcuts .keys-filters { border-radius: 22px; }
+    #shortcuts button { padding: 0 11px; }
+}
+@container shortcuts (max-width: 450px) {
+    #shortcuts article { padding: 20px 18px 10px; }
+    #shortcuts .keys-line.keys-row { align-items: flex-start; flex-direction: column; gap: 9px; }
+}

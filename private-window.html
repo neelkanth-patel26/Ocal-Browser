@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" style="color-scheme: dark !important; background: #131b20 !important;">
+<html lang="en" data-theme="dark" style="color-scheme: dark !important; background: #151518 !important;">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,16 +9,16 @@
     <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
     <style>
         :root {
-            --bg-window: #131b20;
-            --bg-navbar: #131b20;
-            --border-ui: #22303a;
+            --bg-window: #151518;
+            --bg-navbar: #151518;
+            --border-ui: #242428;
             --accent: #f87d51;
             --accent-hover: #ff8e66;
             --accent-glow: rgba(248, 125, 81, 0.22);
             --accent-dim: rgba(248, 125, 81, 0.12);
             --text-main: #f8fafc;
-            --text-dim: #94a3b8;
-            --tab-bg: #1e2b33;
+            --text-dim: #b6b6bf;
+            --tab-bg: #242428;
             --tab-active-bg: #f87d51;
             --titlebar-h: 42px;
             --navbar-h: 48px;
@@ -67,8 +67,8 @@
             height: 28px;
             padding: 0 12px;
             border-radius: 100px;
-            background: #1e2b33;
-            border: 1px solid #283944;
+            background: #242428;
+            border: 1px solid transparent;
             color: #f87d51;
             font-size: 11.5px;
             font-weight: 700;
@@ -84,7 +84,7 @@
         }
 
         .private-brand-badge:hover {
-            background: #253642;
+            background: #323238;
             border-color: rgba(248, 125, 81, 0.45);
         }
 
@@ -126,38 +126,38 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            border-radius: 10px;
-            background: #1e2b33;
-            border: 1px solid #283944;
-            color: #94a3b8;
+            border-radius: 18px;
+            background: #242428;
+            border: 1px solid transparent;
+            color: #b6b6bf;
             font-size: 12.5px;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
             position: relative;
-            flex: 0 1 200px;
+            width: 190px;
+            flex: 0 1 190px;
             flex-shrink: 1;
             box-sizing: border-box;
             -webkit-app-region: no-drag;
         }
 
         .private-tab:hover:not(.active) {
-            background: #253642;
-            border-color: #354957;
+            background: #323238;
+            border-color: #46464c;
             color: #f8fafc;
         }
 
-        /* Active Tab: Full Solid Accent Color (#f87d51) */
         .private-tab.active {
-            background: #f87d51 !important;
-            color: #ffffff !important;
-            border: 1px solid #f87d51 !important;
+            background: #fafafa !important;
+            color: #19191c !important;
+            border: 1px solid #fafafa !important;
             box-shadow: none !important;
             font-weight: 700 !important;
         }
 
         .private-tab.active .tab-title-text {
-            color: #ffffff !important;
+            color: #19191c !important;
             font-weight: 700 !important;
         }
 
@@ -178,7 +178,7 @@
 
         .private-tab.active .tab-favicon,
         .private-tab.active .tab-favicon i {
-            color: #ffffff !important;
+            color: #df562c !important;
         }
 
         .tab-favicon img {
@@ -218,7 +218,7 @@
         }
 
         .private-tab.active .tab-close-btn {
-            color: rgba(255, 255, 255, 0.9) !important;
+            color: #55555c !important;
             opacity: 0.9;
         }
 
@@ -232,9 +232,9 @@
         .new-tab-btn {
             width: 28px;
             height: 28px;
-            border-radius: 9px;
-            background: #1e2b33;
-            border: 1px solid #283944;
+            border-radius: 50%;
+            background: #242428;
+            border: 1px solid transparent;
             color: #cbd5e1;
             font-size: 12px;
             display: flex;
@@ -248,7 +248,7 @@
         }
 
         .new-tab-btn:hover {
-            background: #253642;
+            background: #323238;
             color: #f87d51;
             border-color: #f87d51;
             transform: scale(1.04);
@@ -350,7 +350,7 @@
         /* ── Navigation Bar ───────────────────────────────────────── */
         .navbar {
             height: var(--navbar-h);
-            background: #131b20 !important;
+            background: #151518 !important;
             border-bottom: 1px solid rgba(255, 255, 255, 0.06);
             display: flex;
             align-items: center;
@@ -370,10 +370,10 @@
         .nav-btn {
             width: 30px;
             height: 30px;
-            border-radius: 8px !important;
-            background: transparent !important;
+            border-radius: 50% !important;
+            background: var(--tab-bg) !important;
             border: none !important;
-            color: #94a3b8;
+            color: #b6b6bf;
             font-size: 13px;
             display: flex;
             align-items: center;
@@ -406,8 +406,8 @@
         .omnibar-wrap {
             flex: 1;
             height: 36px;
-            background: #1e2b33;
-            border: 1px solid #283944;
+            background: #242428;
+            border: 1px solid transparent;
             border-radius: 100px;
             display: flex;
             align-items: center;
@@ -420,12 +420,12 @@
 
         .omnibar-wrap:hover {
             border-color: #384f5e;
-            background: #22313a;
+            background: #2b2b30;
         }
 
         .omnibar-wrap:focus-within {
             border-color: #f87d51;
-            background: #22313a;
+            background: #2b2b30;
             box-shadow: none !important;
         }
 
@@ -489,7 +489,7 @@
             justify-content: center;
             background: transparent;
             border: none;
-            color: #94a3b8;
+            color: #b6b6bf;
             font-size: 11px;
             cursor: pointer;
             transition: all 0.15s ease;
@@ -516,8 +516,8 @@
             gap: 7px;
             padding: 5px 12px;
             border-radius: 100px;
-            background: #1e2b33;
-            border: 1px solid #283944;
+            background: #242428;
+            border: 1px solid transparent;
             color: #e2e8f0;
             font-size: 11.5px;
             font-weight: 600;
@@ -538,7 +538,7 @@
         }
 
         .tracker-pill:hover {
-            background: #253642;
+            background: #323238;
             border-color: rgba(248, 125, 81, 0.4);
         }
 
@@ -561,7 +561,7 @@
             backdrop-filter: blur(28px) saturate(190%);
             -webkit-backdrop-filter: blur(28px) saturate(190%);
             border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 10px;
+            border-radius: 18px;
             padding: 10px 12px 12px;
             box-shadow: none !important;
             user-select: none;
@@ -579,7 +579,7 @@
             font-size: 10px;
             font-weight: 700;
             letter-spacing: 0.6px;
-            color: #94a3b8;
+            color: #b6b6bf;
             margin-bottom: 8px;
             display: flex;
             align-items: center;
@@ -654,9 +654,9 @@
             z-index: 10000;
         }
         .private-modal-card {
-            background: #1e2b33;
-            border: 1px solid #283944;
-            border-radius: 16px;
+            background: #242428;
+            border: 1px solid transparent;
+            border-radius: 26px;
             padding: 28px 24px 20px;
             width: 380px;
             max-width: 90vw;
@@ -667,7 +667,7 @@
         .private-modal-icon {
             width: 52px;
             height: 52px;
-            background: #253642;
+            background: #323238;
             border: 1px solid #334756;
             color: #f87d51;
             border-radius: 50%;
@@ -687,7 +687,7 @@
             letter-spacing: -0.2px;
         }
         .private-modal-card p {
-            color: #94a3b8;
+            color: #b6b6bf;
             font-size: 12.5px;
             line-height: 1.5;
             margin: 0 0 20px 0;
@@ -699,7 +699,7 @@
         }
         .private-modal-actions .modal-btn {
             padding: 9px 18px;
-            border-radius: 10px;
+            border-radius: 18px;
             font-size: 12.5px;
             font-weight: 600;
             cursor: pointer;
@@ -711,12 +711,12 @@
             font-family: inherit;
         }
         .private-modal-actions .cancel-btn {
-            background: #253642;
+            background: #323238;
             border: 1px solid #334756;
             color: #cbd5e1;
         }
         .private-modal-actions .cancel-btn:hover {
-            background: #2d3f4d;
+            background: #39393e;
             border-color: #3f5566;
             color: #ffffff;
         }
@@ -735,7 +735,7 @@
             align-items: center;
             gap: 7px;
             font-size: 11.5px;
-            color: #94a3b8;
+            color: #b6b6bf;
             margin-top: 14px;
             cursor: pointer;
             user-select: none;
@@ -750,7 +750,7 @@
     <!-- ── Titlebar with Private Tabs ── -->
     <div class="titlebar">
         <!-- InPrivate Capsule Brand Badge -->
-        <div class="private-brand-badge" title="InPrivate Browsing — Zero History & Data Saved">
+        <div class="private-brand-badge" title="InPrivate Browsing — Separate browsing session">
             <i class="fas fa-shield-halved"></i>
             <span>InPrivate</span>
         </div>
@@ -799,7 +799,7 @@
 
         <form class="omnibar-wrap" id="omnibar-form" onsubmit="handleNavigate(event)">
             <!-- Site Identity / Lock Icon (User Requested) -->
-            <div class="omnibar-identity" id="identity-btn" title="InPrivate Mode — Zero History & Data Saved">
+            <div class="omnibar-identity" id="identity-btn" title="InPrivate Mode — Separate browsing session">
                 <i class="fas fa-shield-halved site-lock-icon inprivate" id="site-lock-icon"></i>
             </div>
             <input type="text" class="omnibar-input" id="url-input" placeholder="Search privately or enter URL..." autocomplete="off" spellcheck="false">
@@ -809,7 +809,7 @@
         </form>
 
         <div class="navbar-actions-right">
-            <div class="tracker-pill" id="tracker-pill" title="Third-party tracking beacons & telemetry neutralized">
+            <div class="tracker-pill" id="tracker-pill" title="Requests blocked in this tab">
                 <i class="fas fa-shield-halved"></i>
                 <span id="tracker-counter">0 Blocked</span>
             </div>

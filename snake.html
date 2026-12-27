@@ -4,23 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:;">
-    <title>Ocal Snake | Cyber Slither</title>
+    <title>Ocal Snake | Arcade</title>
     <!-- ANTI-FLASH & COLOR HARMONIZER -->
     <script src="color-harmonizer.js"></script>
     <script>
         (function () {
             var t = localStorage.getItem('ocal-settings-theme') || 'dark';
             document.documentElement.setAttribute('data-theme', t);
-            if (t === 'dark') {
-                document.documentElement.style.background = '#0E0F14';
-                document.documentElement.style.colorScheme = 'dark';
-            } else {
-                document.documentElement.style.background = '#F3F4F6';
-                document.documentElement.style.colorScheme = 'light';
-            }
+            document.documentElement.style.colorScheme = t;
             var a = localStorage.getItem('ocal-settings-accent');
             if (window.OcalColorHarmonizer) {
-                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t);
+                window.OcalColorHarmonizer.applyHarmonizedTheme(a, t, document, false, false, localStorage.getItem('ocal-settings-gradient-style'));
             }
             if (window.self !== window.top || location.search.includes('embedded=1')) {
                 document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embedded'));
@@ -29,296 +23,54 @@
     </script>
     <link rel="stylesheet" href="assets/fonts/fonts.css">
     <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
-    
-    <style>
-        :root {
-            --bg: #0E0F14;
-            --card-bg: #161820;
-            --border: rgba(255, 255, 255, 0.08);
-            --accent: #10B981;
-            --accent-glow: rgba(16, 185, 129, 0.25);
-            --text-main: #F3F4F6;
-            --text-dim: #9CA3AF;
-            --font-main: 'Plus Jakarta Sans', sans-serif;
-            --font-mono: 'Space Mono', monospace;
-        }
-
-        html[data-theme="light"],
-        body[data-theme="light"] {
-            --bg: #F3F4F6;
-            --card-bg: #FFFFFF;
-            --border: rgba(0, 0, 0, 0.08);
-            --text-main: #111827;
-            --text-dim: #6B7280;
-        }
-
-        body.embedded .header-bar {
-            display: none !important;
-        }
-
-        *, *::before, *::after {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        body {
-            background: var(--bg);
-            color: var(--text-main);
-            font-family: var(--font-main);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            overflow: hidden;
-            transition: background 0.3s ease, color 0.3s ease;
-        }
-
-        .header-bar {
-            position: absolute;
-            top: 24px;
-            left: 32px;
-            right: 32px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            z-index: 10;
-        }
-
-        .brand-title {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 16px;
-            font-weight: 800;
-            letter-spacing: -0.3px;
-        }
-
-        .brand-title i {
-            color: var(--accent);
-        }
-
-        .back-btn {
-            padding: 8px 18px;
-            border-radius: 100px;
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            color: var(--text-main);
-            font-size: 12px;
-            font-weight: 700;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.2s ease;
-        }
-
-        .back-btn:hover {
-            border-color: var(--accent);
-            color: var(--accent);
-        }
-
-        .game-layout {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 20px;
-            padding: 24px 32px;
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 28px;
-            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.15);
-            position: relative;
-            transition: background 0.3s ease;
-        }
-
-        .hud-row {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .hud-pill {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 6px 16px;
-            border-radius: 100px;
-            background: rgba(0, 0, 0, 0.2);
-            border: 1px solid var(--border);
-        }
-
-        body[data-theme="light"] .hud-pill {
-            background: rgba(0, 0, 0, 0.04);
-        }
-
-        .hud-val {
-            font-family: var(--font-mono);
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--accent);
-        }
-
-        .hud-val.hi {
-            color: var(--text-dim);
-        }
-
-        .canvas-container {
-            position: relative;
-            background: #090A0D;
-            border: 1px solid var(--border);
-            border-radius: 18px;
-            overflow: hidden;
-            transition: background 0.3s ease;
-        }
-
-        body[data-theme="light"] .canvas-container {
-            background: #F8F9FA;
-        }
-
-        canvas {
-            display: block;
-        }
-
-        .controls-hint {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-dim);
-        }
-
-        .key-badge {
-            padding: 2px 8px;
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid var(--border);
-            color: var(--text-main);
-            font-family: var(--font-mono);
-            font-size: 10.5px;
-        }
-
-        body[data-theme="light"] .key-badge {
-            background: rgba(0, 0, 0, 0.05);
-        }
-
-        /* Overlay Modals */
-        .overlay-modal {
-            position: absolute;
-            inset: 0;
-            background: rgba(9, 10, 13, 0.94);
-            backdrop-filter: blur(12px);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 16px;
-            z-index: 100;
-            border-radius: 28px;
-            transition: opacity 0.25s ease;
-        }
-
-        body[data-theme="light"] .overlay-modal {
-            background: rgba(255, 255, 255, 0.95);
-            color: #16181D;
-        }
-
-        .modal-title-text {
-            font-size: 26px;
-            font-weight: 800;
-            color: var(--text-main);
-        }
-
-        body[data-theme="light"] .modal-title-text {
-            color: #16181D !important;
-        }
-
-        .modal-sub-text {
-            font-size: 13px;
-            color: var(--text-dim);
-        }
-
-        body[data-theme="light"] .modal-sub-text {
-            color: #626773 !important;
-        }
-
-        .modal-btn {
-            padding: 12px 28px;
-            border-radius: 100px;
-            background: var(--accent);
-            color: #000000;
-            font-size: 13px;
-            font-weight: 800;
-            border: none;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            box-shadow: 0 4px 16px var(--accent-glow);
-        }
-
-        body[data-theme="light"] .modal-btn {
-            color: #FFFFFF;
-        }
-
-        .modal-btn:hover {
-            transform: scale(1.04);
-        }
-    </style>
-<link rel="stylesheet" href="arcade-player.css"></head>
-<body data-theme="light">
-
-    <div class="header-bar">
-        <div class="brand-title">
-            <i class="fas fa-ring"></i> Ocal Snake (Cyber Slither)
-        </div>
-        <a href="ocal://games" class="back-btn">
-            <i class="fas fa-arrow-left"></i> Games Hub
-        </a>
-    </div>
-
-    <div class="game-layout column-layout">
-        <div class="hud-row" style="max-width: min(calc(100vh - 130px), calc(100vw - 48px));">
-            <div class="hud-pill">
-                <span style="font-size: 10px; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">BEST</span>
-                <span class="hud-val hi" id="best">0</span>
+    <link rel="stylesheet" href="arcade-player.css">
+</head>
+<body>
+    <main class="player" data-game="snake" style="--ratio:800 / 800">
+        <header class="game-header">
+            <div>
+                <h1><span>Ocal</span> Snake</h1>
+                <p><i class="fas fa-staff-snake"></i> Collect fruit and avoid your tail.</p>
             </div>
-            <div class="hud-pill">
-                <span style="font-size: 10px; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">SCORE</span>
-                <span class="hud-val" id="score">0</span>
-            </div>
+            <a href="ocal://games" class="back-btn"><i class="fas fa-arrow-left"></i> Arcade</a>
+        </header>
+        <div class="workspace">
+            <aside>
+                <section class="score-card">
+                    <h2><i class="fas fa-trophy"></i> Scoreboard</h2>
+                    <dl>
+                        <div><dt>Score</dt><dd id="score">0</dd></div>
+                        <div><dt>Best</dt><dd id="best">0</dd></div>
+                    </dl>
+                </section>
+                <section class="guide">
+                    <h2><i class="fas fa-keyboard"></i> Controls</h2>
+                    <dl>
+                        <div><dt>Steer</dt><dd><kbd>Arrow keys</kbd></dd></div>
+                        <div><dt>Or use</dt><dd><kbd>W A S D</kbd></dd></div>
+                    </dl>
+                </section>
+            </aside>
+            <section class="stage">
+                <canvas id="gameCanvas" width="800" height="800" aria-label="Ocal Snake board"></canvas>
+                <div class="game-overlay" id="startOverlay">
+                    <svg aria-hidden="true" viewBox="0 0 240 100">
+            <path d="M40 74H78Q88 74 88 64V36Q88 24 100 24H130Q142 24 142 36V54Q142 64 152 64H172" stroke="#159971" stroke-width="19" stroke-linecap="round" fill="none"/>
+            <circle cx="173" cy="60" r="3" fill="white"/><circle cx="203" cy="64" r="9" fill="#f05658"/>
+            <path d="M203 54l4-6" stroke="#159971" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+                    <h2 id="startTitle">Ocal Snake</h2>
+                    <p id="startHint">Avoid the walls and your own tail.</p>
+                    <button onclick="startGame()"><i class="fas fa-play"></i> Start game</button>
+                </div>
+                <div class="game-overlay" id="gameOverOverlay" style="display:none">
+                    <h2 id="endTitle">Game over</h2>
+                    <p id="finalScore">0</p>
+                    <button onclick="startGame()"><i class="fas fa-play"></i> Play again</button>
+                </div>
+            </section>
         </div>
-
-        <div class="canvas-container square-container" id="snake-canvas-container">
-            <canvas id="gameCanvas" width="800" height="800"></canvas>
-        </div>
-
-        <div class="controls-hint" style="max-width: min(calc(100vh - 130px), calc(100vw - 48px));">
-            <span><span class="key-badge">W</span> <span class="key-badge">A</span> <span class="key-badge">S</span> <span class="key-badge">D</span> or <span class="key-badge">Arrows</span> TO MOVE</span>
-        </div>
-
-        <!-- Start Overlay -->
-        <div class="overlay-modal" id="startOverlay">
-            <div class="modal-title-text">OCAL SNAKE</div>
-            <div class="modal-sub-text">Collect food. Avoid the walls and your own tail.</div>
-            <button class="modal-btn" onclick="startGame()">
-                <i class="fas fa-play"></i> START GAME
-            </button>
-        </div>
-
-        <!-- Game Over Overlay -->
-        <div class="overlay-modal" id="gameOverOverlay" style="display: none;">
-            <div class="modal-title-text">GAME OVER</div>
-            <div style="font-size: 16px; font-family: var(--font-mono); color: var(--accent);" id="finalScore">SCORE: 0</div>
-            <button class="modal-btn" onclick="startGame()">
-                <i class="fas fa-rotate-right"></i> PLAY AGAIN
-            </button>
-        </div>
-    </div>
-
+    </main>
     <script src="snake.js"></script>
 </body>
 </html>

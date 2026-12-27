@@ -1,0 +1,140 @@
+#ai .as-page {
+    --paper: #fff;
+    --ink: #141519;
+    --muted: #5b6270;
+    --field: #f3f3f6;
+    --rule: #ececf0;
+    --track: #c6cbd4;
+    container: assistant / inline-size;
+    max-width: 1380px;
+    margin: auto;
+    padding: 24px 0 36px;
+    font: 600 14px/1.45 'Plus Jakarta Sans',sans-serif;
+    color: var(--ink);
+}
+body[data-theme="dark"] #ai .as-page {
+    --paper: #202125;
+    --ink: #fafafa;
+    --muted: #b3bac6;
+    --field: #2e3036;
+    --rule: #34353a;
+    --track: #595c67;
+}
+#ai [hidden] { display: none !important; }
+#ai h1 { margin: 0; font-size: 32px; font-weight: 550; color: var(--muted); letter-spacing: -1px; line-height: 1.2; }
+#ai strong { color: var(--ink); font-weight: 800; }
+#ai h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.45px; color: inherit; }
+#ai :is(h2,p) i { margin-right: 6px; color: var(--accent); }
+#ai p, #ai small { display: block; font-size: 13px; font-weight: 600; margin: 6px 0 0; color: var(--muted); }
+#ai small { font-size: 12.5px; margin-top: 3px; }
+#ai header { margin-bottom: 24px; }
+#ai .as-grid, #ai .as-fields, #ai .as-stack {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 18px;
+}
+#ai .as-stack { grid-template-columns: minmax(0,1fr); }
+#ai article {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 16px;
+    padding: 24px;
+    border-radius: 28px;
+    background: var(--paper);
+    box-shadow: 0 2px 4px #161c2d06, 0 8px 24px #161c2d0a;
+}
+#ai .as-provider {
+    color: white;
+    justify-content: space-between;
+    min-height: 248px;
+    background: linear-gradient(#0001,#0002),var(--sp-primary-grad,linear-gradient(135deg,#ed9993,#ee594e 58%,#be2015));
+}
+#ai .as-provider h2 i { color: white; }
+#ai #as-active { font-size: clamp(28px,3.4cqi,42px); line-height: 1.18; font-weight: 800; letter-spacing: -1.3px; }
+#ai :is(.as-line,.as-options,.as-row,.as-options label,button) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+#ai .as-options { flex-wrap: wrap; gap: 7px; }
+#ai .as-options label, #ai button, #ai output {
+    font: 750 12px 'Plus Jakarta Sans',sans-serif;
+    background: var(--field);
+    color: var(--ink);
+    border: none;
+    border-radius: 99px;
+    padding: 0 13px;
+    gap: 7px;
+    min-height: 32px;
+    width: fit-content;
+    cursor: pointer;
+}
+#ai .as-options label { position: relative; min-height: 36px; background: #0004; color: white; }
+#ai .as-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#ai .as-options label:has(:checked) { background: white; color: #141519; }
+#ai .as-options label:has(:focus-visible) { outline: 2px solid white; outline-offset: 2px; }
+#ai button:hover, #ai .as-options label:hover { filter: brightness(.93); }
+#ai button:disabled { opacity: .65; cursor: progress; }
+#ai .as-line { justify-content: space-between; flex-wrap: wrap; }
+#ai .as-fields { gap: 14px; }
+#ai label { display: block; font-size: 13px; font-weight: 750; min-width: 0; }
+#ai .as-page :is(input[type=text],input[type=password],select,textarea) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 40px !important;
+    padding: 0 15px !important;
+    border-radius: 99px !important;
+    border: 0 !important;
+    font: 600 13px/1.5 'Plus Jakarta Sans',sans-serif;
+    color: var(--ink) !important;
+    background: var(--field) !important;
+    color-scheme: light;
+}
+body[data-theme="dark"] #ai .as-page select { color-scheme: dark; }
+#ai #ai-custom-instructions-input { padding: 12px 15px !important; height: 100px !important; resize: vertical; border-radius: 18px !important; }
+#ai .as-page label > :is(select,input[type=text],textarea) { margin-top: 7px; }
+#ai .as-page :is(input,textarea)::placeholder { color: var(--muted); }
+#ai .as-page :is(button,input,select,textarea):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+#ai .as-setup [data-engine] { display: grid; gap: 10px; align-content: center; flex: 1; }
+#ai .as-setup h3 { font-size: 24px; margin: 0; letter-spacing: -.6px; }
+#ai .as-secret { position: relative; }
+#ai .as-page .as-secret input { padding-right: 48px !important; }
+#ai .as-secret button { position: absolute; top: 4px; right: 4px; }
+#ai article:has(> .as-row) { gap: 0; justify-content: space-between; }
+#ai .as-row { min-height: 59px; padding: 8px 0; cursor: pointer; font-size: 14px; gap: 12px; }
+#ai .as-row + .as-row { border-top: 1px solid var(--rule); }
+#ai .as-row > i { flex: none; width: 35px; height: 35px; display: grid; place-items: center; background: var(--field); border-radius: 50%; }
+#ai .as-row:has(:checked) > i { color: var(--accent); }
+#ai .as-row span { flex: 1; }
+#ai input[role=switch] {
+    appearance: none;
+    flex: none;
+    width: 42px;
+    height: 24px;
+    border-radius: 99px;
+    margin: 0;
+    background: var(--track);
+    cursor: pointer;
+}
+#ai input[role=switch]::before { display: block; content: ""; width: 18px; height: 18px; border-radius: 50%; background: white; margin: 3px; }
+#ai input[role=switch]:checked { background: var(--accent); }
+#ai input[role=switch]:checked::before { transform: translateX(18px); }
+#ai .as-range { display: grid; grid-template-columns: 95px 1fr 60px; gap: 12px; align-items: center; }
+#ai input[type=range] { width: 100%; min-width: 0; accent-color: var(--accent); cursor: pointer; }
+#ai output { cursor: default; text-align: center; font: 750 13px/32px 'Geist Mono',monospace; width: 60px; padding: 0; }
+#ai #as-clear { color: var(--ink); }
+#ai #as-memory-status:empty { display: none; }
+@container assistant (max-width: 860px) {
+    #ai .as-grid { grid-template-columns: minmax(0,1fr); }
+    #ai .as-provider { min-height: 206px; }
+}
+@container assistant (max-width: 435px) {
+    #ai article { padding: 18px; }
+    #ai .as-fields { grid-template-columns: 1fr; }
+    #ai .as-row > i { display: none; }
+    #ai .as-range { grid-template-columns: 1fr 60px; }
+    #ai .as-range input { grid-column: 1/-1; grid-row: 2; }
+}

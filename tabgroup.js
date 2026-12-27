@@ -1,83 +1,66 @@
 let currentGroupId = null;
 const popupPanel = document.getElementById('popup-panel');
-const backdrop = document.getElementById('backdrop');
+const nameInput = document.getElementById('group-name');
+const colors = document.querySelectorAll('.color-dot');
 
 function hidePopup() {
-    if (popupPanel) popupPanel.style.display = 'none';
+    popupPanel.hidden = true;
+    currentGroupId = null;
     window.electronAPI.send('hide-tab-group-popup');
 }
 
-backdrop.addEventListener('mousedown', () => {
-    hidePopup();
-});
-
-window.electronAPI.on('show-popup', (e, pos) => {
-    if (popupPanel) {
-        popupPanel.style.left = Math.round(pos.x) + 'px';
-        popupPanel.style.top = Math.round(pos.y) + 'px';
-        popupPanel.style.display = 'flex';
+function selectColor(color) {
+    popupPanel.style.setProperty('--group-color', color);
+    for (const dot of colors) {
+        dot.setAttribute('aria-pressed', String(dot.dataset.color === color.toLowerCase()));
     }
+}
+
+window.electronAPI.on('show-popup', (_, pos) => {
+    popupPanel.hidden = false;
+    const x = Math.min(pos.x, window.innerWidth - popupPanel.offsetWidth - 8);
+    const y = Math.min(pos.y, window.innerHeight - popupPanel.offsetHeight - 8);
+    popupPanel.style.left = Math.max(8, Math.round(x)) + 'px';
+    popupPanel.style.top = Math.max(8, Math.round(y)) + 'px';
+    nameInput.focus();
 });
 
-window.electronAPI.on('group-data', (event, data) => {
-    currentGroupId = data.id;
-    document.getElementById('group-name').value = data.name || '';
-    const dots = document.querySelectorAll('.color-dot');
-    dots.forEach(dot => {
-        dot.classList.toggle('active', dot.dataset.color === data.color);
-    });
-    
-    // Globally sync the group color to the whole DOM
-    const color = data.color || '#a855f7';
-    document.documentElement.style.setProperty('--accent', color);
+window.electronAPI.on('group-data', (_, group) => {
+    currentGroupId = group.id;
+    nameInput.value = group.name || '';
+    selectColor(group.color || '#a855f7');
+    if (!popupPanel.hidden) nameInput.select();
 });
 
-document.getElementById('group-name').addEventListener('input', (e) => {
-    if (!currentGroupId) return;
-    window.electronAPI.send('update-group', { groupId: currentGroupId, name: e.target.value });
-});
+nameInput.oninput = () => {
+    if (currentGroupId) window.electronAPI.send('update-group', { groupId: currentGroupId, name: nameInput.value });
+};
 
-document.querySelectorAll('.color-dot').forEach(dot => {
+for (const dot of colors) {
+    const color = dot.dataset.color;
+    dot.style.setProperty('--swatch', color);
     dot.onclick = () => {
         if (!currentGroupId) return;
-        const color = dot.dataset.color;
-        window.electronAPI.send('update-group', { groupId: currentGroupId, color: color });
-        
-        // UI feedback
-        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
-        dot.classList.add('active');
-        
-        // Sync global accent color
-        document.documentElement.style.setProperty('--accent', color);
+        selectColor(color);
+        window.electronAPI.send('update-group', { groupId: currentGroupId, color });
     };
-});
+}
 
 document.getElementById('ungroup-btn').onclick = () => {
     if (!currentGroupId) return;
     window.electronAPI.send('ungroup', currentGroupId);
     hidePopup();
 };
-
-document.getElementById('close-btn').onclick = () => {
-    hidePopup();
-};
-
-// Close on escape
-window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hidePopup();
+document.getElementById('backdrop').onmousedown = hidePopup;
+document.getElementById('close-btn').onclick = hidePopup;
+window.addEventListener('keydown', e => {
+    if (e.isComposing || popupPanel.hidden) return;
+    if (e.key === 'Escape' || (e.key === 'Enter' && e.target === nameInput)) hidePopup();
 });
 
-// Request initial data
+function applyTheme(settings) {
+    if (settings?.themeMode) document.body.dataset.theme = settings.themeMode;
+}
+window.electronAPI.getSettings().then(applyTheme);
+window.electronAPI.onSettingsChanged(applyTheme);
 window.electronAPI.send('request-tab-group-data');
-
-// Sync settings
-window.electronAPI.invoke('get-settings').then(s => {
-    if (s && s.themeMode) {
-        document.body.setAttribute('data-theme', s.themeMode);
-    }
-});
-window.electronAPI.on('settings-changed', (e, s) => {
-    if (s && s.themeMode) {
-        document.body.setAttribute('data-theme', s.themeMode);
-    }
-});

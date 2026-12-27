@@ -176,6 +176,8 @@ window.electronAPI.on('load-progress', (e, { id, progress }) => {
 
 // ── Tab Rendering ──────────────────────────────────────────────────────────
 function renderTabs() {
+    const selectionChanged = tabList.dataset.activeId !== String(activeTabId);
+    tabList.dataset.activeId = activeTabId;
     tabList.innerHTML = '';
     const groupContainers = new Map();
 
@@ -192,17 +194,22 @@ function renderTabs() {
                 groupContainer.style.setProperty('--group-color', group.color || '#a855f7');
                 groupContainer.dataset.groupId = group.id;
 
-                const header = document.createElement('div');
-                header.className = 'tab-group-header' + (!group.name ? ' no-name' : '') + (group.collapsed ? ' collapsed' : '');
-                header.style.setProperty('--group-color', group.color || '#a855f7');
-                const groupTitle = group.name || 'Tab Group';
-                header.title = `${groupTitle} (Click to toggle collapse, right-click for options)`;
+                const header = document.createElement('button');
+                header.type = 'button';
+                header.className = 'tab-group-header';
                 const tabCount = tabs.filter(t => t.groupId === group.id).length;
+                const summary = `${group.name || 'Tab group'} · ${tabCount} ${tabCount === 1 ? 'tab' : 'tabs'}`;
+                header.title = `${summary}
+Click to ${group.collapsed ? 'expand' : 'collapse'} · Right-click for options`;
+                header.setAttribute('aria-label', summary);
+                header.setAttribute('aria-expanded', String(!group.collapsed));
                 header.innerHTML = `
-                    <div class="tab-group-pill-indicator"></div>
-                    ${group.name ? `<span class="tab-group-name">${group.name}</span>` : ''}
-                    ${group.collapsed ? `<span class="tab-group-collapsed-badge">${tabCount}</span>` : ''}
+                    <span class="tab-group-dot"></span>
+                    <span class="tab-group-name"></span>
+                    <span class="tab-group-count">${tabCount}</span>
+                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
                 `;
+                header.querySelector('.tab-group-name').textContent = group.name || '';
 
                 header.onclick = (e) => {
                     e.stopPropagation();
@@ -221,6 +228,7 @@ function renderTabs() {
                     e.preventDefault();
                     e.stopPropagation();
                     header.classList.remove('drag-over');
+                    groupContainer.classList.remove('drag-over');
                     const tabIndex = parseInt(e.dataTransfer.getData('tab-index'));
                     const tab = tabs[tabIndex];
                     if (tab && tab.isSplit) {
@@ -414,7 +422,7 @@ function renderTabs() {
         } else {
             el.classList.remove('split-tab');
             const isGroupActive = ((tab.id == activeTabId || String(tab.id) === String(activeTabId)) && !!(tab.groupId || (group && group.id)));
-            const tabTint = isGroupActive ? '#FFFFFF' : (group ? group.color : null);
+            const tabTint = isGroupActive ? '#FFFFFF' : (group ? 'var(--group-ink)' : null);
             const iconHtml = getTabIconHtml(tab, tabTint);
             const simplifiedTitle = getSimplifiedTitle(tab.title, tab.url);
             el.innerHTML = `
@@ -450,6 +458,10 @@ function renderTabs() {
         };
         parentContainer.appendChild(el);
     });
+
+    if (selectionChanged && tabList.clientWidth) {
+        tabList.querySelector('.tab-item.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
 
     // Capture-phase delegated listener for horizontal tabs (#tab-list)
     const tabListEl = document.getElementById('tab-list');
@@ -498,6 +510,8 @@ function renderTabs() {
     }
 
     if (vtTabList) {
+        const previousScroll = vtTabList.scrollTop;
+        const focusedGroup = document.activeElement?.dataset.groupId;
         vtTabList.innerHTML = '';
         const vtProcessedGroups = new Map();
 
@@ -510,21 +524,26 @@ function renderTabs() {
                     groupWrapper.className = 'vt-group-wrapper';
                     groupWrapper.style.setProperty('--group-color', group.color);
 
-                    const groupHeader = document.createElement('div');
+                    const groupHeader = document.createElement('button');
+                    groupHeader.type = 'button';
+                    groupHeader.setAttribute('aria-expanded', String(!group.collapsed));
+                    groupHeader.dataset.groupId = group.id;
                     groupHeader.className = 'vt-group-header' + (!group.name ? ' no-name' : '') + (group.collapsed ? ' collapsed' : '');
                     groupHeader.style.setProperty('--group-color', group.color);
-                    const groupTitle = group.name ? group.name : 'Group';
+                    const groupTitle = group.name?.trim() || 'Tab group';
                     const groupCount = tabs.filter(t => t.groupId === group.id).length;
                     groupHeader.innerHTML = `
-                        <div class="vt-group-header-left">
+                        <span class="vt-group-header-left">
                             <span class="vt-group-dot"></span>
-                            <span class="vt-group-name">${groupTitle}</span>
-                        </div>
-                        <div class="vt-group-header-right">
+                            <span class="vt-group-name"></span>
+                        </span>
+                        <span class="vt-group-header-right">
                             <span class="vt-group-badge">${groupCount}</span>
                             <i class="fas fa-chevron-down vt-group-chevron"></i>
-                        </div>
+                        </span>
                     `;
+                    groupHeader.querySelector('.vt-group-name').textContent = groupTitle;
+                    groupHeader.setAttribute('aria-label', groupTitle + ', ' + groupCount + (groupCount === 1 ? ' tab' : ' tabs'));
                     groupHeader.title = `${groupTitle} (Click to toggle collapse)`;
                     groupHeader.onclick = () => window.electronAPI.send('toggle-group-collapse', group.id);
 
@@ -566,10 +585,12 @@ function renderTabs() {
             }
 
             const group = tab.groupId ? tabGroups.find(g => g.id === tab.groupId) : null;
-            const isCollapsed = group && group.collapsed;
+            const wrapper = vtProcessedGroups.get(tab.groupId);
+            if (wrapper && tab.id === activeTabId) wrapper.classList.add('contains-active');
+            if (group?.collapsed) return;
 
             const vtEl = document.createElement('div');
-            vtEl.className = `vt-tab-item ${tab.id === activeTabId ? 'active' : ''} ${tab.groupId ? 'grouped' : ''} ${isCollapsed ? 'collapsed' : ''} ${tab.isSplit ? 'split-tab' : ''}`;
+            vtEl.className = `vt-tab-item ${tab.id === activeTabId ? 'active' : ''} ${tab.groupId ? 'grouped' : ''} ${tab.isSplit ? 'split-tab' : ''}`;
             if (tab.groupId && group) {
                 vtEl.style.setProperty('--group-color', group.color);
             }
@@ -596,7 +617,7 @@ function renderTabs() {
                 vtEl.classList.remove('drag-over');
                 const fromIndex = parseInt(e.dataTransfer.getData('tab-index'));
                 const toIndex = index;
-                if (fromIndex !== toIndex) {
+                if (tabs[fromIndex] && fromIndex !== toIndex) {
                     window.electronAPI.send('reorder-tabs', { fromIndex, toIndex });
                 }
             };
@@ -631,14 +652,14 @@ function renderTabs() {
 
                 vtEl.innerHTML = `
                     <div class="vt-tab-content vt-split-content">
-                        <div class="vt-split-pane ${active1}" data-side="left" title="${title1}">
+                        <div class="vt-split-pane ${active1}" data-side="left">
                             ${iconHtml1}
-                            <span class="vt-split-title">${title1}</span>
+                            <span class="vt-split-title"></span>
                         </div>
                         <div class="vt-split-divider"></div>
-                        <div class="vt-split-pane ${active2}" data-side="right" title="${title2}">
+                        <div class="vt-split-pane ${active2}" data-side="right">
                             ${iconHtml2}
-                            <span class="vt-split-title">${title2}</span>
+                            <span class="vt-split-title"></span>
                         </div>
                     </div>
                     ${(tab.audible || tab.muted) ? `
@@ -650,6 +671,8 @@ function renderTabs() {
                 `;
 
                 vtEl.querySelectorAll('.vt-split-pane').forEach(pane => {
+                    pane.title = pane.dataset.side === 'left' ? title1 : title2;
+                    pane.querySelector('.vt-split-title').textContent = pane.title;
                     pane.onclick = (e) => {
                         e.stopPropagation();
                         const side = pane.getAttribute('data-side');
@@ -667,7 +690,7 @@ function renderTabs() {
                 vtEl.innerHTML = `
                     <div class="vt-tab-favicon">${iconHtml}</div>
                     <div class="vt-tab-info">
-                        <span class="vt-tab-title">${simplifiedTitle}</span>
+                        <span class="vt-tab-title"></span>
                     </div>
                     ${(tab.audible || tab.muted) ? `
                         <button class="vt-audio-btn ${tab.muted ? 'is-muted' : 'is-playing'}" data-tab-id="${tab.id}" title="${tab.muted ? 'Unmute tab' : 'Mute tab'}" aria-label="${tab.muted ? 'Unmute tab' : 'Mute tab'}">
@@ -676,6 +699,7 @@ function renderTabs() {
                     ` : ''}
                     <button class="vt-tab-close" data-id="${tab.id}" title="Close tab"><i class="fas fa-times"></i></button>
                 `;
+                vtEl.querySelector('.vt-tab-title').textContent = simplifiedTitle;
             }
 
             vtEl.onclick = (e) => {
@@ -706,6 +730,14 @@ function renderTabs() {
             }
         });
 
+        vtTabList.scrollTop = previousScroll;
+        if (selectionChanged && vtTabList.clientHeight) {
+            vtTabList.querySelector('.vt-tab-item.active, .contains-active > .collapsed')?.scrollIntoView({ block: 'nearest' });
+        }
+        if (focusedGroup) {
+            const header = Array.from(vtTabList.querySelectorAll('.vt-group-header')).find(el => el.dataset.groupId === focusedGroup);
+            header?.focus({ preventScroll: true });
+        }
         vtTabList.querySelectorAll('.vt-tab-close').forEach(btn => {
             btn.onclick = (e) => {
                 e.stopPropagation();
@@ -1106,8 +1138,8 @@ function getTabIconHtml(tab, tintColor) {
     }
 
     const isGroupActive = (typeof activeTabId !== 'undefined' && (tab.id == activeTabId || String(tab.id) === String(activeTabId)) && (tab.groupId || tintColor === '#FFFFFF' || tintColor === 'white')) || tintColor === '#FFFFFF' || tintColor === 'white';
-    const defaultColor = isGroupActive ? '#FFFFFF !important' : 'var(--accent)';
-    const accentColor = isGroupActive ? '#FFFFFF !important' : (tintColor ? `${tintColor} !important` : defaultColor);
+    const defaultColor = isGroupActive ? 'var(--group-active-icon, #FFFFFF) !important' : 'var(--accent)';
+    const accentColor = isGroupActive ? 'var(--group-active-icon, #FFFFFF) !important' : (tintColor ? `${tintColor} !important` : defaultColor);
 
     if (tab.loading) {
         return `<i class="fas fa-circle-notch tab-favicon spinner" style="color:${accentColor}"></i>`;
@@ -2324,6 +2356,15 @@ function handleAmbientDucking(shouldDuck) {
     }
 }
 
+let localAmbientTrack = null;
+
+function ambientPlaybackFailed(track) {
+    const ambient = lastSettings?.ambientSound;
+    if (ambient?.enabled && ambient.track === track) {
+        window.electronAPI.updateSetting('ambientSound', { ...ambient, enabled: false, failedTrack: track });
+    }
+}
+
 function syncGlobalAmbientSound(ambient) {
     if (!ambient || !ambient.enabled) {
         if (ambientFadeInterval) {
@@ -2333,19 +2374,41 @@ function syncGlobalAmbientSound(ambient) {
         if (globalAmbientAudio) {
             globalAmbientAudio.pause();
         }
+        if (isAmbientDucked) window.electronAPI.send('ambient-ducking-changed', false);
         isAmbientDucked = false;
         return;
     }
 
     const trackFile = ambient.track || 'Ocal.mp3';
-    const trackSrc = 'music/' + encodeURIComponent(trackFile);
+    let trackSrc = 'music/' + encodeURIComponent(trackFile);
+    if (trackFile.startsWith('local:')) {
+        if (localAmbientTrack?.id !== trackFile) {
+            globalAmbientAudio?.pause();
+            const request = localAmbientTrack = { id: trackFile };
+            window.electronAPI.invoke('get-ambient-source', trackFile).then(src => {
+                if (request !== localAmbientTrack) return;
+                if (!src) throw new Error('Unknown audio file');
+                request.src = src;
+                if (lastSettings?.ambientSound?.track === trackFile) syncGlobalAmbientSound(lastSettings.ambientSound);
+            }).catch(() => {
+                if (localAmbientTrack === request) {
+                    localAmbientTrack = null;
+                    ambientPlaybackFailed(trackFile);
+                }
+            });
+            return;
+        }
+        trackSrc = localAmbientTrack.src;
+        if (!trackSrc) return;
+    }
 
     if (!globalAmbientAudio) {
         globalAmbientAudio = new Audio();
         globalAmbientAudio.loop = true;
+        globalAmbientAudio.onerror = () => ambientPlaybackFailed(globalAmbientAudio.getAttribute('data-current-track'));
     }
 
-    if (globalAmbientAudio.getAttribute('data-current-track') !== trackFile) {
+    if (globalAmbientAudio.error || globalAmbientAudio.getAttribute('data-current-track') !== trackFile) {
         globalAmbientAudio.setAttribute('data-current-track', trackFile);
         globalAmbientAudio.src = trackSrc;
         globalAmbientAudio.load();
@@ -2356,6 +2419,8 @@ function syncGlobalAmbientSound(ambient) {
     // Check if any tab is currently playing audio before starting or resetting volume
     const isAnyTabNoisy = Array.isArray(tabs) && tabs.some(t => (t.audible || t.isPlayingMedia) && !t.muted);
     if (ambient.smartDucking !== false && isAnyTabNoisy) {
+        clearInterval(ambientFadeInterval);
+        ambientFadeInterval = null;
         isAmbientDucked = true;
         if (window.electronAPI && window.electronAPI.send) {
             window.electronAPI.send('ambient-ducking-changed', true);
@@ -2368,7 +2433,10 @@ function syncGlobalAmbientSound(ambient) {
     }
 
     if (isAmbientDucked) {
-        return;
+        clearInterval(ambientFadeInterval);
+        ambientFadeInterval = null;
+        isAmbientDucked = false;
+        window.electronAPI.send('ambient-ducking-changed', false);
     }
 
     if (!ambientFadeInterval) {
@@ -3172,19 +3240,46 @@ function getEmojiSvgUrl(emoji) {
     const currentVis = getStoredVisibility();
     applyVisibility(currentVis);
 
-    // Hub button expands
-    hubBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        setCollapsedState(false);
-    });
-
-    // Collapse button closes to single button
-    if (collapseBtn) {
-        collapseBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            setCollapsedState(true);
-        });
+    // A temporary tools view keeps the user's wide-window preference intact.
+    const nav = toolbarActions.closest('.nav-bar');
+    const omni = nav.querySelector('#omnibox');
+    const actions = omni.querySelector('.omnibox-actions');
+    function showTools(open) {
+        nav.classList.toggle('tools-open', open);
+        hubBtn.setAttribute('aria-expanded', String(open));
     }
+    new ResizeObserver(([entry]) => {
+        const width = entry.contentRect.width;
+        const narrow = width < 760;
+        if (narrow !== nav.classList.contains('narrow-nav')) showTools(false);
+        nav.classList.toggle('narrow-nav', narrow);
+        const host = width < 570 ? pillCapsule : omni;
+        if (actions.parentElement !== host) {
+            if (host === omni) omni.append(actions);
+            else pillCapsule.prepend(actions);
+        }
+    }).observe(nav);
+
+    hubBtn.addEventListener('click', event => {
+        event.stopPropagation();
+        if (nav.classList.contains('narrow-nav')) showTools(true);
+        else setCollapsedState(false);
+    });
+    collapseBtn?.addEventListener('click', event => {
+        event.stopPropagation();
+        if (nav.classList.contains('narrow-nav')) showTools(false);
+        else setCollapsedState(true);
+    });
+    document.addEventListener('pointerdown', event => {
+        if (nav.classList.contains('tools-open') && !pillCapsule.contains(event.target)) showTools(false);
+    });
+    document.addEventListener('keydown', event => {
+        if (nav.classList.contains('tools-open') &&
+            (event.key === 'Escape' || (event.ctrlKey && event.key.toLowerCase() === 'l'))) {
+            showTools(false);
+            if (event.key === 'Escape') hubBtn.focus();
+        }
+    }, true);
 
     // Build the customize modal tools list
     function renderCustomizeList() {

@@ -44,7 +44,7 @@ function getThemeColors() {
     updateColors();
     return {
         isLight,
-        bg: isLight ? '#FFFFFF' : '#14161F',
+        bg: isLight ? '#FFFFFF' : '#222226',
         ground: isLight ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.12)',
         grid: isLight ? 'rgba(0, 0, 0, 0.04)' : 'rgba(255, 255, 255, 0.04)',
         obstacleFill: isLight ? '#F1F5F9' : '#1E222D',

@@ -9517,8 +9517,8 @@ ipcMain.on('resize-tab-context', (e, data) => {
     if (tabContextView && tabContextView._x !== undefined) {
         const zoom = getOptimalZoomFactor();
         const contentBounds = mainWindow.getContentBounds();
-        const scaledWidth = Math.round(data.width * zoom);
-        const scaledHeight = Math.round(data.height * zoom);
+        const scaledWidth = Math.min(contentBounds.width - 10, Math.ceil(data.width * zoom));
+        const scaledHeight = Math.min(contentBounds.height - 10, Math.ceil(data.height * zoom));
         let finalX = tabContextView._x;
         let finalY = tabContextView._y;
 
@@ -9526,8 +9526,8 @@ ipcMain.on('resize-tab-context', (e, data) => {
         if (finalY + scaledHeight > contentBounds.height) finalY = contentBounds.height - scaledHeight - 5;
 
         tabContextView.setBounds({
-            x: Math.round(finalX),
-            y: Math.round(finalY),
+            x: Math.max(5, Math.round(finalX)),
+            y: Math.max(5, Math.round(finalY)),
             width: scaledWidth,
             height: scaledHeight
         });
@@ -9600,8 +9600,8 @@ ipcMain.on('resize-page-context', (e, data) => {
         const zoom = getOptimalZoomFactor();
         const parentWin = (pageContextView._parentWindow && !pageContextView._parentWindow.isDestroyed()) ? pageContextView._parentWindow : mainWindow;
         const contentBounds = parentWin ? parentWin.getContentBounds() : { width: 1200, height: 800 };
-        const scaledWidth = Math.round(data.width * zoom);
-        const scaledHeight = Math.round(data.height * zoom);
+        const scaledWidth = Math.min(contentBounds.width - 16, Math.ceil(data.width * zoom));
+        const scaledHeight = Math.min(contentBounds.height - 16, Math.ceil(data.height * zoom));
         let finalX = pageContextView._x;
         let finalY = pageContextView._y;
 
@@ -15863,6 +15863,7 @@ ipcMain.handle('sync:setup-firewall', async () => {
 // ── Ocal Isolated Private Window Engine (Incognito / InPrivate) ───────────────
 // ══════════════════════════════════════════════════════════════════════════════
 let privateWindow = null;
+const privateHomeUrl = require('url').pathToFileURL(path.join(__dirname, 'home.html')).href + '?private=true';
 let privateSession = null;
 let privateViews = [];
 let activePrivateTabId = null;
@@ -15917,7 +15918,8 @@ function getPrivateSession() {
                     }
                     if (tab) {
                         tab.trackersBlocked = (tab.trackersBlocked || 0) + 1;
-                        if (privateWindow && !privateWindow.isDestroyed()) {
+                        updatePrivateHomeStats();
+                        if (tab.id === activePrivateTabId && privateWindow && !privateWindow.isDestroyed()) {
                             privateWindow.webContents.send('private-trackers-updated', tab.trackersBlocked);
                         }
                     }
@@ -16040,7 +16042,7 @@ function openPrivateWindow(targetUrl = null) {
         title: 'Ocal Browser - Private Window',
         icon: activePrivateIcon,
         frame: false,
-        backgroundColor: '#0c0d12',
+        backgroundColor: '#151518',
         resizable: true,
         thickFrame: true,
         titleBarStyle: 'hidden',
@@ -16119,7 +16121,18 @@ function updatePrivateViewBounds() {
     }
 }
 
+function updatePrivateHomeStats() {
+    const active = privateViews.find(tab => tab.id === activePrivateTabId);
+    const wc = active?.view?.webContents;
+    if (!wc || wc.isDestroyed() || wc.getURL() !== privateHomeUrl) return;
+    wc.send('private-home-stats', {
+        tabs: privateViews.length,
+        blocked: privateViews.reduce((sum, tab) => sum + tab.trackersBlocked, 0)
+    });
+}
+
 function broadcastPrivateTabs() {
+    updatePrivateHomeStats();
     if (!privateWindow || privateWindow.isDestroyed()) return;
     const tabsData = privateViews.map(v => ({
         id: v.id,
@@ -16165,7 +16178,7 @@ function createPrivateTab(url = null) {
         }
     });
 
-    view.setBackgroundColor('#0c0d12');
+    view.setBackgroundColor('#151518');
     view.webContents.setUserAgent(OCAL_USER_AGENT);
 
     // Strict Anti-Fingerprinting Shield injected into every private tab by default
@@ -16265,8 +16278,7 @@ function createPrivateTab(url = null) {
         // InPrivate mode has zero barriers: adult content, keywords, and domains are never blocked or redirected
         view.webContents.loadURL(resolveInternalURL(target));
     } else {
-        const homeUrl = 'file:///' + path.join(__dirname, 'home.html').replace(/\\/g, '/') + '?private=true';
-        view.webContents.loadURL(homeUrl);
+        view.webContents.loadURL(privateHomeUrl);
     }
 
     switchPrivateTab(id);
@@ -16438,8 +16450,7 @@ ipcMain.on('private-reload', () => {
 ipcMain.on('private-home', () => {
     const entry = privateViews.find(v => v.id === activePrivateTabId);
     if (entry && entry.view && !entry.view.webContents.isDestroyed()) {
-        const homeUrl = 'file:///' + path.join(__dirname, 'home.html').replace(/\\/g, '/') + '?private=true';
-        entry.view.webContents.loadURL(homeUrl);
+        entry.view.webContents.loadURL(privateHomeUrl);
     }
 });
 

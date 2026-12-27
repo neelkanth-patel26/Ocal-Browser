@@ -1,0 +1,140 @@
+#profiles .pf-page {
+    --pf-paper: #fff;
+    --pf-soft: #f3f3f6;
+    --pf-text: #141519;
+    --pf-muted: #5b6270;
+    container: profiles / inline-size;
+    max-width: 1380px;
+    margin: auto;
+    padding: 24px 0 36px;
+    color: var(--pf-text);
+    font: 600 14px/1.45 'Plus Jakarta Sans', sans-serif;
+}
+body[data-theme="dark"] #profiles .pf-page {
+    --pf-paper: #202125;
+    --pf-soft: #2e3036;
+    --pf-text: #fafafa;
+    --pf-muted: #b3bac6;
+}
+#profiles .pf-page [hidden], #profiles .pf-page p:empty { display: none !important; }
+#profiles :is(.pf-heading,.pf-options,.pf-line,.pf-identity,.pf-field,.pf-stats) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+#profiles :is(.pf-heading,.pf-line) { justify-content: space-between; flex-wrap: wrap; }
+#profiles .pf-heading { margin-bottom: 24px; }
+#profiles .pf-heading h1 { color: var(--pf-muted); font-size: 32px; font-weight: 550; line-height: 1.2; margin: 0; letter-spacing: -1px; }
+#profiles .pf-heading strong { color: var(--pf-text); font-weight: 800; }
+#profiles .pf-page p { font-size: 13px; color: var(--pf-muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+#profiles .pf-page h2 { font-size: 17px; font-weight: 800; letter-spacing: -.5px; margin: 0; overflow-wrap: anywhere; }
+#profiles .pf-page :is(h2,p) i { margin-right: 6px; color: var(--accent); }
+#profiles .pf-page button, #profiles .pf-page summary {
+    font: 750 12px 'Plus Jakarta Sans', sans-serif;
+    color: var(--pf-text);
+    border: none;
+    background: var(--pf-soft);
+    border-radius: 99px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    min-height: 35px;
+    cursor: pointer;
+}
+#profiles .pf-page :is(button,summary):hover { filter: brightness(.94); }
+#profiles .pf-page :is(button,summary):focus-visible, #profiles .pf-field:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+#profiles .pf-page :is(.pf-primary,#pf-new) { background: var(--pf-text); color: var(--pf-paper); }
+#profiles #pf-new { padding: 0 20px; min-height: 42px; font-size: 13px; }
+#profiles .pf-grid, #profiles #pf-list { display: grid; gap: 18px; }
+#profiles .pf-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#profiles .pf-grid:has(> [hidden]) { grid-template-columns: 1fr; }
+#profiles .pf-page :is(article,form,dialog) {
+    background: var(--pf-paper);
+    padding: 24px;
+    min-width: 0;
+    border-radius: 28px;
+    box-shadow: 0 2px 4px #161c2d06, 0 8px 24px #161c2d0a;
+}
+#profiles .pf-grid:has(details[open]) { align-items: start; }
+#profiles #pf-current {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 21px;
+    background: linear-gradient(#0001,#0002),var(--sp-primary-grad,linear-gradient(135deg,#ed9993,#ee594e 58%,#be2015));
+    color: white;
+}
+#profiles .pf-identity > div { min-width: 0; }
+#profiles .pf-avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 42px;
+    height: 42px;
+    color: white;
+    background: var(--identity);
+    border-radius: 50%;
+    font-size: 17px;
+}
+#profiles #pf-current .pf-avatar {
+    color: var(--identity);
+    background: white;
+    width: 56px;
+    height: 56px;
+    font-size: 24px;
+}
+#profiles #pf-current h2 { font-size: 27px; line-height: 1.25; }
+#profiles .pf-status { font-size: 12px; }
+#profiles .pf-stats { color: var(--pf-muted); flex-wrap: wrap; font-size: 12px; margin: 17px 0; }
+#profiles .pf-stats b { font: 700 15px 'Geist Mono', monospace; color: var(--pf-text); }
+#profiles #pf-current .pf-stats { margin: 0; color: white; gap: 22px; }
+#profiles #pf-current .pf-stats b { font-size: 22px; color: inherit; vertical-align: middle; margin-right: 3px; }
+#profiles #pf-current button { background: #0003; color: white; }
+#profiles #pf-current button:first-child { background: white; color: #141519; }
+#profiles #pf-current button:focus-visible { outline-color: white; }
+#profiles .pf-options { gap: 7px; flex-wrap: wrap; }
+#profiles .pf-field { padding: 6px; border-radius: 99px; background: var(--pf-soft); margin: 18px 0 14px; }
+#profiles .pf-field .pf-avatar { width: 34px; height: 34px; font-size: 14px; }
+#profiles #pf-name { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--pf-text); font: inherit; outline: none; }
+#profiles #pf-presets button { min-height: 31px; padding: 0 11px; }
+#profiles #pf-editor summary { padding: 0; background: transparent; margin-top: 9px; color: var(--pf-muted); }
+#profiles details[open] summary i { transform: rotate(180deg); }
+#profiles #pf-icons button, #profiles #pf-colors button { padding: 0; width: 33px; min-height: 33px; }
+#profiles #pf-icons [aria-pressed=true] { color: white; background: var(--identity); }
+#profiles #pf-colors { margin: 16px 3px 4px; gap: 12px; }
+#profiles #pf-colors button { width: 25px; min-height: 25px; }
+#profiles #pf-colors [aria-pressed=true] { outline: 2px solid var(--pf-text); outline-offset: 2px; }
+#profiles #pf-others { margin-top: 28px; }
+#profiles #pf-others > h2 { font-size: 20px; margin-bottom: 14px; }
+#profiles #pf-count { font: 700 12px 'Geist Mono', monospace; background: var(--pf-paper); border-radius: 99px; padding: 4px 9px; vertical-align: middle; }
+#profiles #pf-list { grid-template-columns: repeat(auto-fit,minmax(min(410px,100%),1fr)); }
+#profiles #pf-list button { padding: 0 11px; }
+#profiles .pf-import { margin-top: 20px; }
+#profiles .pf-import .pf-options, #profiles #pf-confirm .pf-options { margin-top: 18px; }
+#profiles .pf-import button i { font-size: 15px; }
+#profiles #pf-confirm { width: min(420px,90vw); border: none; color: var(--pf-text); margin: auto; }
+#profiles #pf-confirm::backdrop { background: #10111470; }
+#profiles #pf-confirm-action { background: #bd3024; color: white; }
+@container profiles (min-width: 851px) {
+    #profiles #pf-list article:only-child {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+    }
+    #profiles #pf-list article:only-child .pf-stats { margin: 0; flex: none; }
+    #profiles #pf-list article:only-child .pf-options { margin-left: auto; flex: none; }
+}
+@container profiles (max-width: 850px) {
+    #profiles .pf-grid { grid-template-columns: minmax(0,1fr); }
+}
+@container profiles (max-width: 440px) {
+    #profiles .pf-page :is(article,form) { padding: 17px; }
+    #profiles .pf-page button { padding: 0 10px; }
+    #profiles .pf-field { gap: 6px; }
+    #profiles #pf-current .pf-stats { gap: 10px; }
+}

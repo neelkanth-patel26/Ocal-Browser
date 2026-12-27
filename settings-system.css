@@ -1,0 +1,168 @@
+#system .sys-page {
+    --sys-paper: #fff;
+    --sys-field: #f3f3f6;
+    --sys-text: #141519;
+    --sys-muted: #5b6270;
+    --sys-track: #c8cdd6;
+    --sys-shadow: 0 2px 4px #161c2d06, 0 8px 24px #161c2d0a;
+    container: system-page / inline-size;
+    max-width: 1380px;
+    margin: auto;
+    padding: 24px 0 36px;
+    color: var(--sys-text);
+    font: 600 14px/1.45 'Plus Jakarta Sans', sans-serif;
+}
+body[data-theme="dark"] #system .sys-page {
+    --sys-paper: #202125;
+    --sys-field: #2e3036;
+    --sys-text: #fafafa;
+    --sys-muted: #b3bac6;
+    --sys-track: #555865;
+}
+#system .sys-page [hidden] { display: none !important; }
+#system :is(.sys-heading,.sys-option,.sys-folder,.sys-identity,#sys-diagnostics) {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+#system .sys-heading { justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; }
+#system .sys-heading h1 { font-weight: 550; margin: 0; color: var(--sys-muted); font-size: 32px; letter-spacing: -1px; line-height: 1.2; }
+#system .sys-heading strong { color: var(--sys-text); font-weight: 800; }
+#system .sys-page p { margin: 6px 0 0; font-size: 13px; color: var(--sys-muted); }
+#system .sys-heading i, #system .sys-page h2 i { color: var(--accent); margin-right: 6px; }
+#system #sys-diagnostics {
+    background: var(--sys-paper);
+    padding: 9px 12px 9px 19px;
+    border-radius: 99px;
+    font-weight: 750;
+    font-size: 12px;
+    box-shadow: var(--sys-shadow);
+    flex-wrap: wrap;
+}
+#system #system-stat-engine {
+    padding: 5px 11px;
+    border-radius: 99px;
+    background: var(--sys-field);
+    font: 700 11px 'Geist Mono', monospace;
+}
+#system .sys-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+#system .sys-page article {
+    min-width: 0;
+    background: var(--sys-paper);
+    border-radius: 28px;
+    padding: 24px;
+    box-shadow: var(--sys-shadow);
+}
+#system .sys-grid:not(:has(article:not([hidden]) ~ article:not([hidden]))) { grid-template-columns: minmax(0,1fr); }
+#system .sys-page h2 { font-size: 17px; font-weight: 800; letter-spacing: -.5px; margin: 0; }
+#system .sys-page button, #system #sys-default-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 99px;
+    border: 0;
+    padding: 0 16px;
+    min-height: 36px;
+    background: var(--sys-text);
+    color: var(--sys-paper);
+    font: 750 12px 'Plus Jakarta Sans', sans-serif;
+    cursor: pointer;
+}
+#system .sys-page button:hover { filter: brightness(.92); }
+#system .sys-page button:disabled { opacity: .65; cursor: wait; }
+#system .sys-page article.sys-default {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 24px;
+    color: white;
+    background: linear-gradient(#0001,#0002),var(--sp-primary-grad,linear-gradient(135deg,#ed9993,#ee594e 58%,#be2015));
+}
+#system .sys-default h2 i, #system #default-browser-status { color: white; }
+#system .sys-identity strong { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -.8px; }
+#system #default-browser-status { margin: 3px 0 0; font-size: 13px; }
+#system .sys-logo {
+    display: grid;
+    place-items: center;
+    background: white;
+    width: 58px;
+    height: 58px;
+    flex: none;
+    border-radius: 50%;
+}
+#system .sys-logo img { width: 38px; height: 38px; object-fit: contain; }
+#system #set-default-btn { background: white; color: #141519; }
+#system #sys-default-badge { color: white; background: #0002; cursor: default; }
+#system .sys-folder {
+    padding: 14px;
+    margin-top: 17px;
+    background: var(--sys-field);
+    border-radius: 18px;
+}
+#system .sys-folder i { color: var(--accent); font-size: 18px; }
+#system .sys-folder span { min-width: 0; }
+#system .sys-page .sys-folder #current-downloads-path {
+    display: block;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    background: transparent !important;
+    border: none !important;
+    color: var(--sys-muted) !important;
+    padding: 0 !important;
+    margin-top: 4px;
+    font: 550 12px/1.5 'Geist Mono', monospace;
+    user-select: text;
+}
+#system #change-download-path-btn { flex: none; margin-left: auto; }
+#system .sys-option { padding: 19px 0; cursor: pointer; }
+#system .sys-option:last-child { padding-bottom: 0; }
+#system .sys-option + .sys-option { border-top: 1px solid var(--sys-field); }
+#system .sys-option > i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    background: var(--sys-field);
+    border-radius: 50%;
+    color: var(--accent);
+}
+#system .sys-option strong { font-weight: 800; letter-spacing: -.25px; }
+#system .sys-option small { display: block; color: var(--sys-muted); font-size: 12px; margin-top: 3px; }
+#system .sys-option input {
+    appearance: none;
+    cursor: pointer;
+    flex: none;
+    width: 40px;
+    height: 23px;
+    margin: 0 0 0 auto;
+    padding: 3px;
+    border-radius: 99px;
+    border: none;
+    background: var(--sys-track);
+}
+#system .sys-option input:checked { background: var(--accent); }
+#system .sys-option input::before {
+    content: '';
+    display: block;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px #0002;
+}
+#system .sys-option input:checked::before { transform: translateX(17px); }
+#system .sys-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#system #set-default-btn:focus-visible { outline-color: white; }
+@container system-page (max-width: 860px) {
+    #system .sys-grid { grid-template-columns: minmax(0,1fr); }
+}
+@container system-page (max-width: 460px) {
+    #system .sys-page article { padding: 17px; }
+    #system .sys-folder { flex-wrap: wrap; gap: 9px; }
+    #system .sys-folder span { flex: 1 1 70%; }
+    #system #change-download-path-btn { margin: 0; }
+    #system .sys-identity strong { font-size: 22px; }
+    #system .sys-option { gap: 9px; }
+}

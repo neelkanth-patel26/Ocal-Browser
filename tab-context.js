@@ -1,146 +1,118 @@
+const menu = document.getElementById('menu-container');
+let goBack;
 
-// Context Menu Logic
-
-let currentTabId = null;
-
-function addMenuOption(parent, label, icon, onClick, color) {
-    const opt = document.createElement('div');
-    opt.className = 'menu-option';
-    const isFontAwesome = icon && icon.startsWith('fa-');
-    const iconHtml = isFontAwesome
-        ? `<i class="fas ${icon}" style="${color ? 'color:' + color : ''}"></i>`
-        : `<span style="font-style:normal; margin-right:8px; font-size:14px; width:16px; text-align:center; display:inline-block;">${icon || ''}</span>`;
-    opt.innerHTML = `${iconHtml} <span>${label}</span>`;
-    opt.onclick = () => {
-        console.log(`[TAB-CONTEXT] Option clicked: "${label}"`);
-        onClick();
-        console.log(`[TAB-CONTEXT] Option "${label}" onClick executed, sending hide-tab-context`);
-        window.electronAPI.send('hide-tab-context');
-    };
-    parent.appendChild(opt);
-}
-
-function addMenuSub(parent, label, icon) {
-    const opt = document.createElement('div');
-    opt.className = 'menu-option has-sub';
-    opt.innerHTML = `<i class="fas ${icon}"></i> <span>${label}</span> <i class="fas fa-chevron-right" style="font-size:8px; margin-left:auto;"></i>`;
-    const sub = document.createElement('div');
-    sub.className = 'menu-sub';
-    opt.appendChild(sub);
-    parent.appendChild(opt);
-    return sub;
-}
-
-function addMenuSeparator(parent) {
-    const sep = document.createElement('div');
-    sep.className = 'menu-separator';
-    parent.appendChild(sep);
-}
-
-window.electronAPI.on('render-tab-context', (event, { tabId, groupId, tabGroups, isMuted }) => {
-    currentTabId = tabId;
-    const container = document.getElementById('menu-container');
-    container.innerHTML = '';
-
-    if (groupId) {
-        addMenuOption(container, 'Remove from Group', 'fa-object-ungroup', () => {
-            window.electronAPI.send('tab-context-action', { action: 'remove-from-group', tabId });
-        });
+function row(label, icon, action, color) {
+    const button = document.createElement('button');
+    button.className = 'menu-option';
+    button.innerHTML = '<span class="menu-icon-wrap" aria-hidden="true"></span><span class="menu-label"></span>';
+    const glyph = button.firstElementChild;
+    if (color) {
+        glyph.classList.add('group-color');
+        glyph.style.setProperty('--group-color', color);
     } else {
-        addMenuOption(container, 'Add to New Group', 'fa-plus', () => {
-            window.electronAPI.send('tab-context-action', { action: 'create-tab-group', tabId });
-        });
+        const symbol = document.createElement('i');
+        symbol.className = 'fas ' + icon;
+        glyph.append(symbol);
+    }
+    button.lastElementChild.textContent = label;
+    button.title = label;
+    button.onclick = action;
+    menu.append(button);
+    return button;
+}
 
-        if (tabGroups && tabGroups.length > 0) {
-            const groupSub = addMenuSub(container, 'Add to Existing Group', 'fa-object-group');
-            tabGroups.forEach(g => {
-                addMenuOption(groupSub, g.name, 'fa-circle', () => {
-                    window.electronAPI.send('tab-context-action', { action: 'add-to-group', tabId, groupId: g.id });
-                }, g.color);
-            });
+function separator() {
+    const line = document.createElement('div');
+    line.className = 'menu-separator';
+    menu.append(line);
+}
+
+function resize() {
+    menu.scrollTop = 0;
+    menu.classList.add('measuring');
+    const rect = menu.getBoundingClientRect();
+    menu.classList.remove('measuring');
+    const padding = 2 * parseFloat(getComputedStyle(document.body).padding);
+    window.electronAPI.send('resize-tab-context', {
+        width: Math.ceil(rect.width + padding),
+        height: Math.ceil(rect.height + padding)
+    });
+}
+
+function submenu(label, icon, populate) {
+    const trigger = row(label, icon, event => {
+        const keyboard = event.detail === 0;
+        const previous = Array.from(menu.children);
+        goBack = () => {
+            goBack = null;
+            menu.replaceChildren(...previous);
+            resize();
+            if (keyboard) trigger.focus();
+        };
+        menu.replaceChildren();
+        const back = row(label, 'fa-arrow-left', goBack);
+        back.title = 'Back';
+        back.setAttribute('aria-label', 'Back to tab actions');
+        separator();
+        populate();
+        resize();
+        if (keyboard) back.focus();
+    });
+    const arrow = document.createElement('i');
+    arrow.className = 'fas fa-chevron-right menu-arrow';
+    trigger.append(arrow);
+}
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+        if (goBack) goBack();
+        else window.electronAPI.send('hide-tab-context');
+    } else if (event.key === 'ArrowLeft' && goBack) {
+        goBack();
+    }
+});
+
+window.electronAPI.on('render-tab-context', (_, { tabId, groupId, tabGroups, isMuted, isSplit }) => {
+    goBack = null;
+    menu.replaceChildren();
+    const send = (action, extra = {}) => window.electronAPI.send('tab-context-action', { action, tabId, ...extra });
+
+    if (!isSplit) {
+        if (groupId) {
+            row('Remove from Group', 'fa-object-ungroup', () => send('remove-from-group'));
+        } else {
+            row('Add to New Group', 'fa-plus', () => send('create-tab-group'));
+            if (tabGroups?.length) {
+                submenu('Add to Existing Group', 'fa-object-group', () => {
+                    tabGroups.forEach((group, index) => {
+                        row(group.name?.trim() || 'Group ' + (index + 1), 'fa-layer-group',
+                            () => send('add-to-group', { groupId: group.id }), group.color);
+                    });
+                });
+            }
         }
+        separator();
     }
 
-    addMenuSeparator(container);
-
-    const emojiSub = addMenuSub(container, 'Tab Emoji', 'fa-face-smile');
-
-    // Create compact grid element
-    const grid = document.createElement('div');
-    grid.className = 'emoji-grid';
-
-    const emojis = ['💻', '🏠', '🎮', '🎵', '📚', '✈️', '🍔', '💡', '🔥', '❤️'];
-    emojis.forEach(emoji => {
-        const item = document.createElement('div');
-        item.className = 'emoji-grid-item';
-
-        let code = '';
-        if (emoji === '💻') code = '1f4bb';
-        else if (emoji === '🏠') code = '1f3e0';
-        else if (emoji === '🎮') code = '1f3ae';
-        else if (emoji === '🎵') code = '1f3b5';
-        else if (emoji === '📚') code = '1f4da';
-        else if (emoji === '✈️') code = '2708';
-        else if (emoji === '🍔') code = '1f354';
-        else if (emoji === '💡') code = '1f4a1';
-        else if (emoji === '🔥') code = '1f525';
-        else if (emoji === '❤️') code = '2764';
-
-        if (code) {
-            item.innerHTML = `<img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/${code}.svg" onerror="this.replaceWith('${emoji}')" style="width:16px; height:16px; display:block;">`;
-        } else {
+    submenu('Tab Emoji', 'fa-face-smile', () => {
+        const grid = document.createElement('div');
+        grid.className = 'emoji-grid';
+        const emojis = ['💻', '🏠', '🎮', '🎵', '📚', '✈️', '🍔', '💡', '🔥', '❤️'];
+        for (const emoji of emojis) {
+            const item = document.createElement('button');
             item.textContent = emoji;
+            item.onclick = () => send('set-tab-emoji', { emoji });
+            grid.append(item);
         }
-
-        item.onclick = () => {
-            window.electronAPI.send('tab-context-action', { action: 'set-tab-emoji', tabId, emoji });
-        };
-        grid.appendChild(item);
+        menu.append(grid);
+        separator();
+        row('Clear Emoji', 'fa-eraser', () => send('set-tab-emoji', { emoji: null }));
     });
-    emojiSub.appendChild(grid);
-
-    addMenuSeparator(emojiSub);
-    addMenuOption(emojiSub, 'Clear Emoji', 'fa-trash-can', () => {
-        window.electronAPI.send('tab-context-action', { action: 'set-tab-emoji', tabId, emoji: null });
-    });
-
-    addMenuSeparator(container);
-    addMenuOption(container, isMuted ? 'Unmute Tab' : 'Mute Tab', isMuted ? 'fa-volume-high' : 'fa-volume-xmark', () => {
+    separator();
+    row(isMuted ? 'Unmute Tab' : 'Mute Tab', isMuted ? 'fa-volume-high' : 'fa-volume-xmark', () => {
         window.electronAPI.send('toggle-tab-mute', tabId);
+        window.electronAPI.send('hide-tab-context');
     });
-    addMenuOption(container, 'Close Tab', 'fa-xmark', () => {
-        window.electronAPI.send('tab-context-action', { action: 'close-tab', tabId });
-    });
-
-    // Notify main of required dimensions initially
-    setTimeout(() => {
-        const rect = container.getBoundingClientRect();
-        window.electronAPI.send('resize-tab-context', {
-            width: rect.width + 20,
-            height: rect.height + 20
-        });
-
-        // Add hover listeners for submenu dynamic resizing
-        const subMenus = container.querySelectorAll('.has-sub');
-        subMenus.forEach(opt => {
-            const sub = opt.querySelector('.menu-sub');
-            opt.addEventListener('mouseenter', () => {
-                const subRect = sub.getBoundingClientRect();
-                const containerRect = container.getBoundingClientRect();
-                const totalWidth = subRect.right;
-                const totalHeight = Math.max(subRect.bottom, containerRect.bottom);
-                window.electronAPI.send('resize-tab-context', {
-                    width: totalWidth + 20,
-                    height: totalHeight + 20
-                });
-            });
-            opt.addEventListener('mouseleave', () => {
-                const containerRect = container.getBoundingClientRect();
-                window.electronAPI.send('resize-tab-context', {
-                    width: containerRect.width + 20,
-                    height: containerRect.height + 20
-                });
-            });
-        });
-    }, 10);
+    row('Close Tab', 'fa-xmark', () => send('close-tab'));
+    resize();
 });
