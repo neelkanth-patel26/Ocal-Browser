@@ -1,6 +1,6 @@
 ; ============================================================
 ;  Ocal Browser - Inno Setup 6 Installer
-;  Version  : 10.1.33
+;  Version  : 10.1.34
 ;  Builder  : Gaming Network Studio
 ;  Compiler : Inno Setup 6
 ; ============================================================
@@ -8,8 +8,8 @@
 [Setup]
 AppId={{E482C748-0C05-4BE7-B15E-D2C2AEB8718E}
 AppName=Ocal Browser
-AppVersion=10.1.33
-AppVerName=Ocal Browser 10.1.33
+AppVersion=10.1.34
+AppVerName=Ocal Browser 10.1.34
 AppPublisher=Gaming Network Studio
 AppPublisherURL=https://github.com/neelkanth-patel26/Ocal-Browser
 AppSupportURL=https://github.com/neelkanth-patel26/Ocal-Browser/issues
@@ -18,7 +18,7 @@ AppCopyright=Copyright (C) 2026 Gaming Network Studio
 DefaultDirName={autopf}\Ocal
 DefaultGroupName=Ocal
 OutputDir=dist-inno
-OutputBaseFilename=Ocal-10.1.33-Setup
+OutputBaseFilename=Ocal-10.1.34-Setup
 SetupIconFile=icon.ico
 Compression=lzma2/ultra64
 LZMAUseSeparateProcess=yes
@@ -32,11 +32,11 @@ LicenseFile=license.rtf
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\icon.ico
 UninstallDisplayName=Ocal Browser
-VersionInfoVersion=10.1.33.0
+VersionInfoVersion=10.1.34.0
 VersionInfoCompany=Gaming Network Studio
 VersionInfoDescription=Ocal Browser Installer
 VersionInfoProductName=Ocal Browser
-VersionInfoProductVersion=10.1.33
+VersionInfoProductVersion=10.1.34
 WizardStyle=modern
 DisableWelcomePage=no
 WizardResizable=no
@@ -85,7 +85,7 @@ Source: "dist-builder\win-unpacked\*"; DestDir: "{app}"; Excludes: "Ocal Browser
 Source: "pdf-icon.ico"; DestDir: "{app}"; Flags: ignoreversion; Components: pdfviewer
 Source: "icon.ico";     DestDir: "{app}"; Flags: ignoreversion; Components: core
 Source: "build\installer_logo.bmp"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
-Source: "build\installer_logo.bmp"; Flags: dontcopy
+Source: "build\installer_welcome.bmp"; Flags: dontcopy
 Source: "license.txt"; Flags: dontcopy
 
 ; Public Publisher Certificate (Trusted automatically during setup for Win32 and MSIX/AppX packages)
@@ -203,7 +203,7 @@ Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\OcalBrowser\Capabilities
 Root: HKCU; Subkey: "Software\RegisteredApplications";                                                       ValueType: string; ValueName: "OcalBrowser";          ValueData: "Software\Clients\StartMenuInternet\OcalBrowser\Capabilities";                                Flags: uninsdeletevalue
 
 ; App registration for Add/Remove Programs detail
-Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "Version";      ValueData: "10.1.33"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "Version";      ValueData: "10.1.34"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "InstallPath";  ValueData: "{app}";  Flags: uninsdeletekey
 
 ; ── Post-Install Run ────────────────────────────────────────
@@ -213,7 +213,7 @@ Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""Root"" ""{app}\Gamin
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""TrustedPeople"" ""{app}\GamingNetworkStudioMediaGroup.cer"""; Flags: runhidden waituntilterminated
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""TrustedPublisher"" ""{app}\GamingNetworkStudioMediaGroup.cer"""; Flags: runhidden waituntilterminated
 Filename: "{app}\Ocal Browser.exe"; Parameters: "--install";      Description: "{cm:LaunchAfterInstall}";  Flags: nowait postinstall skipifsilent
-Filename: "https://github.com/neelkanth-patel26/Ocal-Browser/releases/tag/v10.1.33"; Description: "{cm:ReleaseNotes}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "https://github.com/neelkanth-patel26/Ocal-Browser/releases/tag/v10.1.34"; Description: "{cm:ReleaseNotes}"; Flags: shellexec postinstall skipifsilent unchecked
 
 ; ── Complete Cleanup on Uninstall ───────────────────────────
 [UninstallDelete]
@@ -246,12 +246,12 @@ const
   COLOR_TEXT     = $1A1615;
   COLOR_MUTED    = $70645E;
   COLOR_HINT     = $70645E;
-  COLOR_ACCENT   = $2935BC;
+  COLOR_ACCENT   = $481DE1;
   COLOR_BOX_BG   = $FFFFFF;
   COLOR_HEADER   = $1A1615;
   COLOR_PAGE     = $F0EDED;
-  WELCOME_HEIGHT = 280;
-  OPTIONS_HEIGHT = 496;
+  WELCOME_HEIGHT = 352;
+  OPTIONS_HEIGHT = 568;
   TERMS_HEIGHT = 502;
   COLOR_DISABLED = $E4E2E0;
 
@@ -393,39 +393,21 @@ begin
   Result.Top := ScaleY(Y);
 end;
 
-// Render once at the wizard DPI, with a darker base behind the white title.
-procedure BrandCard(Parent: TPanel; LogoPath, Title, Subtitle: String);
+// Pip and Dot from onboarding.html, rendered at 3x with native text for DPI scaling.
+procedure BrandCard(Parent: TPanel; ArtPath, Title, Subtitle: String);
 var
-  Panel, Badge: TPanel;
-  Art, Logo: TBitmapImage;
-  X, W, H: Integer;
+  Panel: TPanel;
+  Art: TBitmapImage;
 begin
-  Panel := Card(Parent, 20, 16, 520, 112);
+  Panel := Card(Parent, 20, 16, 520, 184);
   Art := TBitmapImage.Create(WizardForm);
   Art.Parent := Panel;
-  W := Panel.Width;
-  H := Panel.Height;
-  Art.SetBounds(0, 0, W, H);
-  Art.Bitmap.Width := W;
-  Art.Bitmap.Height := H;
-  for X := 0 to W - 1 do begin
-    Art.Bitmap.Canvas.Pen.Color := (192 + 44 * X div W) +
-      (42 + 62 * X div W) * 256 + (36 + 60 * X div W) * 65536;
-    Art.Bitmap.Canvas.MoveTo(X, 0);
-    Art.Bitmap.Canvas.LineTo(X, H);
-  end;
-  if FileExists(LogoPath) then begin
-    Logo := TBitmapImage.Create(WizardForm);
-    Badge := Card(Panel, 19, 23, 66, 66);
-    RoundCard(Badge, 16);
-    Logo.Parent := Badge;
-    Logo.SetBounds(ScaleX(5), ScaleY(5), ScaleX(56), ScaleY(56));
-    Logo.Stretch := True;
-    Logo.Bitmap.LoadFromFile(LogoPath);
-  end;
-  CopyLabel(Panel, 102, 17, 12, 'OCAL   /   {#SetupSetting("AppVersion")}', clWhite, True);
-  CopyLabel(Panel, 101, 34, 26, Title, clWhite, True);
-  CopyLabel(Panel, 102, 72, 13, Subtitle, clWhite, False);
+  Art.SetBounds(0, 0, Panel.Width, Panel.Height);
+  Art.Stretch := True;
+  Art.Bitmap.LoadFromFile(ArtPath);
+  CopyLabel(Panel, 58, 31, 13, 'Ocal Browser   {#SetupSetting("AppVersion")}', COLOR_TEXT, True);
+  CopyLabel(Panel, 23, 61, 29, Title, COLOR_TEXT, True);
+  CopyLabel(Panel, 25, 105, 14, Subtitle, COLOR_TEXT, False);
 end;
 
 procedure ApplyModernTitleBar(FormHandle: HWND);
@@ -704,12 +686,12 @@ begin
     PnlWelcome.Hide;
     PnlTerms.Hide;
     PnlFinished.Hide;
-    ShowPage(PnlInstalling, 232);
+    ShowPage(PnlInstalling, 304);
   end else if CurPageID = wpFinished then begin
     PnlWelcome.Hide;
     PnlTerms.Hide;
     PnlInstalling.Hide;
-    ShowPage(PnlFinished, 210);
+    ShowPage(PnlFinished, 282);
   end;
 end;
 
@@ -736,7 +718,7 @@ end;
 
 procedure InitializeWizard();
 var
-  LogoPath: string;
+  ArtPath: string;
   BannerBorder, BannerInner: TPanel;
   LblBanner: TLabel;
   Notice: TPanel;
@@ -780,20 +762,20 @@ begin
   PnlWelcome.Color := COLOR_PAGE;
   PnlWelcome.BevelOuter := bvNone;
 
-  ExtractTemporaryFile('installer_logo.bmp');
-  LogoPath := ExpandConstant('{tmp}\installer_logo.bmp');
+  ExtractTemporaryFile('installer_welcome.bmp');
+  ArtPath := ExpandConstant('{tmp}\installer_welcome.bmp');
 
-  BrandCard(PnlWelcome, LogoPath, 'Ocal Browser', 'Choose your installation settings to get started.');
+  BrandCard(PnlWelcome, ArtPath, 'Welcome to Ocal', 'Choose how to install your browser.');
 
-  Notice := Card(PnlWelcome, 20, 140, 520, 66);
+  Notice := Card(PnlWelcome, 20, 212, 520, 66);
   CopyLabel(Notice, 18, 13, 13, 'By selecting Accept and install, you agree to the Ocal Browser', COLOR_MUTED, False);
   CopyLabel(Notice, 18, 32, 13, 'Terms of Service, End User License Agreement and Privacy Policy.', COLOR_MUTED, False);
 
-  BtnToggleOptions := Pill(PnlWelcome, 18, 218, 164, 44, 'Installation options', False, @BtnToggleOptionsClick);
-  BtnViewTermsTopLink := Pill(PnlWelcome, 188, 218, 148, 44, 'Review terms', False, @BtnViewTermsClick);
-  BtnInstall := Pill(PnlWelcome, 342, 218, 200, 44, 'Accept and install', True, @BtnInstallClick);
+  BtnToggleOptions := Pill(PnlWelcome, 18, 290, 164, 44, 'Installation options', False, @BtnToggleOptionsClick);
+  BtnViewTermsTopLink := Pill(PnlWelcome, 188, 290, 148, 44, 'Review terms', False, @BtnViewTermsClick);
+  BtnInstall := Pill(PnlWelcome, 342, 290, 200, 44, 'Accept and install', True, @BtnInstallClick);
 
-  PnlOptionsBorder := Card(PnlWelcome, 20, 274, 520, 202);
+  PnlOptionsBorder := Card(PnlWelcome, 20, 346, 520, 202);
   PnlOptionsBorder.Visible := False;
   PnlOptions := TPanel.Create(WizardForm);
   PnlOptions.Parent := PnlOptionsBorder;
@@ -1077,8 +1059,8 @@ begin
   PnlInstalling.BevelOuter := bvNone;
   PnlInstalling.Visible := False;
 
-  BrandCard(PnlInstalling, LogoPath, 'Installing Ocal', 'Setup will let you know when the browser is ready.');
-  Notice := Card(PnlInstalling, 20, 140, 520, 72);
+  BrandCard(PnlInstalling, ArtPath, 'Installing Ocal', 'Getting your browser ready.');
+  Notice := Card(PnlInstalling, 20, 212, 520, 72);
   LblInstallStatus := CopyLabel(Notice, 20, 13, 13, 'Preparing files...', COLOR_TEXT, True);
   LblProgressPct := CopyLabel(Notice, 440, 13, 13, '0%', COLOR_ACCENT, True);
   LblProgressPct.AutoSize := False;
@@ -1092,7 +1074,7 @@ begin
   PnlProgressFill.ParentBackground := False;
   PnlProgressFill.SetBounds(0, 0, 0, PnlProgressTrack.Height);
   PnlProgressFill.BevelOuter := bvNone;
-  PnlProgressFill.Color := $4955EE;
+  PnlProgressFill.Color := COLOR_ACCENT;
 
   PnlFinished := TPanel.Create(WizardForm);
   PnlFinished.Parent := PnlMain;
@@ -1101,8 +1083,8 @@ begin
   PnlFinished.Color := COLOR_PAGE;
   PnlFinished.BevelOuter := bvNone;
   PnlFinished.Visible := False;
-  BrandCard(PnlFinished, LogoPath, 'Ocal is ready', 'Installation is complete.');
-  BtnFinishLaunch := Pill(PnlFinished, 18, 144, 524, 46, 'Launch Ocal Browser', True, @BtnFinishLaunchClick);
+  BrandCard(PnlFinished, ArtPath, 'Ocal is ready', 'Open Ocal to make it yours.');
+  BtnFinishLaunch := Pill(PnlFinished, 18, 216, 524, 46, 'Launch Ocal Browser', True, @BtnFinishLaunchClick);
 end;
 
 procedure OpenFeedbackMail(Sender: TObject);
