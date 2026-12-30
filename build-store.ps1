@@ -54,10 +54,16 @@ if ($generatedAppx) {
     if (-not (Test-Path $targetAppx)) {
         Copy-Item -Path $generatedAppx.FullName -Destination $targetAppx -Force
     }
+    # Preserve unsigned Store-ready MSIX (Microsoft Store signs on ingestion)
+    $storeUnsignedMsix = "dist-store\Ocal Browser $version-Store-Unsigned.msix"
+    if (Test-Path $targetMsix) {
+        Copy-Item -Path $targetMsix -Destination $storeUnsignedMsix -Force
+        Write-Host "Preserved unsigned Store MSIX: $(Split-Path $storeUnsignedMsix -Leaf)" -ForegroundColor Green
+    }
 }
 
-# Sign packages with certificate.pfx and RFC 3161 timestamping
-$packagesToSign = Get-ChildItem "dist-store\*.appx", "dist-store\*.msix" -ErrorAction SilentlyContinue
+# Sign sideload packages with certificate.pfx and RFC 3161 timestamping (skip -Store-Unsigned.msix)
+$packagesToSign = Get-ChildItem "dist-store\*.appx", "dist-store\*.msix" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "*-Store-Unsigned.msix" }
 $signtoolPaths = @(
     "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe",
     "C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64\signtool.exe",

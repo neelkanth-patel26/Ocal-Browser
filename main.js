@@ -455,7 +455,8 @@ function importChromiumBookmarks() {
     }
 }
 
-// Initial Settings
+// Capture first launch before startup statistics can create settings.json.
+let firstLaunch = !fs.existsSync(settingsPath);
 let userSettings = loadSettings() || {
     setupComplete: false,
     searchEngine: 'google',
@@ -1588,7 +1589,7 @@ function createPermissionPopupView() {
             sandbox: true
         }
     });
-    permissionPopupView.webContents.loadFile('permission-popup.html');
+    permissionPopupView.ready = permissionPopupView.webContents.loadFile('permission-popup.html');
     permissionPopupView.setBackgroundColor('#00000000');
 }
 
@@ -1602,7 +1603,29 @@ function hidePermissionPopup() {
     }
 }
 
-async function showNextPermissionRequest() {
+// BrowserView bounds already include the tab strip, bookmark bar and sidebars.
+function positionPermissionPopup(win) {
+    if (!win || win.isDestroyed() || !activePermissionRequest || !permissionPopupView || permissionPopupView.webContents.isDestroyed()) return;
+    const attached = win.getBrowserViews();
+    if (!attached.includes(permissionPopupView)) return;
+    const source = attached.find(view => !view.webContents.isDestroyed() &&
+        view.webContents.id === activePermissionRequest.webContentsId);
+    const { width, height } = win.getContentBounds();
+    const zoom = getOptimalZoomFactor();
+    const inset = Math.round(10 * zoom);
+    const area = source?.getBounds();
+    const top = win === mainWindow ? lastYOffset : 90;
+    const left = win === mainWindow ? lastWSidebar : 0;
+    const w = Math.min(Math.round(366 * zoom), Math.max(1, width - 2 * inset));
+    const h = Math.min(Math.round(212 * zoom), Math.max(1, height - top - 2 * inset));
+    // A very narrow split pane may need room from its neighbour.
+    const x = Math.max(inset, Math.min((area?.x ?? left) + inset, width - w - inset));
+    const y = Math.max(inset, Math.min(Math.max(area?.y ?? top, top) + inset, height - h - inset));
+    permissionPopupView.setBounds({ x, y, width: w, height: h });
+    win.setTopBrowserView(permissionPopupView);
+}
+
+function showNextPermissionRequest() {
     if (activePermissionRequest) return;
     if (permissionRequestQueue.length === 0) {
         hidePermissionPopup();
@@ -1619,7 +1642,8 @@ async function showNextPermissionRequest() {
         return;
     }
 
-    const isPrivate = (typeof privateWindow !== 'undefined' && privateWindow && !privateWindow.isDestroyed() && BrowserWindow.fromWebContents(wc) === privateWindow);
+    const isPrivate = privateWindow && !privateWindow.isDestroyed() &&
+        (BrowserWindow.fromWebContents(wc) === privateWindow || privateWindow.getBrowserViews().some(view => view.webContents === wc));
     const targetWin = isPrivate ? privateWindow : mainWindow;
     if (!targetWin || targetWin.isDestroyed()) {
         activePermissionRequest = null;
@@ -1629,41 +1653,14 @@ async function showNextPermissionRequest() {
 
     createPermissionPopupView();
 
-    let bounds = { x: 140, y: 38, width: 30, height: 30 };
-    try {
-        const res = await targetWin.webContents.executeJavaScript(`
-            (() => {
-                const el = document.getElementById('identity-btn') || document.querySelector('.omnibox-identity') || document.querySelector('.url-input-container') || document.getElementById('url-input');
-                if (!el) return null;
-                const r = el.getBoundingClientRect();
-                return { x: r.left, y: r.top, width: r.width, height: r.height };
-            })()
-        `);
-        if (res && typeof res.x === 'number') {
-            bounds = res;
-        }
-    } catch (e) { }
-
-    const zoom = getOptimalZoomFactor();
-    const winOffset = getWinOffset();
-    const popupWidth = Math.round(340 * zoom);
-    const popupHeight = Math.round(145 * zoom);
-
-
-    permissionPopupView.setBounds({
-        x: Math.max(10, Math.round(bounds.x + winOffset)),
-        y: Math.round(bounds.y + bounds.height + 4 + winOffset),
-        width: popupWidth,
-        height: popupHeight
-    });
-
     if (!targetWin.getBrowserViews().includes(permissionPopupView)) {
         targetWin.addBrowserView(permissionPopupView);
     }
-    targetWin.setTopBrowserView(permissionPopupView);
+    positionPermissionPopup(targetWin);
 
     const sendData = () => {
-        if (!permissionPopupView || permissionPopupView.webContents.isDestroyed()) return;
+        if (activePermissionRequest !== req || !permissionPopupView || permissionPopupView.webContents.isDestroyed()) return;
+        positionPermissionPopup(targetWin);
         permissionPopupView.webContents.send('show-permission-prompt', {
             id: req.id,
             origin: req.origin,
@@ -1672,16 +1669,19 @@ async function showNextPermissionRequest() {
             permLabel: req.permLabel,
             permDesc: req.permDesc,
             permIcon: req.permIcon,
-            themeMode: userSettings.themeMode || 'dark',
-            accentColor: userSettings.accentColor || '#09f0a0'
+            themeMode: isPrivate ? 'inprivate' : userSettings.themeMode || 'dark',
+            accentColor: isPrivate ? '#ff855b' : userSettings.accentColor || '#ef584e'
         });
     };
 
-    if (permissionPopupView.webContents.isLoading()) {
-        permissionPopupView.webContents.once('did-finish-load', sendData);
-    } else {
-        sendData();
-    }
+    // Wait for this document, even if Chromium is still loading other resources.
+    permissionPopupView.ready.then(sendData).catch(error => {
+        console.warn('Permission prompt unavailable', error);
+        if (activePermissionRequest !== req) return;
+        activePermissionRequest = null;
+        hidePermissionPopup();
+        try { req.callback(false); } finally { showNextPermissionRequest(); }
+    });
 }
 
 function handlePermissionRequest(webContents, permission, callback, details) {
@@ -1764,6 +1764,10 @@ function handlePermissionRequest(webContents, permission, callback, details) {
             permLabel = 'MIDI Devices';
             permDesc = 'wants to access MIDI devices';
             permIcon = 'fa-music';
+        } else if (permission === 'storage-access' || permission === 'top-level-storage-access') {
+            permLabel = 'Storage access';
+            permDesc = 'wants to use its cookies and site data on this page';
+            permIcon = 'fa-cookie-bite';
         } else if (permission === 'sensors') {
             permKey = 'sensors';
             permLabel = 'Sensors';
@@ -1931,6 +1935,26 @@ function setupSecurityHeadersFix() {
 function setupSecurityHandlers() {
     // Handled in applyShieldSettings (masterOnBeforeRequest)
 }
+
+ipcMain.handle('ocal-logo-template', event => {
+    if (event.sender !== mainWindow?.webContents) return;
+    return fs.readFileSync(path.join(__dirname, 'assets', 'ocal.svg'), 'utf8');
+});
+
+ipcMain.on('ocal-window-icon', (event, data) => {
+    if (event.sender !== mainWindow?.webContents || typeof data !== 'string' ||
+        data.length > 512000 || !data.startsWith('data:image/png;base64,')) return;
+    try {
+        const icon = nativeImage.createFromDataURL(data);
+        if (icon.isEmpty() || icon.getSize().width !== 512 || icon.getSize().height !== 512) return;
+        mainWindow.setIcon(icon);
+        if (process.platform === 'win32' && app.isPackaged) {
+            require('./themed-icon').updateShortcuts(app, shell, icon);
+        }
+    } catch (error) {
+        console.warn('Could not update the Ocal icon', error);
+    }
+});
 
 function getAppIconPath() {
     if (process.resourcesPath) {
@@ -2122,13 +2146,13 @@ function createMainWindow() {
         if (!pageContextView) createPageContextView();
         if (!mediaMasterView) createMediaMasterView();
         if (!bmDropdownView) createBMDropdownView();
-        // Always open a tab on startup: onboarding only on fresh setup, otherwise home tab
         if (views.length === 0) {
             const startupUrl = getArgumentURL(process.argv);
-            const isFreshSetup = !fs.existsSync(settingsPath) || (userSettings && userSettings.setupComplete === false && !userSettings.hasCompletedOnboarding);
+            const showWelcome = firstLaunch && !userSettings.setupComplete && !userSettings.hasCompletedOnboarding;
+            firstLaunch = false;
             if (startupUrl) {
                 createNewTab(startupUrl);
-            } else if (isFreshSetup) {
+            } else if (showWelcome) {
                 createNewTab('ocal://onboarding');
             } else {
                 createNewTab();
@@ -4434,6 +4458,8 @@ function updateViewBounds(forcedUrl = null, overrideVtWidth = null) {
         mainWindow.setTopBrowserView(webAppView);
     }
 
+    positionPermissionPopup(mainWindow);
+
     // Stack Splash Overlay (covers the entire window during startup animation)
     if (splashOverlayView && !splashOverlayView.webContents.isDestroyed() && mainWindow.getBrowserViews().includes(splashOverlayView)) {
         splashOverlayView.setBounds({ x: 0, y: 0, width, height });
@@ -4462,7 +4488,7 @@ function hideWebApp() {
     }
 }
 
-function showWebApp(url) {
+function showWebApp(url, railAccent) {
     if (webAppLoadingTimeout) {
         clearTimeout(webAppLoadingTimeout);
         webAppLoadingTimeout = null;
@@ -4476,9 +4502,11 @@ function showWebApp(url) {
         webAppView.webContents.setWindowOpenHandler(({ url }) => { createNewTab(url); return { action: 'deny' }; });
     }
 
-    // Always load the loading animation first
-    const loadingUrl = 'file:///' + path.join(__dirname, 'sidebar-loading.html').replace(/\\/g, '/') + '?url=' + encodeURIComponent(url) + '&theme=' + (userSettings.themeMode || 'dark');
-    webAppView.webContents.loadURL(loadingUrl);
+    const theme = userSettings.themeMode || 'dark';
+    const accent = /^#[0-9a-f]{6}$/i.test(railAccent) ? railAccent : userSettings.accentColor;
+    webAppView.webContents.loadFile('sidebar-loading.html', {
+        query: { url, theme, accent: accent || '#ef584e' }
+    });
     currentWebAppUrl = url;
 
     if (!mainWindow.getBrowserViews().includes(webAppView)) mainWindow.addBrowserView(webAppView);
@@ -9304,11 +9332,11 @@ ipcMain.on('execute-agent-command', async (event, action) => {
     }
 });
 
-ipcMain.on('toggle-web-app', (e, url) => {
+ipcMain.on('toggle-web-app', (e, url, railAccent) => {
     if (webAppOpen && currentWebAppUrl === url) {
         hideWebApp();
     } else {
-        showWebApp(url);
+        showWebApp(url, railAccent);
     }
 });
 
@@ -11310,15 +11338,30 @@ ipcMain.handle('download-update', async (event) => {
     }
 });
 
+let updateLaunching = false;
 ipcMain.on('apply-update', (event, installerPath) => {
+    if (updateLaunching) return;
     const { spawn } = require('child_process');
-    // Run Inno Setup in silent mode
-    const child = spawn(installerPath, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], {
-        detached: true,
-        stdio: 'ignore'
-    });
-    child.unref();
-    app.quit();
+    const launchFailed = error => {
+        updateLaunching = false;
+        dialog.showErrorBox('Could not open Ocal Setup', error.message);
+    };
+    updateLaunching = true;
+    try {
+        // Skip only the preliminary confirmation, keeping the full wizard visible.
+        const args = ['/SP-', '/NORESTART', '/OCALUPDATE=1'];
+        if (app.isPackaged) args.push('/DIR=' + path.dirname(process.execPath));
+        const child = spawn(installerPath, args, { detached: true, stdio: 'ignore' });
+        child.once('error', launchFailed);
+        child.once('spawn', () => {
+            child.unref();
+            isQuitting = true;
+            isQuittingPrivate = true;
+            app.quit();
+        });
+    } catch (error) {
+        launchFailed(error);
+    }
 });
 
 // Bookmark IPCs
@@ -16119,6 +16162,7 @@ function updatePrivateViewBounds() {
             height: viewHeight
         });
     }
+    positionPermissionPopup(privateWindow);
 }
 
 function updatePrivateHomeStats() {

@@ -12,9 +12,9 @@
 
   <p align="center">
     <a href="https://github.com/neelkanth-patel26/Ocal-Browser/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v10.1.34%20Stable-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Version">
+      <img src="https://img.shields.io/badge/Release-v10.1.35%20Stable-10b981?style=for-the-badge&logo=github&logoColor=white" alt="Latest Version">
     </a>
-    <a href="https://github.com/neelkanth-patel26/Ocal-Browser/releases/download/v10.1.34/Ocal-10.1.34-Setup.exe">
+    <a href="https://github.com/neelkanth-patel26/Ocal-Browser/releases/download/v10.1.35/Ocal-10.1.35-Setup.exe">
       <img src="https://img.shields.io/badge/Download-Windows%20Installer%20(.exe)-0284c7?style=for-the-badge&logo=windows&logoColor=white" alt="Direct Download">
     </a>
     <a href="LICENSE">
@@ -29,10 +29,10 @@
 
 ---
 
-## ⚡ Highlights: v10.1.34 Stable
+## ⚡ Highlights: v10.1.35 Stable
 
 > [!TIP]
-> **Production-Ready & Microsoft Store MSIX Ready**: v10.1.34 delivers Chromium/Electron 45 performance on Windows 10 & 11 (x64 and ARM64 Prism) with fresh v10.1.34 MSIX/AppX packages for Microsoft Store submission alongside the standalone Windows installer.
+> **Production-Ready & Microsoft Store MSIX Ready**: v10.1.35 brings a redesigned onboarding & update experience, themed vector iconography, and fresh v10.1.35 MSIX/AppX packages for Microsoft Store submission alongside the standalone Windows installer.
 
 <div align="center">
 
@@ -121,14 +121,14 @@ graph TD
 
 ### Method 1: Official Windows Installer (Recommended)
 1. Head to the **[Latest Releases](https://github.com/neelkanth-patel26/Ocal-Browser/releases/latest)**.
-2. Download **`Ocal-10.1.34-Setup.exe`** (or `Ocal Browser 10.1.34.msix` for Store/MSIX deployment).
+2. Download **`Ocal-10.1.35-Setup.exe`** (or `Ocal Browser 10.1.35.msix` for Store/MSIX deployment).
 3. Run the installer. Ocal installs silently to your local user directory without requiring Administrator / UAC elevation.
 
 ### Method 2: Silent / Unattended CLI Installation
 For enterprise deployments, scripts, or Microsoft Store ingestion:
 ```powershell
 # Silent installation
-.\Ocal-10.1.34-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+.\Ocal-10.1.35-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
 
 # Silent uninstallation
 "%LOCALAPPDATA%\Programs\Ocal\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART

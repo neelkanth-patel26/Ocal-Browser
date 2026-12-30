@@ -1846,7 +1846,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.left-sidebar .social-btn').forEach(btn => {
         btn.onclick = () => {
             const url = btn.getAttribute('data-url');
-            if (url) window.electronAPI.send('toggle-web-app', url);
+            if (url) {
+                const accent = getComputedStyle(btn).getPropertyValue('--accent').trim();
+                window.electronAPI.send('toggle-web-app', url, accent);
+            }
         };
     });
 
@@ -2145,6 +2148,41 @@ function getModeAccent(color, isLight) {
 }
 
 // ── Settings ───────────────────────────────────────────────────────────────
+let logoTemplate;
+let lastLogoColor;
+let logoTimer;
+
+function updateOcalIcon() {
+    const logo = document.getElementById('sidebar-logo-img');
+    if (!logo) return;
+    const color = getComputedStyle(logo).getPropertyValue('--accent').trim();
+    if (!/^#[0-9a-f]{6}$/i.test(color) || color === lastLogoColor) return;
+    lastLogoColor = color;
+    clearTimeout(logoTimer);
+    // Debounce the Windows icon export while the accent picker is moving.
+    logoTimer = setTimeout(async () => {
+        try {
+            logoTemplate ??= window.electronAPI.invoke('ocal-logo-template');
+            const template = await logoTemplate;
+            if (color !== lastLogoColor) return;
+            const [r, g, b] = color.slice(1).match(/../g).map(v => parseInt(v, 16));
+            const ring = r * .299 + g * .587 + b * .114 > 175 ? '#19191c' : '#fff';
+            const svg = template.replace('color="#F43F5E"', 'color="' + color + '"')
+                .replace('fill="#fff"', 'fill="' + ring + '"');
+            logo.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+            await logo.decode();
+            if (color !== lastLogoColor) return;
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 512;
+            canvas.getContext('2d').drawImage(logo, 0, 0, 512, 512);
+            window.electronAPI.send('ocal-window-icon', canvas.toDataURL('image/png'));
+        } catch (error) {
+            lastLogoColor = logoTemplate = undefined;
+            console.warn('Could not render the Ocal icon', error);
+        }
+    }, 180);
+}
+
 function applyGlobalSettings(s) {
     lastSettings = s;
     const theme = s.themeMode || 'dark';
@@ -2178,13 +2216,8 @@ function applyGlobalSettings(s) {
     document.body.setAttribute('data-theme', theme);
     if (window.OcalColorHarmonizer && window.OcalColorHarmonizer.updateLogoElements) {
         window.OcalColorHarmonizer.updateLogoElements(document, theme);
-    } else {
-        const logoImg = document.getElementById('sidebar-logo-img');
-        if (logoImg) {
-            logoImg.src = theme === 'dark' ? 'assets/Dark.png' : 'assets/Light.png';
-            logoImg.style.filter = 'none';
-        }
     }
+    updateOcalIcon();
     
     const isHide = s.sidebarMode === 'hidden';
     document.body.classList.toggle('sidebar-visible', s.sidebarMode === 'visible');
@@ -2826,78 +2859,37 @@ const sessionConfirmDesc = document.getElementById('session-confirm-desc');
 const sessionConfirmCloseBtn = document.getElementById('session-confirm-close-btn');
 const sessionConfirmCancelBtn = document.getElementById('session-confirm-cancel-btn');
 
-function hideSessionConfirmModal() {
-    if (sessionConfirmModal) {
-        sessionConfirmModal.style.display = 'none';
-    }
-}
-
-if (window.electronAPI && window.electronAPI.on) {
-    window.electronAPI.on('confirm-session-close', (e, data) => {
-        const count = data && typeof data.tabCount === 'number' ? data.tabCount : 1;
-        if (sessionConfirmTitle) {
-            sessionConfirmTitle.textContent = count > 1 ? 'Confirm Session Close' : 'Exit Ocal Browser?';
-        }
-        if (sessionConfirmDesc) {
-            sessionConfirmDesc.textContent = count > 1
-                ? `You have ${count} open tabs in this window. Are you sure you want to close this window and end your session?`
-                : 'Are you sure you want to close this window and end your current browsing session?';
-        }
-        if (sessionConfirmCloseBtn) {
-            sessionConfirmCloseBtn.textContent = count > 1 ? 'Close Tabs' : 'Exit Browser';
-        }
-        if (sessionConfirmModal) {
-            sessionConfirmModal.style.display = 'flex';
-            if (window.lucide && typeof window.lucide.createIcons === 'function') {
-                window.lucide.createIcons();
-            }
-            if (sessionConfirmCancelBtn) {
-                setTimeout(() => sessionConfirmCancelBtn.focus(), 50);
-            }
-        }
-    });
-}
-
-if (sessionConfirmCloseBtn) {
-    sessionConfirmCloseBtn.onclick = () => {
-        hideSessionConfirmModal();
-        if (window.electronAPI && window.electronAPI.send) {
-            window.electronAPI.send('session-close-confirmed');
-        }
-    };
-}
-
-if (sessionConfirmCancelBtn) {
-    sessionConfirmCancelBtn.onclick = () => {
-        hideSessionConfirmModal();
-        if (window.electronAPI && window.electronAPI.send) {
-            window.electronAPI.send('session-close-cancelled');
-        }
-    };
-}
-
 if (sessionConfirmModal) {
-    sessionConfirmModal.addEventListener('click', (e) => {
-        if (e.target === sessionConfirmModal) {
-            hideSessionConfirmModal();
-            if (window.electronAPI && window.electronAPI.send) {
-                window.electronAPI.send('session-close-cancelled');
-            }
-        }
+    window.electronAPI?.on?.('confirm-session-close', (_, data) => {
+        const count = data?.tabCount ?? 1;
+        sessionConfirmTitle.textContent = count > 1 ? 'Close all tabs and exit?' : 'Exit Ocal?';
+        sessionConfirmDesc.textContent = count > 1
+            ? `This will close all ${count} tabs in this window and end your session.`
+            : 'This will close the window and end your browsing session.';
+        sessionConfirmCloseBtn.textContent = count > 1 ? 'Close all tabs' : 'Exit Ocal';
+        if (!sessionConfirmModal.open) sessionConfirmModal.showModal();
+        sessionConfirmCancelBtn.focus();
+    });
+
+    function finishSessionPrompt(confirmed) {
+        if (!sessionConfirmModal.open) return;
+        sessionConfirmModal.close();
+        window.electronAPI.send(confirmed ? 'session-close-confirmed' : 'session-close-cancelled');
+    }
+
+    sessionConfirmCloseBtn.onclick = () => finishSessionPrompt(true);
+    sessionConfirmCancelBtn.onclick = () => finishSessionPrompt(false);
+    sessionConfirmModal.addEventListener('cancel', event => {
+        event.preventDefault();
+        finishSessionPrompt(false);
+    });
+    sessionConfirmModal.addEventListener('click', event => {
+        if (event.target !== sessionConfirmModal) return;
+        const rect = sessionConfirmModal.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) finishSessionPrompt(false);
     });
 }
-
-document.addEventListener('keydown', (e) => {
-    if (sessionConfirmModal && sessionConfirmModal.style.display !== 'none') {
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            hideSessionConfirmModal();
-            if (window.electronAPI && window.electronAPI.send) {
-                window.electronAPI.send('session-close-cancelled');
-            }
-        }
-    }
-});
 
 function getEmojiSvgHtml(emoji) {
     if (!emoji) return '';

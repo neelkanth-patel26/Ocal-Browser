@@ -1,5 +1,5 @@
 #define MyAppName "Ocal Browser"
-#define MyAppVersion "10.1.34"
+#define MyAppVersion "10.1.35"
 #define MyAppPublisher "Gaming Network Studio"
 #define MyAppURL "https://github.com/neelkanth-patel26/Ocal-Browser"
 

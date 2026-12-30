@@ -268,6 +268,7 @@ function applyAccent(color, skipIpc = false, immediateIpc = false) {
         const cDark = (sw.dataset.darkColor || '').toUpperCase();
         const isMatch = (upper === cLight || upper === cDark);
         sw.classList.toggle('active', isMatch);
+        sw.setAttribute('aria-pressed', isMatch);
         if (isMatch) {
             hasMatchedPreset = true;
             const statAccent = document.getElementById('homepage-stat-accent');
@@ -281,6 +282,7 @@ function applyAccent(color, skipIpc = false, immediateIpc = false) {
     const customDot = document.getElementById('custom-color-dot');
     if (customSw) {
         customSw.classList.toggle('active', !hasMatchedPreset);
+        customSw.setAttribute('aria-pressed', !hasMatchedPreset);
         if (!hasMatchedPreset) {
             customSw.style.setProperty('--swatch-color', activeAccent);
             if (customBadge) customBadge.style.display = 'inline-flex';
@@ -1147,7 +1149,7 @@ function showUpdateInfo(latest) {
                 if (pText) pText.innerText = '100% (Ready to Install)';
                 
                 if (progWrapper) progWrapper.classList.add('is-complete');
-                downloadBtn.innerHTML = '<i class="fas fa-power-off"></i> Restart to Install Update';
+                downloadBtn.innerHTML = '<i class="fas fa-arrow-up-right-from-square"></i> Close Ocal and Open Setup';
                 downloadBtn.style.background = 'var(--accent, #4F46E5)';
                 downloadBtn.disabled = false;
                 downloadBtn.onclick = () => window.electronAPI.applyUpdate(path);
@@ -2758,38 +2760,62 @@ function renderHomepageSettings(s) {
     let currentHsv = { h: 270, s: 0.63, v: 0.96 };
     let matchedPreset = false;
 
+    const preview = document.querySelector('#homepage .hp-pair');
+    function clearPreview() {
+        preview.style.removeProperty('--sp-primary-grad');
+        preview.style.removeProperty('--sp-secondary-grad');
+    }
+
+    function bindPreview(button, getStyle) {
+        function show() {
+            const style = getStyle();
+            preview.style.setProperty('--sp-primary-grad', style.primary);
+            preview.style.setProperty('--sp-secondary-grad', style.secondary);
+        }
+        button.onmouseenter = show;
+        button.onfocus = show;
+        button.onmouseleave = clearPreview;
+        button.onblur = clearPreview;
+    }
+
     function renderAISuggestions(hex) {
-        if (!window.OcalColorHarmonizer || typeof window.OcalColorHarmonizer.analyzeColorIntelligence !== 'function') return;
-        const info = window.OcalColorHarmonizer.analyzeColorIntelligence(hex);
-        if (!info) return;
-
-        const badge = document.getElementById('ccp-ai-mood-badge');
-        const subInfo = document.getElementById('ccp-ai-sub-info');
+        const engine = window.OcalColorHarmonizer;
+        const info = engine.analyzeColorIntelligence(hex, document.body.dataset.theme);
+        document.getElementById('ccp-ai-mood-badge').textContent = info.mood;
+        document.getElementById('ccp-ai-sub-info').textContent = info.temp + ' · ' + info.vibrancy;
         const grid = document.getElementById('ccp-ai-suggestions-grid');
+        const palettes = document.getElementById('hp-palettes');
+        grid.replaceChildren();
+        palettes.replaceChildren();
+        for (const { color, tag, title, pairing } of info.suggestions) {
+            const style = engine.getHarmonicGradientStyles(color).find(item => item.id === pairing);
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'ccp-ai-chip';
+            chip.style.setProperty('--chip-c', color);
+            chip.innerHTML = `<span class="ccp-aic-dot" style="background:${color}"></span>
+                <span class="ccp-aic-text"><span class="ccp-aic-title">${title}</span>
+                <span class="ccp-aic-desc">${color}</span></span><span class="ccp-aic-tag">${tag}</span>`;
+            chip.onclick = e => {
+                e.stopPropagation();
+                setStudioFromHex(color);
+            };
+            grid.append(chip);
 
-        if (badge) badge.innerText = info.mood;
-        if (subInfo) subInfo.innerHTML = `${info.temp} &bull; ${info.vibrancy} &bull; High Contrast UI`;
-
-        if (grid && Array.isArray(info.suggestions)) {
-            grid.innerHTML = info.suggestions.map(s => `
-                <div class="ccp-ai-chip" data-color="${s.color}" style="--chip-c: ${s.color};" title="Apply ${s.title} (${s.color})">
-                    <span class="ccp-aic-dot" style="background: ${s.color};"></span>
-                    <div class="ccp-aic-text">
-                        <span class="ccp-aic-title">${s.title}</span>
-                        <span class="ccp-aic-desc">${s.color}</span>
-                    </div>
-                    <span class="ccp-aic-tag">${s.tag}</span>
-                </div>
-            `).join('');
-
-            grid.querySelectorAll('.ccp-ai-chip').forEach(chip => {
-                chip.onclick = (e) => {
-                    e.stopPropagation();
-                    if (chip.dataset.color) {
-                        setStudioFromHex(chip.dataset.color);
-                    }
-                };
-            });
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.title = `Apply ${color} and ${style.name}`;
+            button.innerHTML = `<span class="hp-palette-art" aria-hidden="true" style="background:${style.primary}">
+                <span style="background:${style.secondary}"></span><i style="background:${color}"></i></span>
+                <span>${title} · ${style.name}<small>${tag} · ${color}</small></span>`;
+            bindPreview(button, () => style);
+            button.onclick = () => {
+                localStorage.setItem('ocal-settings-gradient-style', pairing);
+                localStorage.setItem('ocal-settings-custom-color', 'true');
+                applyAccent(color, false, true);
+                engine.setGradientStyle(pairing);
+            };
+            palettes.append(button);
         }
     }
 
@@ -2800,7 +2826,14 @@ function renderHomepageSettings(s) {
         if (!Array.isArray(styles) || styles.length === 0) return;
 
         const currentStyleId = localStorage.getItem('ocal-settings-gradient-style') || 'aura';
-        const activeStyle = styles.find(s => s.id === currentStyleId) || styles[0];
+        let activeStyle = styles.find(s => s.id === currentStyleId) || styles[0];
+
+        clearPreview();
+        renderAISuggestions(color);
+        presetSwatches.forEach(sw => bindPreview(sw, () => {
+            const accent = document.body.dataset.theme === 'dark' ? sw.dataset.darkColor : sw.dataset.color;
+            return window.OcalColorHarmonizer.getHarmonicGradientStyles(accent).find(item => item.id === activeStyle.id);
+        }));
 
         // 1. Update Main Settings Page Option Grid
         const mainGrid = document.getElementById('settings-gradient-options-grid');
@@ -2822,6 +2855,7 @@ function renderHomepageSettings(s) {
             }).join('');
 
             mainGrid.querySelectorAll('.hp-gradient').forEach(card => {
+                bindPreview(card, () => styles.find(item => item.id === card.dataset.styleId));
                 card.onclick = (e) => {
                     e.stopPropagation();
                     const styleId = card.dataset.styleId;
@@ -2873,7 +2907,9 @@ function renderHomepageSettings(s) {
         }
 
         function handleGradientStyleSelect(styleId) {
+            clearPreview();
             const match = styles.find(s => s.id === styleId);
+            if (match) activeStyle = match;
             const styleName = match ? match.name : styleId;
 
             if (mainBadge) mainBadge.innerText = styleName;
@@ -2918,7 +2954,6 @@ function renderHomepageSettings(s) {
         if (gInput && source !== 'rgb') gInput.value = rgb.g;
         if (bInput && source !== 'rgb') bInput.value = rgb.b;
 
-        renderAISuggestions(hex);
         if (skipIpc) return;
 
         try {
@@ -2940,6 +2975,7 @@ function renderHomepageSettings(s) {
         const isMatch = (currentAccent === lightColor || currentAccent === darkColor);
         
         sw.classList.toggle('active', isMatch);
+        sw.setAttribute('aria-pressed', isMatch);
         if (isMatch) {
             matchedPreset = true;
             if (statAccent) statAccent.innerText = sw.getAttribute('title') || presetNames[currentAccent] || 'Preset';

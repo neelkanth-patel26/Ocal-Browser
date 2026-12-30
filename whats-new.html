@@ -6,7 +6,7 @@
     <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: https: blob:; connect-src 'self' https: http:;">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>What's New in Ocal — v10.1.34</title>
+    <title>What's New in Ocal — v10.1.35</title>
     <script>
         (function () {
             var t = localStorage.getItem('ocal-settings-theme') || 'dark';
@@ -286,6 +286,16 @@
         ];
 
         const changelogs = [
+            {
+                ver: 'v10.1.35',
+                date: 'Dec 2026',
+                title: 'Updater Experience, Onboarding Redesign & Store MSIX Packaging',
+                bullets: [
+                    'Redesigned the Windows update flow in installer.iss ("Accept and update" experience preserving existing install settings) and refreshed onboarding UI (onboarding.html, onboarding.css, onboarding.js) with themed SVG iconography.',
+                    'Polished sidebar loading, permission popups, homepage settings, and color harmonization across light and dark modes.',
+                    'Built v10.1.35 Microsoft Store MSIX/AppX packages (including an unsigned Store-ready MSIX alongside self-signed sideload packages) in response to Partner Center Policy 10.2.9.'
+                ]
+            },
             {
                 ver: 'v10.1.34',
                 date: 'Dec 2026',

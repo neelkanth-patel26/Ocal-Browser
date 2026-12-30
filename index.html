@@ -26,12 +26,12 @@
         <!-- Top: Logo / Brand Menu -->
         <div class="sidebar-logo-container">
             <button class="sidebar-logo-btn" id="sidebar-logo-btn" title="Ocal Menu">
-                <img src="assets/Dark.png" class="sidebar-logo-img" id="sidebar-logo-img" alt="Ocal">
+                <img src="assets/ocal.svg" class="sidebar-logo-img" id="sidebar-logo-img" alt="Ocal">
             </button>
         </div>
 
         <!-- Top Shortcuts: Bookmarks & Games -->
-        <div class="sidebar-top-shortcuts">
+        <div class="sidebar-top-shortcuts" role="group" aria-label="Shortcuts">
             <button class="sidebar-item" id="sb-book-btn" title="Bookmarks (Start Page)">
                 <i data-lucide="book-open"></i>
             </button>
@@ -40,10 +40,8 @@
             </button>
         </div>
 
-        <div class="sidebar-separator"></div>
-
         <!-- Middle: Social Shortcuts / Web Apps & AI -->
-        <div class="sidebar-shortcuts">
+        <div class="sidebar-shortcuts" role="group" aria-label="Web apps">
             <button class="sidebar-item social-btn" id="sb-wa-btn" data-url="https://web.whatsapp.com" title="WhatsApp">
                 <i class="fab fa-whatsapp"></i>
             </button>
@@ -62,7 +60,7 @@
         </div>
 
         <!-- Bottom: Bookmarks, History, Settings -->
-        <div class="sidebar-bottom">
+        <div class="sidebar-bottom" role="group" aria-label="Browser tools">
             <button class="sidebar-item" id="sb-private-btn" title="New Private Window (Ctrl+Shift+N)">
                 <i class="fas fa-user-secret"></i>
             </button>
@@ -349,19 +347,19 @@
 
     <!-- Undo Split Tab Toast -->
     <!-- Session Close Confirmation Modal -->
-    <div class="split-confirm-modal-overlay" id="session-confirm-modal" style="display: none;">
-        <div class="split-confirm-modal">
-            <div class="split-confirm-icon session-confirm-icon">
-                <i data-lucide="alert-triangle"></i>
-            </div>
-            <h3 id="session-confirm-title">Confirm Session Close</h3>
-            <p id="session-confirm-desc">You have multiple tabs open. Are you sure you want to close this window and end your session?</p>
-            <div class="split-confirm-actions">
-                <button class="split-confirm-btn cancel-btn" id="session-confirm-cancel-btn">Cancel</button>
-                <button class="split-confirm-btn confirm-btn session-confirm-btn" id="session-confirm-close-btn">Close Tabs</button>
+    <dialog id="session-confirm-modal" aria-labelledby="session-confirm-title" aria-describedby="session-confirm-desc">
+        <div class="exit-summary">
+            <span class="exit-icon" aria-hidden="true"><i class="fas fa-arrow-right-from-bracket"></i></span>
+            <div>
+                <h2 id="session-confirm-title">Exit Ocal?</h2>
+                <p id="session-confirm-desc"></p>
             </div>
         </div>
-    </div>
+        <div class="exit-actions">
+            <button type="button" id="session-confirm-cancel-btn" autofocus>Cancel</button>
+            <button type="button" id="session-confirm-close-btn">Exit Ocal</button>
+        </div>
+    </dialog>
     <div class="split-undo-toast" id="split-undo-toast">
         <div class="split-undo-content">
             <i data-lucide="columns-2"></i>

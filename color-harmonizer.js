@@ -9,7 +9,7 @@
 (function(global) {
     'use strict';
 
-    // ── Color Space Conversion Utilities ─────────────────────────────────────
+    // â”€â”€ Color Space Conversion Utilities â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function hexToRgb(hex) {
         if (!hex) return { r: 79, g: 70, b: 229 };
         let c = hex.toString().trim().replace(/^#/, '');
@@ -100,10 +100,10 @@
         return luma > 145 ? '#111111' : '#FFFFFF';
     }
 
-    // ── Exclusive Theme Store Dual-Tone Color Combos (Disabled) ─────────────
+    // â”€â”€ Exclusive Theme Store Dual-Tone Color Combos (Disabled) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const STORE_COMBOS = [];
 
-    // ── Curated Preset Harmony Palette Catalog ───────────────────────────────
+    // â”€â”€ Curated Preset Harmony Palette Catalog â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const CURATED_PRESETS = [
         {
             names: ['indigo', 'ocal', '#4f46e5', '#6366f1', '#4338ca', '#818cf8', '#3730a3'],
@@ -188,7 +188,7 @@
         }
     ];
 
-    // ── AI Dynamic Harmonic Gradient Generator for Custom Colors ─────────────
+    // â”€â”€ AI Dynamic Harmonic Gradient Generator for Custom Colors â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function getHarmonicGradientStyles(hexColor) {
         const cleanHex = hexColor ? hexColor.toString().trim() : '#15AC49';
         const rgb = hexToRgb(cleanHex);
@@ -308,7 +308,7 @@
         ];
     }
 
-    // ── AI Dynamic Harmonic Gradient Synthesis ───────────────────────────────
+    // â”€â”€ AI Dynamic Harmonic Gradient Synthesis â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function synthesizeHarmonicGradients(hexColor, requestedStyleId, isCustom = false) {
         const cleanHex = hexColor ? hexColor.toLowerCase().trim() : '#15ac49';
         const rgb = hexToRgb(cleanHex);
@@ -359,7 +359,7 @@
         };
     }
 
-    // ── AI Logo Color Shifter Calculation ────────────────────────────────────
+    // â”€â”€ AI Logo Color Shifter Calculation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function calculateLogoFilter(hexColor, options) {
         if (!hexColor) return 'none';
         const opts = options || {};
@@ -375,7 +375,7 @@
     let _lastBroadcastTheme = null;
     let _lastBroadcastAccent = null;
 
-    // ── Helper to detect if a document or window is in InPrivate / Private Mode ──
+    // â”€â”€ Helper to detect if a document or window is in InPrivate / Private Mode â”€â”€
     function isPrivateContext(targetDoc) {
         const doc = targetDoc || (typeof document !== 'undefined' ? document : null);
         try {
@@ -399,7 +399,7 @@
         return false;
     }
 
-    // ── Set & Apply Gradient Style ──────────────────────────────────────────
+    // â”€â”€ Set & Apply Gradient Style â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function setGradientStyle(styleId, targetDoc) {
         if (!styleId) return null;
         try {
@@ -416,7 +416,7 @@
         return applyHarmonizedTheme(storedAccent, storedTheme, doc, true, null, styleId);
     }
 
-    // ── Apply & Sync to DOM ──────────────────────────────────────────────────
+    // â”€â”€ Apply & Sync to DOM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function applyHarmonizedTheme(accentHex, themeMode, targetDoc, broadcastToElectron = false, isPrivateOverride = null, styleId = null) {
         if (_isHarmonizing) return;
         _isHarmonizing = true;
@@ -554,8 +554,8 @@
         }
     }
 
-    // ── AI Color Intelligence & Palette Suggestion Engine ─────────────────────
-    function analyzeColorIntelligence(hexColor) {
+    // â”€â”€ AI Color Intelligence & Palette Suggestion Engine â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    function analyzeColorIntelligence(hexColor, theme = 'light') {
         if (!hexColor) hexColor = '#15AC49';
         const cleanHex = hexColor.toString().trim();
         const rgb = hexToRgb(cleanHex);
@@ -607,63 +607,42 @@
             name = "Neon Fuchsia";
         }
 
-        // Generate 4 AI Curated Variations with mathematically sound color harmony
-        let suggestions = [];
-        if (S < 15) {
-            suggestions = [
-                {
-                    title: "Slate Blue",
-                    desc: "Harmonic subtle tint",
-                    color: hslToHex(215, 42, Math.max(46, Math.min(62, L))),
-                    tag: "Harmonic"
-                },
-                {
-                    title: "Emerald Neon",
-                    desc: "Vibrant high-energy pop",
-                    color: hslToHex(152, 75, 48),
-                    tag: "Vibrant"
-                },
-                {
-                    title: "Amber Glow",
-                    desc: "Direct contrast pairing",
-                    color: hslToHex(38, 90, 52),
-                    tag: "Contrast"
-                },
-                {
-                    title: "Soft Pewter",
-                    desc: "Muted refined luxury",
-                    color: hslToHex(220, 14, Math.min(78, Math.max(40, L + 10))),
-                    tag: "Subtle"
-                }
-            ];
-        } else {
-            suggestions = [
-                {
-                    title: "Analogous",
-                    desc: "Harmonic neighbor shift",
-                    color: hslToHex((H + 30) % 360, Math.min(96, Math.max(62, S)), Math.max(46, Math.min(58, L))),
-                    tag: "Harmonic"
-                },
-                {
-                    title: "Triadic Pop",
-                    desc: "Vibrant balanced chord",
-                    color: hslToHex((H + 120) % 360, Math.min(96, Math.max(68, S)), Math.max(46, Math.min(56, L))),
-                    tag: "Vibrant"
-                },
-                {
-                    title: "Complement",
-                    desc: "Direct contrast pairing",
-                    color: hslToHex((H + 180) % 360, Math.min(98, Math.max(72, S)), Math.max(46, Math.min(56, L))),
-                    tag: "Contrast"
-                },
-                {
-                    title: "Soft Velvet",
-                    desc: "Muted luxury UI tone",
-                    color: hslToHex(H, Math.max(26, Math.min(44, Math.round(S * 0.45))), Math.min(72, Math.max(54, Math.round(L * 1.15)))),
-                    tag: "Subtle"
-                }
-            ];
+        // Keep suggested accent marks visible against the settings card in either mode.
+        const dark = theme === 'dark';
+        function luminance(hex) {
+            const { r, g, b } = hexToRgb(hex);
+            const [red, green, blue] = [r, g, b].map(value => {
+                const v = value / 255;
+                return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
         }
+        const paper = luminance(dark ? '#202125' : '#ffffff');
+        const neutral = S < 15 || L < 5 || L > 95;
+        const base = neutral ? 215 : H;
+        const vivid = Math.min(94, Math.max(68, S));
+        const choices = [
+            [base, neutral ? 32 : Math.max(22, S * 0.46), 'Muted', 'monochrome'],
+            [base + 34, vivid, 'Neighboring hue', 'aura'],
+            [base + 180, vivid, 'Opposite hue', 'cyber'],
+            [base + 120, 88, 'Triadic', 'cosmic']
+        ];
+        const names = ['Red','Coral','Amber','Gold','Lime','Leaf','Green','Jade','Mint','Teal','Cyan','Blue','Indigo','Violet','Purple','Orchid','Magenta','Rose'];
+        const suggestions = choices.map(([angle, saturation, tag, pairing], index) => {
+            let hue = angle % 360;
+            if (!index && (S < 40 || neutral)) hue = (hue + 340) % 360;
+            let lightness = dark ? 68 : 49;
+            let color;
+            for (;;) {
+                color = hslToHex(hue, saturation, lightness);
+                const lum = luminance(color);
+                const ratio = (Math.max(lum, paper) + 0.05) / (Math.min(lum, paper) + 0.05);
+                if (ratio >= 4.5 || lightness <= 10 || lightness >= 90) break;
+                lightness += dark ? 1 : -1;
+            }
+            const title = names[Math.round(hue / 20) % names.length];
+            return { title, color, tag, pairing };
+        });
 
         return {
             name,
@@ -676,7 +655,7 @@
         };
     }
 
-    // ── Theme Store Combo Theme Engine (Reverted / Disabled) ─────────────────
+    // â”€â”€ Theme Store Combo Theme Engine (Reverted / Disabled) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function getStoreCombos() {
         return [];
     }
@@ -719,7 +698,7 @@
         return true;
     }
 
-    // ── Wallpaper Helpers & Adaptive Palette Extraction ─────────────────────
+    // â”€â”€ Wallpaper Helpers & Adaptive Palette Extraction â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function extractWallpaperPalette(imageUrl, callback) {
         if (!imageUrl || imageUrl === 'none' || typeof Image === 'undefined') {
             if (callback) callback(null);
@@ -872,7 +851,7 @@
         } catch (e) {}
     }
 
-    // ── Auto-Initialize on script load ────────────────────────────────────────
+    // â”€â”€ Auto-Initialize on script load â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function initAutoSync() {
         if (typeof document !== 'undefined' && isPrivateContext(document)) {
             // In private mode: do NOT pull normal user settings from localStorage!
@@ -927,7 +906,7 @@
         }
     }
 
-    // ── Update Logo Elements in DOM with Preset PNG Logos ───────────────────
+    // â”€â”€ Update Logo Elements in DOM with Preset PNG Logos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function updateLogoElements(targetDoc, themeOrFilter) {
         const doc = targetDoc || (typeof document !== 'undefined' ? document : null);
         if (!doc) return;
@@ -947,6 +926,7 @@
         try {
             const logoImgs = doc.querySelectorAll('.sidebar-logo-img, .header-logo-img, .sidebar-logo-btn img, .ocal-brand-logo, .ocal-logo-preview, .icon-preview-card img, .ocal-preview-icon');
             logoImgs.forEach(img => {
+                if (img.id === 'sidebar-logo-img') return;
                 const src = img.getAttribute('src') || '';
                 const prefix = src.includes('assets/') ? 'assets/' : '';
                 const targetSrc = prefix + targetName;

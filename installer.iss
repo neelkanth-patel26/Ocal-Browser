@@ -1,6 +1,6 @@
 ; ============================================================
 ;  Ocal Browser - Inno Setup 6 Installer
-;  Version  : 10.1.34
+;  Version  : 10.1.35
 ;  Builder  : Gaming Network Studio
 ;  Compiler : Inno Setup 6
 ; ============================================================
@@ -8,8 +8,8 @@
 [Setup]
 AppId={{E482C748-0C05-4BE7-B15E-D2C2AEB8718E}
 AppName=Ocal Browser
-AppVersion=10.1.34
-AppVerName=Ocal Browser 10.1.34
+AppVersion=10.1.35
+AppVerName=Ocal Browser 10.1.35
 AppPublisher=Gaming Network Studio
 AppPublisherURL=https://github.com/neelkanth-patel26/Ocal-Browser
 AppSupportURL=https://github.com/neelkanth-patel26/Ocal-Browser/issues
@@ -18,7 +18,7 @@ AppCopyright=Copyright (C) 2026 Gaming Network Studio
 DefaultDirName={autopf}\Ocal
 DefaultGroupName=Ocal
 OutputDir=dist-inno
-OutputBaseFilename=Ocal-10.1.34-Setup
+OutputBaseFilename=Ocal-10.1.35-Setup
 SetupIconFile=icon.ico
 Compression=lzma2/ultra64
 LZMAUseSeparateProcess=yes
@@ -32,11 +32,11 @@ LicenseFile=license.rtf
 MinVersion=10.0.17763
 UninstallDisplayIcon={app}\icon.ico
 UninstallDisplayName=Ocal Browser
-VersionInfoVersion=10.1.34.0
+VersionInfoVersion=10.1.35.0
 VersionInfoCompany=Gaming Network Studio
 VersionInfoDescription=Ocal Browser Installer
 VersionInfoProductName=Ocal Browser
-VersionInfoProductVersion=10.1.34
+VersionInfoProductVersion=10.1.35
 WizardStyle=modern
 DisableWelcomePage=no
 WizardResizable=no
@@ -203,7 +203,7 @@ Root: HKCU; Subkey: "Software\Clients\StartMenuInternet\OcalBrowser\Capabilities
 Root: HKCU; Subkey: "Software\RegisteredApplications";                                                       ValueType: string; ValueName: "OcalBrowser";          ValueData: "Software\Clients\StartMenuInternet\OcalBrowser\Capabilities";                                Flags: uninsdeletevalue
 
 ; App registration for Add/Remove Programs detail
-Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "Version";      ValueData: "10.1.34"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "Version";      ValueData: "10.1.35"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\OcalBrowser"; ValueType: string; ValueName: "InstallPath";  ValueData: "{app}";  Flags: uninsdeletekey
 
 ; ── Post-Install Run ────────────────────────────────────────
@@ -213,7 +213,7 @@ Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""Root"" ""{app}\Gamin
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""TrustedPeople"" ""{app}\GamingNetworkStudioMediaGroup.cer"""; Flags: runhidden waituntilterminated
 Filename: "{sys}\certutil.exe"; Parameters: "-addstore -f ""TrustedPublisher"" ""{app}\GamingNetworkStudioMediaGroup.cer"""; Flags: runhidden waituntilterminated
 Filename: "{app}\Ocal Browser.exe"; Parameters: "--install";      Description: "{cm:LaunchAfterInstall}";  Flags: nowait postinstall skipifsilent
-Filename: "https://github.com/neelkanth-patel26/Ocal-Browser/releases/tag/v10.1.34"; Description: "{cm:ReleaseNotes}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "https://github.com/neelkanth-patel26/Ocal-Browser/releases/tag/v10.1.35"; Description: "{cm:ReleaseNotes}"; Flags: shellexec postinstall skipifsilent unchecked
 
 ; ── Complete Cleanup on Uninstall ───────────────────────────
 [UninstallDelete]
@@ -256,6 +256,8 @@ const
   COLOR_DISABLED = $E4E2E0;
 
 var
+  Updating: Boolean;
+  InstallAction: String;
   PnlMain: TPanel;
   PnlWelcome: TPanel;
   PnlOptionsBorder: TPanel;
@@ -526,7 +528,7 @@ end;
 procedure ChkAcceptTermsClick(Sender: TObject);
 begin
   BtnAcceptFromTerms.Enabled := ChkAcceptTerms.Checked;
-  PaintPill(BtnAcceptFromTerms, 'Accept and install', True, COLOR_PAGE);
+  PaintPill(BtnAcceptFromTerms, InstallAction, True, COLOR_PAGE);
 end;
 
 procedure CreateFeatureCard(ParentPnl: TPanel; LeftPx, TopPx, WidthPx, HeightPx: Integer; BadgeTxt, TitleTxt, DescTxt: string);
@@ -614,6 +616,11 @@ procedure BtnInstallClick(Sender: TObject);
 var
   Comps, Tasks: string;
 begin
+  // During updates, keep Inno's detected directory, components and tasks.
+  if Updating then begin
+    WizardForm.NextButton.OnClick(WizardForm.NextButton);
+    Exit;
+  end;
   WizardForm.DirEdit.Text := EditPath.Text;
 
   // Sync components
@@ -725,7 +732,15 @@ var
 begin
   OptionsVisible := False;
 
-  WizardForm.Caption := 'Ocal Browser Setup';
+  Updating := (ExpandConstant('{param:OCALUPDATE|0}') = '1') or
+    FileExists(AddBackslash(WizardDirValue) + 'Ocal Browser.exe');
+  if Updating then begin
+    WizardForm.Caption := 'Ocal Browser Update';
+    InstallAction := 'Accept and update';
+  end else begin
+    WizardForm.Caption := 'Ocal Browser Setup';
+    InstallAction := 'Accept and install';
+  end;
   WizardForm.ClientWidth := ScaleX(560);
   WizardForm.ClientHeight := ScaleY(WELCOME_HEIGHT);
   WizardForm.Position := poScreenCenter;
@@ -765,15 +780,26 @@ begin
   ExtractTemporaryFile('installer_welcome.bmp');
   ArtPath := ExpandConstant('{tmp}\installer_welcome.bmp');
 
-  BrandCard(PnlWelcome, ArtPath, 'Welcome to Ocal', 'Choose how to install your browser.');
+  if Updating then
+    BrandCard(PnlWelcome, ArtPath, 'Update Ocal', 'Keep your bookmarks and settings.')
+  else
+    BrandCard(PnlWelcome, ArtPath, 'Welcome to Ocal', 'Choose how to install your browser.');
 
   Notice := Card(PnlWelcome, 20, 212, 520, 66);
-  CopyLabel(Notice, 18, 13, 13, 'By selecting Accept and install, you agree to the Ocal Browser', COLOR_MUTED, False);
+  CopyLabel(Notice, 18, 13, 13, 'By selecting ' + InstallAction + ', you agree to the Ocal Browser', COLOR_MUTED, False);
   CopyLabel(Notice, 18, 32, 13, 'Terms of Service, End User License Agreement and Privacy Policy.', COLOR_MUTED, False);
 
   BtnToggleOptions := Pill(PnlWelcome, 18, 290, 164, 44, 'Installation options', False, @BtnToggleOptionsClick);
   BtnViewTermsTopLink := Pill(PnlWelcome, 188, 290, 148, 44, 'Review terms', False, @BtnViewTermsClick);
-  BtnInstall := Pill(PnlWelcome, 342, 290, 200, 44, 'Accept and install', True, @BtnInstallClick);
+  BtnInstall := Pill(PnlWelcome, 342, 290, 200, 44, InstallAction, True, @BtnInstallClick);
+
+  if Updating then begin
+    BtnToggleOptions.Hide;
+    BtnViewTermsTopLink.SetBounds(ScaleX(18), ScaleY(290), ScaleX(252), ScaleY(44));
+    BtnInstall.SetBounds(ScaleX(278), ScaleY(290), ScaleX(264), ScaleY(44));
+    PaintPill(BtnViewTermsTopLink, 'Review terms', False, COLOR_PAGE);
+    PaintPill(BtnInstall, InstallAction, True, COLOR_PAGE);
+  end;
 
   PnlOptionsBorder := Card(PnlWelcome, 20, 346, 520, 202);
   PnlOptionsBorder.Visible := False;
@@ -1049,7 +1075,7 @@ begin
   ChkAcceptTerms.OnClick := @ChkAcceptTermsClick;
 
   BtnBackFromTerms := Pill(PnlTerms, 26, 444, 116, 40, 'Back', False, @BtnBackFromTermsClick);
-  BtnAcceptFromTerms := Pill(PnlTerms, 354, 444, 180, 40, 'Accept and install', True, @BtnInstallClick);
+  BtnAcceptFromTerms := Pill(PnlTerms, 354, 444, 180, 40, InstallAction, True, @BtnInstallClick);
 
   PnlInstalling := TPanel.Create(WizardForm);
   PnlInstalling.Parent := PnlMain;
@@ -1059,7 +1085,10 @@ begin
   PnlInstalling.BevelOuter := bvNone;
   PnlInstalling.Visible := False;
 
-  BrandCard(PnlInstalling, ArtPath, 'Installing Ocal', 'Getting your browser ready.');
+  if Updating then
+    BrandCard(PnlInstalling, ArtPath, 'Updating Ocal', 'Replacing browser files.')
+  else
+    BrandCard(PnlInstalling, ArtPath, 'Installing Ocal', 'Getting your browser ready.');
   Notice := Card(PnlInstalling, 20, 212, 520, 72);
   LblInstallStatus := CopyLabel(Notice, 20, 13, 13, 'Preparing files...', COLOR_TEXT, True);
   LblProgressPct := CopyLabel(Notice, 440, 13, 13, '0%', COLOR_ACCENT, True);
@@ -1083,7 +1112,10 @@ begin
   PnlFinished.Color := COLOR_PAGE;
   PnlFinished.BevelOuter := bvNone;
   PnlFinished.Visible := False;
-  BrandCard(PnlFinished, ArtPath, 'Ocal is ready', 'Open Ocal to make it yours.');
+  if Updating then
+    BrandCard(PnlFinished, ArtPath, 'Ocal is up to date', 'Open your updated browser.')
+  else
+    BrandCard(PnlFinished, ArtPath, 'Ocal is ready', 'Open Ocal to make it yours.');
   BtnFinishLaunch := Pill(PnlFinished, 18, 216, 524, 46, 'Launch Ocal Browser', True, @BtnFinishLaunchClick);
 end;
 

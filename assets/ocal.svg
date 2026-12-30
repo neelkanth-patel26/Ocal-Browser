@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" color="#F43F5E">
+  <title>Ocal</title>
+  <defs>
+    <path id="blade" d="M0 0C-26 -11 -44 -26 -43 -43C-22 -77 26 -82 54 -54L43 -43C26 -44 11 -26 0 0Z"/>
+  </defs>
+  <circle cx="128" cy="128" r="124" fill="currentColor"/>
+  <circle cx="128" cy="128" r="96" fill="#fff"/>
+  <g transform="translate(128 128)" fill="currentColor">
+    <circle r="60"/>
+    <use href="#blade"/>
+    <use href="#blade" transform="rotate(90)"/>
+    <use href="#blade" transform="rotate(180)"/>
+    <use href="#blade" transform="rotate(270)"/>
+    <g fill="#280018" opacity=".22">
+      <use href="#blade"/>
+      <use href="#blade" transform="rotate(180)"/>
+    </g>
+  </g>
+</svg>
